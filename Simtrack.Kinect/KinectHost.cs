@@ -319,6 +319,7 @@ namespace Simtrack.Kinect
 
             var gray = new byte[640 * 480];
             var raw = new byte[640 * 480 * 2];
+            var depthRaw = new byte[640 * 480 * 2];
             var lastReport = DateTime.UtcNow;
             long frames = 0;
             long poses = 0;
@@ -388,22 +389,54 @@ namespace Simtrack.Kinect
                     double px = 0, py = 0, pz = 0, yaw = 0, pitch = 0, roll = 0;
                     bool detected = false;
 
-                    // Si acaba de ver la cara se busca solo en la ventana;
-                    // si hace mas de 400 ms que no la ve, se barre el cuadro
-                    // completo para reengancharla.
-                    bool tracking = (DateTime.UtcNow - lastDetectedAt).TotalMilliseconds < 400;
+                    // La profundidad localiza la cabeza con cualquier luz.
+                    int headX = 0, headY = 0, headW = 0, headH = 0, headMm = 0;
+                    bool depthOk = false;
+
+                    if (ir.HasDepth)
+                    {
+                        byte[] depthFrame = ir.GetDepthFrame(0);
+
+                        if (depthFrame != null)
+                            Buffer.BlockCopy(depthFrame, 0, depthRaw, 0, Math.Min(depthFrame.Length, depthRaw.Length));
+
+                        depthOk = FindHeadBox(depthRaw, out headX, out headY, out headW, out headH, out headMm);
+                    }
 
                     try
                     {
-                        if (tracking)
+                        if (depthOk)
                         {
-                            detected = rgb.TryEstimateGrayRoi(gray, roiX, roiY, roiW, roiH,
+                            detected = rgb.TryEstimateGrayRoi(gray, headX, headY, headW, headH,
                                 out px, out py, out pz, out yaw, out pitch, out roll);
+
+                            if (!detected)
+                            {
+                                // Segundo intento con la ventana un poco mas grande.
+                                int marginX = Math.Max(0, headX - headW / 4);
+                                int marginY = Math.Max(0, headY - headH / 4);
+                                int marginW = Math.Min(640 - marginX, headW + headW / 2);
+                                int marginH = Math.Min(480 - marginY, headH + headH / 2);
+
+                                detected = rgb.TryEstimateGrayRoi(gray, marginX, marginY, marginW, marginH,
+                                    out px, out py, out pz, out yaw, out pitch, out roll);
+                            }
                         }
-                        else
+
+                        if (!detected)
                         {
-                            detected = rgb.TryEstimateGray(gray,
-                                out px, out py, out pz, out yaw, out pitch, out roll);
+                            bool tracking = (DateTime.UtcNow - lastDetectedAt).TotalMilliseconds < 400;
+
+                            if (tracking)
+                            {
+                                detected = rgb.TryEstimateGrayRoi(gray, roiX, roiY, roiW, roiH,
+                                    out px, out py, out pz, out yaw, out pitch, out roll);
+                            }
+                            else
+                            {
+                                detected = rgb.TryEstimateGray(gray,
+                                    out px, out py, out pz, out yaw, out pitch, out roll);
+                            }
                         }
                     }
                     catch (Exception)
@@ -425,9 +458,12 @@ namespace Simtrack.Kinect
 
                         poses++;
 
-                        // Distancia aproximada por el tamano de la cara:
-                        // 14 cm de ancho, focal ~533 px.
-                        double zcm = 533.0 * 14.0 / Math.Max(20.0, lastFaceWidth);
+                        // Con profundidad, la distancia es real; sin ella se
+                        // estima por el tamano de la cara (14 cm, focal 533).
+                        double zcm = depthOk && headMm > 400 && headMm < 4000
+                            ? headMm / 10.0
+                            : 533.0 * 14.0 / Math.Max(20.0, lastFaceWidth);
+
                         double xcm = (lastFaceCx - 320.0) * zcm / 533.0;
                         double ycm = (lastFaceCy - 240.0) * zcm / 533.0;
 
@@ -443,6 +479,85 @@ namespace Simtrack.Kinect
                     lastReport = DateTime.UtcNow;
                 }
             }
+        }
+
+        /// <summary>
+        /// Localiza la cabeza con el flujo de profundidad: se queda con la
+        /// superficie mas cercana (la cara) y recorta su zona alta.
+        /// </summary>
+        private static bool FindHeadBox(byte[] depthRaw, out int x0, out int y0, out int width, out int height, out int depthMm)
+        {
+            x0 = 0;
+            y0 = 0;
+            width = 0;
+            height = 0;
+            depthMm = 0;
+
+            if (depthRaw == null || depthRaw.Length < 640 * 480 * 2)
+                return false;
+
+            int nearest = 4000;
+
+            for (var i = 0; i < 640 * 480; i++)
+            {
+                int mm = ((depthRaw[i * 2] | (depthRaw[i * 2 + 1] << 8)) >> 3);
+
+                if (mm > 400 && mm < nearest)
+                    nearest = mm;
+            }
+
+            if (nearest >= 3000)
+                return false;
+
+            int limit = nearest + 300;
+            int minX = 640;
+            int minY = 480;
+            int maxX = 0;
+            int maxY = 0;
+            int count = 0;
+
+            for (var y = 0; y < 480; y++)
+            {
+                for (var x = 0; x < 640; x++)
+                {
+                    int index = y * 640 + x;
+                    int mm = ((depthRaw[index * 2] | (depthRaw[index * 2 + 1] << 8)) >> 3);
+
+                    if (mm < 400 || mm > limit)
+                        continue;
+
+                    count++;
+
+                    if (x < minX) minX = x;
+                    if (x > maxX) maxX = x;
+                    if (y < minY) minY = y;
+                    if (y > maxY) maxY = y;
+                }
+            }
+
+            if (count < 800 || maxX <= minX || maxY <= minY)
+                return false;
+
+            // La cara esta en la parte alta del bloque cercano.
+            int boxWidth = maxX - minX;
+            int boxHeight = maxY - minY;
+
+            // Recorte ajustado: cuanto menos area, mas rapido va Haar + LBF.
+            x0 = Math.Max(0, minX - boxWidth / 10);
+            y0 = Math.Max(0, minY - boxHeight / 10);
+            width = Math.Min(640 - x0, (int)(boxWidth * 1.2));
+            height = Math.Min(480 - y0, (int)(boxHeight * 0.9));
+
+            if (width < 160)
+                width = Math.Min(640 - x0, 160);
+            if (height < 160)
+                height = Math.Min(480 - y0, 160);
+
+            if (width < 160 || height < 160)
+                return false;
+
+            depthMm = nearest;
+            return true;
         }
 
         private static void SaveGrayPng(byte[] gray, int width, int height, string path)

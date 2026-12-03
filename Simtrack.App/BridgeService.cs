@@ -291,7 +291,7 @@ public sealed class BridgeService : IDisposable
         StopKinectHost();
         Thread.Sleep(600);
 
-        string logPath = Path.Combine(AppContext.BaseDirectory, "kinect-motor.log");
+        string logPath = SimtrackPaths.LogPath("kinect-motor.log");
 
         try
         {
@@ -364,7 +364,7 @@ public sealed class BridgeService : IDisposable
                 return;
             }
 
-            string logPath = Path.Combine(AppContext.BaseDirectory, "kinect.log");
+            string logPath = SimtrackPaths.LogPath("kinect.log");
             // Con Face Tracking + head pose RGB (Haar + LBF) el puente
             // necesita los flujos de color y profundidad.
             string arguments = "--quiet --log=" + (logPath.Contains(" ") ? "\"" + logPath + "\"" : logPath);

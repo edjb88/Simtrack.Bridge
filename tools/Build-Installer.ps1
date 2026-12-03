@@ -63,7 +63,7 @@ $kinectBin = Join-Path $root 'Simtrack.Kinect\bin'
 
 foreach ($file in Get-ChildItem $kinectBin -File) {
     if ($file.Extension -eq '.pdb') { continue }
-    if ($file.Name -in @('TestRgb.exe', 'MiniTest.exe', 'ProbeIr.exe', 'ProbeTex.exe', 't.exe', 't2.exe', 't3.exe', 't4.exe', 'test.exe', 'Dumper.exe')) { continue }
+    if ($file.Name -in @('TestRgb.exe', 'MiniTest.exe', 'ProbeIr.exe', 'ProbeTex.exe', 't.exe', 't2.exe', 't3.exe', 't4.exe', 'test.exe', 'Dumper.exe', 'TestGray.exe', 'HaarTest.exe', 'DumpProcessed.exe', 'ProbeIr.exe', 'ProbeTex.exe')) { continue }
     Copy-Item $file.FullName $payload -Force
 }
 
@@ -198,18 +198,12 @@ Name: "{group}\Leeme"; Filename: "{app}\LEEME.txt"
 Name: "{autodesktop}\Simtrack Bridge"; Filename: "{app}\Simtrack.App.exe"; Tasks: desktopicon
 
 [Run]
-Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=""Simtrack Bridge App"""; Flags: runhidden; StatusMsg: "Configurando el firewall..."
-Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall add rule name=""Simtrack Bridge App"" dir=in action=allow program=""{app}\Simtrack.App.exe"" enable=yes profile=any"; Flags: runhidden; StatusMsg: "Configurando el firewall..."
-Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall add rule name=""Simtrack Bridge Kinect"" dir=in action=allow program=""{app}\Simtrack.KinectHost.exe"" enable=yes profile=any"; Flags: runhidden; StatusMsg: "Configurando el firewall..."
-Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=""Simtrack Bridge UDP"""; Flags: runhidden
-Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall add rule name=""Simtrack Bridge UDP"" dir=in action=allow protocol=UDP localport=4242,4243,4245,4246,4247 enable=yes profile=any"; Flags: runhidden; StatusMsg: "Abriendo los puertos UDP..."
+Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\Allow-Firewall.ps1"""; StatusMsg: "Abriendo los puertos en el firewall..."; Flags: runhidden waituntilterminated
 $runKinect
 Filename: "{app}\Simtrack.App.exe"; Description: "Iniciar Simtrack Bridge"; Flags: nowait postinstall skipifsilent
 
 [UninstallRun]
-Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=""Simtrack Bridge App"""; Flags: runhidden; RunOnceId: "DelFwApp"
-Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=""Simtrack Bridge Kinect"""; Flags: runhidden; RunOnceId: "DelFwKinect"
-Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=""Simtrack Bridge UDP"""; Flags: runhidden; RunOnceId: "DelFwUdp"
+Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -Command ""Get-NetFirewallRule | Where-Object DisplayName -like 'Simtrack Bridge*' | Remove-NetFirewallRule"""; Flags: runhidden; RunOnceId: "DelFw"
 
 [UninstallDelete]
 Type: filesandordirs; Name: "{app}\prereq"

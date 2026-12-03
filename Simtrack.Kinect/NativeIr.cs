@@ -21,6 +21,7 @@ namespace Simtrack.Kinect
 
         private IntPtr _sensor;
         private IntPtr _stream;
+        private IntPtr _depthStream;
         private IntPtr _vtable;
         private IntPtr _textureVtable;
 
@@ -79,13 +80,16 @@ namespace Simtrack.Kinect
             _getAngle = GetDelegate<GetAngleDelegate>(15);
 
             Console.WriteLine("IR: NuiInitialize...");
-            // 0x2 habilita el flujo de color/IR (comprobado con el sensor real).
-            hr = _initialize(_sensor, 0x2);
+            // 0x2 color/IR + 0x20 profundidad, en una sola inicializacion.
+            hr = _initialize(_sensor, 0x22);
+
+            if (hr < 0)
+                hr = _initialize(_sensor, 0x2);
             Console.WriteLine("IR: init hr=0x" + hr.ToString("X8"));
 
             if (hr < 0)
             {
-                hr = _initialize(_sensor, 0x1);
+                hr = _initialize(_sensor, 0x20);
                 Console.WriteLine("IR: init alternativo hr=0x" + hr.ToString("X8"));
             }
 
@@ -107,6 +111,26 @@ namespace Simtrack.Kinect
 
             Width = 640;
             Height = 480;
+
+            try
+            {
+                hr = _streamOpen(_sensor, 4 /* DEPTH */, Resolution640x480, 0, 2, IntPtr.Zero, out _depthStream);
+
+                if (hr < 0)
+                {
+                    _depthStream = IntPtr.Zero;
+                    Console.WriteLine("IR: profundidad no disponible (0x" + hr.ToString("X8") + ")");
+                }
+                else
+                {
+                    Console.WriteLine("IR: profundidad abierta.");
+                }
+            }
+            catch (Exception ex)
+            {
+                _depthStream = IntPtr.Zero;
+                Console.WriteLine("IR: profundidad no disponible: " + ex.Message);
+            }
         }
 
         private T GetDelegate<T>(int slot) where T : class
@@ -118,12 +142,30 @@ namespace Simtrack.Kinect
         /// <summary>Lee un fotograma IR. Devuelve null si no hay ninguno.</summary>
         private int _debugCalls;
 
+        public bool HasDepth
+        {
+            get { return _depthStream != IntPtr.Zero; }
+        }
+
         public byte[] GetFrame(int timeoutMs)
         {
-            if (!IsOpen)
+            return GetFrameFrom(_stream, timeoutMs);
+        }
+
+        public byte[] GetDepthFrame(int timeoutMs)
+        {
+            if (_depthStream == IntPtr.Zero)
                 return null;
 
-            int hr = _getNextFrame(_sensor, _stream, (uint)timeoutMs, _frameBuffer);
+            return GetFrameFrom(_depthStream, timeoutMs);
+        }
+
+        private byte[] GetFrameFrom(IntPtr stream, int timeoutMs)
+        {
+            if (!IsOpen || stream == IntPtr.Zero)
+                return null;
+
+            int hr = _getNextFrame(_sensor, stream, (uint)timeoutMs, _frameBuffer);
 
             if (_debugCalls < 2)
             {
@@ -138,7 +180,7 @@ namespace Simtrack.Kinect
 
             if (texture == IntPtr.Zero)
             {
-                _releaseFrame(_sensor, _stream, _frameBuffer);
+                _releaseFrame(_sensor, stream, _frameBuffer);
                 return null;
             }
 
@@ -179,7 +221,7 @@ namespace Simtrack.Kinect
 
             if (hr < 0)
             {
-                _releaseFrame(_sensor, _stream, _frameBuffer);
+                _releaseFrame(_sensor, stream, _frameBuffer);
                 return null;
             }
 
@@ -213,7 +255,7 @@ namespace Simtrack.Kinect
             finally
             {
                 _unlockRect(texture, 0);
-                _releaseFrame(_sensor, _stream, _frameBuffer);
+                _releaseFrame(_sensor, stream, _frameBuffer);
             }
 
             return result;

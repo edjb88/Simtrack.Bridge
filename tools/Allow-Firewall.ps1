@@ -1,4 +1,4 @@
-# Reglas de firewall para Simtrack Bridge (UDP 4242 / 4243 / 4245)
+# Reglas de firewall para Simtrack Bridge (UDP 4242 / 4243 / 4245 / 4246 / 4247)
 #
 # EJECUTAR COMO ADMINISTRADOR:
 #   Doble clic en Permitir-Firewall.cmd, o:
@@ -36,10 +36,16 @@ if ($removed -eq 0) {
 Write-Host '=== 2. Permiso por programa (el .exe de esta carpeta) ===' -ForegroundColor Cyan
 
 $exe = Join-Path $PSScriptRoot 'Simtrack.App.exe'
+$kinectExe = Join-Path $PSScriptRoot 'Simtrack.KinectHost.exe'
 
-if (Test-Path $exe) {
+foreach ($program in @($exe, $kinectExe)) {
+    if (-not (Test-Path $program)) {
+        Write-Host "  Aviso: no se encuentra $program" -ForegroundColor Yellow
+        continue
+    }
+
     foreach ($protocol in @('UDP', 'TCP')) {
-        $name = "Simtrack Bridge - programa $protocol"
+        $name = "Simtrack Bridge - programa $(Split-Path $program -Leaf) $protocol"
 
         Get-NetFirewallRule -DisplayName $name -ErrorAction SilentlyContinue |
             Remove-NetFirewallRule -ErrorAction SilentlyContinue
@@ -48,16 +54,13 @@ if (Test-Path $exe) {
             -DisplayName $name `
             -Direction Inbound `
             -Action Allow `
-            -Program $exe `
+            -Program $program `
             -Protocol $protocol `
             -Profile Any `
             -Description 'Simtrack Bridge (por programa)' | Out-Null
 
-        Write-Host "  Permitido $protocol para $exe"
+        Write-Host "  Permitido $protocol para $program"
     }
-}
-else {
-    Write-Host '  Aviso: no se encuentra Simtrack.App.exe en esta carpeta.' -ForegroundColor Yellow
 }
 
 Write-Host '=== 3. Permiso por puerto ===' -ForegroundColor Cyan
@@ -65,7 +68,9 @@ Write-Host '=== 3. Permiso por puerto ===' -ForegroundColor Cyan
 $rules = @(
     @{ Name = 'Simtrack Bridge - UDP 4242 (tracking)'; Port = 4242 },
     @{ Name = 'Simtrack Bridge - UDP 4243 (control)';  Port = 4243 },
-    @{ Name = 'Simtrack Bridge - UDP 4245 (descubrimiento)'; Port = 4245 }
+    @{ Name = 'Simtrack Bridge - UDP 4245 (descubrimiento)'; Port = 4245 },
+    @{ Name = 'Simtrack Bridge - UDP 4246 (Kinect)'; Port = 4246 },
+    @{ Name = 'Simtrack Bridge - UDP 4247 (tracker externo)'; Port = 4247 }
 )
 
 foreach ($rule in $rules) {

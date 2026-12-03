@@ -104,7 +104,7 @@ namespace Simtrack.Kinect
                 System.Runtime.InteropServices.Marshal.Copy(boosted, 0, color.Data, boosted.Length);
                 Cv2.CvtColor(color, gray, ColorConversionCodes.BGR2GRAY);
 
-                return RunDetectionWithClahe(gray, 0, 0, out x, out y, out z, out yaw, out pitch, out roll);
+                return RunDetectionWithClahe(gray, 0, 0, 1.0, out x, out y, out z, out yaw, out pitch, out roll);
             }
         }
 
@@ -124,7 +124,7 @@ namespace Simtrack.Kinect
             using (var gray = new Mat(_height, _width, MatType.CV_8UC1))
             {
                 System.Runtime.InteropServices.Marshal.Copy(gray8, 0, gray.Data, _width * _height);
-                return RunDetectionWithClahe(gray, 0, 0, out x, out y, out z, out yaw, out pitch, out roll);
+                return RunDetectionWithClahe(gray, 0, 0, 1.0, out x, out y, out z, out yaw, out pitch, out roll);
             }
         }
 
@@ -161,11 +161,28 @@ namespace Simtrack.Kinect
             using (var mat = new Mat(roiHeight, roiWidth, MatType.CV_8UC1))
             {
                 System.Runtime.InteropServices.Marshal.Copy(crop, 0, mat.Data, crop.Length);
-                return RunDetectionWithClahe(mat, roiX, roiY, out x, out y, out z, out yaw, out pitch, out roll);
+
+                // Si el recorte es grande se reduce antes de detectar: LBF y
+                // Haar cuestan con el area de la imagen.
+                double scale = 1.0;
+                int maxSide = Math.Max(roiWidth, roiHeight);
+
+                if (maxSide > 260)
+                {
+                    scale = 260.0 / maxSide;
+
+                    using (var small = new Mat())
+                    {
+                        Cv2.Resize(mat, small, new Size(), scale, scale, InterpolationFlags.Linear);
+                        return RunDetectionWithClahe(small, roiX, roiY, scale, out x, out y, out z, out yaw, out pitch, out roll);
+                    }
+                }
+
+                return RunDetectionWithClahe(mat, roiX, roiY, 1.0, out x, out y, out z, out yaw, out pitch, out roll);
             }
         }
 
-        private bool RunDetectionWithClahe(Mat gray, int offsetX, int offsetY,
+        private bool RunDetectionWithClahe(Mat gray, int offsetX, int offsetY, double scale,
             out double x, out double y, out double z, out double yaw, out double pitch, out double roll)
         {
             // El IR llega muy oscuro: se sube el contraste con gamma y CLAHE.
@@ -175,7 +192,7 @@ namespace Simtrack.Kinect
             {
                 Cv2.LUT(gray, GammaLut, bright);
                 clahe.Apply(bright, enhanced);
-                return RunDetection(enhanced, offsetX, offsetY, out x, out y, out z, out yaw, out pitch, out roll);
+                return RunDetection(enhanced, offsetX, offsetY, scale, out x, out y, out z, out yaw, out pitch, out roll);
             }
         }
 
@@ -198,7 +215,7 @@ namespace Simtrack.Kinect
             return lut;
         }
 
-        private bool RunDetection(Mat gray, int offsetX, int offsetY, out double x, out double y, out double z, out double yaw, out double pitch, out double roll)
+        private bool RunDetection(Mat gray, int offsetX, int offsetY, double scale, out double x, out double y, out double z, out double yaw, out double pitch, out double roll)
         {
             x = 0;
             y = 0;
@@ -222,7 +239,7 @@ namespace Simtrack.Kinect
                     1.05,
                     2,
                     HaarDetectionTypes.ScaleImage,
-                    new Size(30, 30));
+                    new Size(26, 26));
             }
 
             if (Debug)
@@ -239,9 +256,9 @@ namespace Simtrack.Kinect
                 if (candidate.Width * candidate.Height > face.Width * face.Height)
                     face = candidate;
             }
-            LastCenterX = offsetX + face.X + face.Width / 2.0;
-            LastCenterY = offsetY + face.Y + face.Height / 2.0;
-            LastFaceWidth = face.Width;
+            LastCenterX = offsetX + (face.X + face.Width / 2.0) / scale;
+            LastCenterY = offsetY + (face.Y + face.Height / 2.0) / scale;
+            LastFaceWidth = face.Width / scale;
 
             Point2f[][] landmarks;
             bool ok;
@@ -264,12 +281,12 @@ namespace Simtrack.Kinect
             Point2f[] points = landmarks[0];
 
             var imagePoints = new Point2f[6];
-            imagePoints[0] = new Point2f(points[30].X + offsetX, points[30].Y + offsetY);
-            imagePoints[1] = new Point2f(points[36].X + offsetX, points[36].Y + offsetY);
-            imagePoints[2] = new Point2f(points[45].X + offsetX, points[45].Y + offsetY);
-            imagePoints[3] = new Point2f(points[48].X + offsetX, points[48].Y + offsetY);
-            imagePoints[4] = new Point2f(points[54].X + offsetX, points[54].Y + offsetY);
-            imagePoints[5] = new Point2f(points[8].X + offsetX, points[8].Y + offsetY);
+            imagePoints[0] = new Point2f((float)(points[30].X / scale + offsetX), (float)(points[30].Y / scale + offsetY));
+            imagePoints[1] = new Point2f((float)(points[36].X / scale + offsetX), (float)(points[36].Y / scale + offsetY));
+            imagePoints[2] = new Point2f((float)(points[45].X / scale + offsetX), (float)(points[45].Y / scale + offsetY));
+            imagePoints[3] = new Point2f((float)(points[48].X / scale + offsetX), (float)(points[48].Y / scale + offsetY));
+            imagePoints[4] = new Point2f((float)(points[54].X / scale + offsetX), (float)(points[54].Y / scale + offsetY));
+            imagePoints[5] = new Point2f((float)(points[8].X / scale + offsetX), (float)(points[8].Y / scale + offsetY));
 
             var rvec = new double[3];
             var tvec = new double[3];
