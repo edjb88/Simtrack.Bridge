@@ -1,6 +1,6 @@
 # Simtrack Bridge (Windows)
 
-## Estado actual (1.1.6)
+## Estado actual (1.2.2)
 
 - **Captura por libfreenect** (driver libusbK en la cámara): RGB e infrarrojos
   conmutables + profundidad en mm, todo a la vez por el mismo USB.
