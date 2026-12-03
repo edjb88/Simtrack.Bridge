@@ -565,6 +565,7 @@ namespace Simtrack.Kinect
                         double xcm = (lastFaceCx - 320.0) * zcm / 533.0;
                         double ycm = (lastFaceCy - 240.0) * zcm / 533.0;
 
+                        if (detected)
                         SendPoseAt(xcm, ycm, zcm, yaw, pitch, roll, true);
 
                         if (_previewEnabled || _previewSnapshotPath != null)
@@ -1309,7 +1310,8 @@ namespace Simtrack.Kinect
                     _previewInfo = string.Format("modo {0}  prof {1} mm  calidad {2}  mad {3:F0}",
                         isIr ? "IR" : "RGB", depthMm, quality, mad);
 
-                    SendPoseAt(xcm, ycm, zcm, yaw, pitch, roll, true);
+                    if (detected)
+                        SendPoseAt(xcm, ycm, zcm, yaw, pitch, roll, true);
                     if (_previewEnabled || _previewSnapshotPath != null)
                     {
                         // ComposePreview trabaja con 640x480; el IR llega a 640x488.
