@@ -1,4 +1,4 @@
-using System.IO;
+﻿using System.IO;
 using System.Net;
 using System.Runtime.InteropServices;
 using System.Text.Json;
@@ -11,9 +11,9 @@ namespace Simtrack.App;
 
 /// <summary>
 /// Une todas las piezas: recibe del iPhone, normaliza la pose, escribe en
-/// FreeTrack 2.0 a 250 Hz y devuelve telemetría al iPhone.
+/// FreeTrack 2.0 a 250 Hz y devuelve telemetrÃ­a al iPhone.
 ///
-/// Sin fusionar todavía con los Sony: la rotación y la posición vienen del
+/// Sin fusionar todavÃ­a con los Sony: la rotaciÃ³n y la posiciÃ³n vienen del
 /// iPhone (TrueDepth), que es la primera fase prevista.
 /// </summary>
 public sealed class BridgeService : IDisposable
@@ -63,6 +63,9 @@ public sealed class BridgeService : IDisposable
     private string _fusionMode = "auto";
     private string _kinectMode = "freenect";
     private string _kinectCamera = "ir";
+    private bool _logCsv;
+    private StreamWriter? _csv;
+    private readonly object _csvLock = new();
     private string _loggedSource = "ninguna";
     private bool _kinectConnectedLogged;
     private System.Diagnostics.Process? _kinectProcess;
@@ -179,6 +182,9 @@ public sealed class BridgeService : IDisposable
         _discovery.LogReceived += OnReceiverLog;
         _discovery.SimHubPort = DetectSimHubPort();
 
+        if (_logCsv)
+            OpenCsv();
+
         try
         {
             _writer.Open();
@@ -237,6 +243,9 @@ public sealed class BridgeService : IDisposable
         _receiver.Stop();
         _kinect.Stop();
         _external.Stop();
+
+        try { _csv?.Dispose(); } catch { }
+        _csv = null;
         StopKinectHost();
 
         _writer.Close();
@@ -251,12 +260,12 @@ public sealed class BridgeService : IDisposable
         _fusionExternal.Recenter();
 
         PoseSample pose = ActiveFusion.CurrentPose;
-        CommandReceived?.Invoke($"Recentrado desde {origin} · {DateTime.Now:HH:mm:ss}");
+        CommandReceived?.Invoke($"Recentrado desde {origin} Â· {DateTime.Now:HH:mm:ss}");
         Log($"Recentrado ({origin}): " +
             $"X {pose.X:F1} cm, Y {pose.Y:F1} cm, Z {pose.Z:F1} cm, " +
-            $"Yaw {pose.Yaw * 180 / Math.PI:F1}°, " +
-            $"Pitch {pose.Pitch * 180 / Math.PI:F1}°, " +
-            $"Roll {pose.Roll * 180 / Math.PI:F1}°.");
+            $"Yaw {pose.Yaw * 180 / Math.PI:F1}Â°, " +
+            $"Pitch {pose.Pitch * 180 / Math.PI:F1}Â°, " +
+            $"Roll {pose.Roll * 180 / Math.PI:F1}Â°.");
     }
 
     private void DetachHandlers()
@@ -283,16 +292,16 @@ public sealed class BridgeService : IDisposable
     }
 
     /// <summary>
-    /// Barrido del motor de inclinación: mueve el sensor y se queda con el
-    /// ángulo en el que detecta el esqueleto. Necesita el sensor para él solo,
-    /// así que para el puente y lo vuelve a arrancar al terminar.
+    /// Barrido del motor de inclinaciÃ³n: mueve el sensor y se queda con el
+    /// Ã¡ngulo en el que detecta el esqueleto. Necesita el sensor para Ã©l solo,
+    /// asÃ­ que para el puente y lo vuelve a arrancar al terminar.
     /// </summary>
     public (bool ok, string detail) CalibrateKinectMotors()
     {
         string? exe = FindKinectHostExe();
 
         if (exe is null)
-            return (true, "Sin puente de Kinect instalado: se omite la calibración del motor.");
+            return (true, "Sin puente de Kinect instalado: se omite la calibraciÃ³n del motor.");
 
         StopKinectHost();
         Thread.Sleep(600);
@@ -323,7 +332,7 @@ public sealed class BridgeService : IDisposable
             if (!finished)
             {
                 try { process?.Kill(); } catch { }
-                return (false, "El motor del Kinect no respondió a tiempo.");
+                return (false, "El motor del Kinect no respondiÃ³ a tiempo.");
             }
 
             string text = File.Exists(logPath) ? File.ReadAllText(logPath) : string.Empty;
@@ -338,7 +347,7 @@ public sealed class BridgeService : IDisposable
             string summary = text.Substring(marker).Split('\n')[0].Trim();
 
             return summary.Contains("esqueletos=0")
-                ? (false, "El sensor barrió todas las inclinaciones y no te detectó. Colócate a 1,3-1,5 m y repite.")
+                ? (false, "El sensor barriÃ³ todas las inclinaciones y no te detectÃ³. ColÃ³cate a 1,3-1,5 m y repite.")
                 : (true, summary);
         }
         catch (Exception ex)
@@ -351,7 +360,7 @@ public sealed class BridgeService : IDisposable
         }
     }
 
-    /// <summary>Arranca el puente del Kinect si está junto al ejecutable.</summary>
+    /// <summary>Arranca el puente del Kinect si estÃ¡ junto al ejecutable.</summary>
     private void TryStartKinectHost()
     {
         try
@@ -435,7 +444,7 @@ public sealed class BridgeService : IDisposable
     }
 
     /// <summary>
-    /// Puerto de SimHub para el dashboard del iPhone: 8888 si está escuchando,
+    /// Puerto de SimHub para el dashboard del iPhone: 8888 si estÃ¡ escuchando,
     /// si no el primer puerto razonable de su rango.
     /// </summary>
     private static int DetectSimHubPort()
@@ -492,6 +501,7 @@ public sealed class BridgeService : IDisposable
 
     private void OnKinectPoseReceived(HeadPose pose)
     {
+        LogPoseCsv("kinect", pose);
         _fusionKinect.ApplyIphonePose(pose);
 
         if (!_kinectConnectedLogged)
@@ -503,6 +513,7 @@ public sealed class BridgeService : IDisposable
 
     private void OnExternalPoseReceived(HeadPose pose)
     {
+        LogPoseCsv("external", pose);
         _fusionExternal.ApplyIphonePose(pose);
 
         lock (_gate)
@@ -525,7 +536,7 @@ public sealed class BridgeService : IDisposable
 
     private void WriteLoop(CancellationToken cancellationToken)
     {
-        // Windows usa por defecto una resolución de temporizador de ~15,6 ms,
+        // Windows usa por defecto una resoluciÃ³n de temporizador de ~15,6 ms,
         // insuficiente para 250 Hz. Con timeBeginPeriod(1) Thread.Sleep(4)
         // duerme ~4 ms en lugar de ~15,6 ms.
         timeBeginPeriod(1);
@@ -581,8 +592,8 @@ public sealed class BridgeService : IDisposable
                 }
                 else if (source == "Kinect+iPhone")
                 {
-                    // Posición del Kinect (muy estable) + rotación del iPhone
-                    // (TrueDepth sí da yaw/pitch/roll fiables).
+                    // PosiciÃ³n del Kinect (muy estable) + rotaciÃ³n del iPhone
+                    // (TrueDepth sÃ­ da yaw/pitch/roll fiables).
                     pose = new PoseSample(
                         iphonePose.Yaw,
                         iphonePose.Pitch,
@@ -663,7 +674,7 @@ public sealed class BridgeService : IDisposable
         }
         catch (Exception ex)
         {
-            Log($"No se pudo enviar telemetría: {ex.Message}");
+            Log($"No se pudo enviar telemetrÃ­a: {ex.Message}");
         }
     }
 
@@ -722,6 +733,7 @@ public sealed class BridgeService : IDisposable
                 }
             }
             _kinectCamera = template.KinectCamera ?? "ir";
+            _logCsv = template.LogCsv;
         }
         catch (Exception ex)
         {
@@ -742,6 +754,47 @@ public sealed class BridgeService : IDisposable
         to.FusionMode = from.FusionMode;
         to.KinectMode = from.KinectMode;
         to.KinectCamera = from.KinectCamera;
+        to.LogCsv = from.LogCsv;
+    }
+
+private void OpenCsv()
+    {
+        try
+        {
+            string path = SimtrackPaths.LogPath("poses.csv");
+            bool exists = File.Exists(path);
+            _csv = new StreamWriter(path, true) { AutoFlush = true };
+
+            if (!exists)
+                _csv.WriteLine("utc;ms;source;x_cm;y_cm;z_cm;yaw_deg;pitch_deg;roll_deg");
+        }
+        catch (Exception ex)
+        {
+            Log("CSV no disponible: " + ex.Message);
+        }
+    }
+
+    private void LogPoseCsv(string source, HeadPose pose)
+    {
+        if (!_logCsv || _csv is null)
+            return;
+
+        lock (_csvLock)
+        {
+            try
+            {
+                _csv.WriteLine(string.Format(System.Globalization.CultureInfo.InvariantCulture,
+                    "{0:yyyy-MM-dd HH:mm:ss.fff};{1:yyyyMMddHHmmssfff};{2};{3:F2};{4:F2};{5:F2};{6:F2};{7:F2};{8:F2}",
+                    DateTime.UtcNow,
+                    DateTime.UtcNow,
+                    source,
+                    pose.X, pose.Y, pose.Z,
+                    pose.YawDeg, pose.PitchDeg, pose.RollDeg));
+            }
+            catch
+            {
+            }
+        }
     }
 
     private void Log(string message)

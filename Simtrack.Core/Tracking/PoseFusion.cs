@@ -38,6 +38,9 @@ public sealed class PoseSettings
 
     /// <summary>Camara del Kinect: "ir" (infrarrojos) o "rgb" (color).</summary>
     public string KinectCamera { get; set; } = "ir";
+
+    /// <summary>Guarda en CSV las poses crudas de cada fuente (para comparar).</summary>
+    public bool LogCsv { get; set; }
 }
 
 /// <summary>

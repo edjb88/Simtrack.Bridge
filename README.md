@@ -138,7 +138,19 @@ software del controlador" → Acción → Buscar cambios de hardware.
   deja de entregar fotogramas**. Es decir, el sensor no soporta near mode y
   el FaceTracker en rango cercano no es posible con este hardware.
 
-## Motor de la cámara
+'## Registro CSV para comparar fuentes
+
+Con `"LogCsv": true` en `simtrack.settings.json`, el puente escribe
+`%LocalAppData%\\Simtrack\\poses.csv` con una línea por pose recibida:
+
+```
+utc;ms;source;x_cm;y_cm;z_cm;yaw_deg;pitch_deg;roll_deg
+```
+
+`source` es `iphone`, `kinect` o `external`. Sirve para comparar el Kinect con
+el iPhone (referencia ARKit) en la misma sesión y con el mismo reloj.
+
+## Motor de la cámara'
 
 En **AJUSTES → CÁMARA (KINECT)** hay botones SUBIR / BAJAR que mueven el motor
 del sensor en pasos de 5°. La app manda la orden por UDP local 4248 al puente,
