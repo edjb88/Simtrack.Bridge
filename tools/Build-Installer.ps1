@@ -178,6 +178,8 @@ Compression=lzma2/normal
 SolidCompression=yes
 WizardStyle=modern
 PrivilegesRequired=admin
+CloseApplications=force
+RestartApplications=no
 ArchitecturesInstallIn64BitMode=x64compatible
 ArchitecturesAllowed=x64compatible
 UninstallDisplayIcon={app}\Simtrack.App.exe
@@ -205,6 +207,21 @@ Filename: "{app}\Simtrack.App.exe"; Description: "Iniciar Simtrack Bridge"; Flag
 [UninstallRun]
 Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -Command ""Get-NetFirewallRule | Where-Object DisplayName -like 'Simtrack Bridge*' | Remove-NetFirewallRule"""; Flags: runhidden; RunOnceId: "DelFw"
 
+[Code]
+procedure KillRunningApps;
+var
+  ResultCode: Integer;
+begin
+  Exec('taskkill.exe', '/F /IM Simtrack.App.exe', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+  Exec('taskkill.exe', '/F /IM Simtrack.KinectHost.exe', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+  Sleep(800);
+end;
+
+procedure CurStepChanged(CurStep: TSetupStep);
+begin
+  if CurStep = ssInstall then
+    KillRunningApps;
+end;
 [UninstallDelete]
 Type: filesandordirs; Name: "{app}\prereq"
 "@
