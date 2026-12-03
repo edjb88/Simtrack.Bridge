@@ -77,6 +77,12 @@ public partial class MainWindow : Window
         }
     }
 
+    private void PreviewButton_Click(object sender, RoutedEventArgs e)
+    {
+        var window = new PreviewWindow { Owner = this };
+        window.Show();
+    }
+
     private void SettingsButton_Click(object sender, RoutedEventArgs e)
     {
         var window = new SettingsWindow(_bridge) { Owner = this };

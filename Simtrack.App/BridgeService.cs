@@ -370,7 +370,7 @@ public sealed class BridgeService : IDisposable
             string arguments = "--quiet --log=" + (logPath.Contains(" ") ? "\"" + logPath + "\"" : logPath);
 
             if (_kinectMode == "ir")
-                arguments += " --ir";
+                arguments += " --ir --preview";
 
             _kinectProcess = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(exe, arguments)
             {

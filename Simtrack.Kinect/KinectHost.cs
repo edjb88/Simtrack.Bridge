@@ -69,6 +69,11 @@ namespace Simtrack.Kinect
         private static NativeIr _ir;
         private static System.Net.Sockets.UdpClient _control;
         private static string _irSnapshotPath;
+        private static bool _previewEnabled;
+        private static string _previewSnapshotPath;
+        private static System.Net.Sockets.TcpListener _previewListener;
+        private static byte[] _previewJpeg;
+        private static readonly object _previewLock = new object();
         private static bool _motorCalibrate;
         private static int _motorScore;
         private static bool _motorCollect;
@@ -103,6 +108,12 @@ namespace Simtrack.Kinect
 
                     if (arg.StartsWith("--ir-snapshot="))
                         _irSnapshotPath = arg.Substring("--ir-snapshot=".Length);
+
+                    if (arg == "--preview")
+                        _previewEnabled = true;
+
+                    if (arg.StartsWith("--preview-snapshot="))
+                        _previewSnapshotPath = arg.Substring("--preview-snapshot=".Length);
 
                     if (arg == "--motor-calibrate")
                         _motorCalibrate = true;
@@ -317,6 +328,9 @@ namespace Simtrack.Kinect
             _ir = ir;
             StartControlServer();
 
+            if (_previewEnabled || _previewSnapshotPath != null)
+                StartPreviewServer();
+
             var gray = new byte[640 * 480];
             var raw = new byte[640 * 480 * 2];
             var depthRaw = new byte[640 * 480 * 2];
@@ -468,6 +482,9 @@ namespace Simtrack.Kinect
                         double ycm = (lastFaceCy - 240.0) * zcm / 533.0;
 
                         SendPoseAt(xcm, ycm, zcm, yaw, pitch, roll, true);
+
+                        if (_previewEnabled || _previewSnapshotPath != null)
+                            ComposePreview(gray, rgb, yaw, pitch, roll);
                     }
                 }
 
@@ -558,6 +575,153 @@ namespace Simtrack.Kinect
 
             depthMm = nearest;
             return true;
+        }
+
+        /// <summary>Dibuja la malla de 68 puntos y guarda el JPEG para la app.</summary>
+        private static void ComposePreview(byte[] gray, RgbHeadPose pose, double yaw, double pitch, double roll)
+        {
+            OpenCvSharp.Point2f[] points = pose.LastPoints;
+
+            if (points == null || points.Length < 68)
+                return;
+
+            using (var grayMat = new OpenCvSharp.Mat(480, 640, OpenCvSharp.MatType.CV_8UC1))
+            using (var color = new OpenCvSharp.Mat())
+            {
+                System.Runtime.InteropServices.Marshal.Copy(gray, 0, grayMat.Data, gray.Length);
+                OpenCvSharp.Cv2.CvtColor(grayMat, color, OpenCvSharp.ColorConversionCodes.GRAY2BGR);
+
+                // Cara detectada.
+                OpenCvSharp.Cv2.Rectangle(color, pose.LastFaceRect, new OpenCvSharp.Scalar(0, 255, 0), 1);
+
+                // Malla: mandibula, cejas, ojos, nariz y labios.
+                DrawChain(color, points, 0, 17, false);
+                DrawChain(color, points, 17, 22, false);
+                DrawChain(color, points, 22, 27, false);
+                DrawChain(color, points, 27, 31, false);
+                DrawChain(color, points, 30, 36, false);
+                DrawChain(color, points, 36, 42, true);
+                DrawChain(color, points, 42, 48, true);
+                DrawChain(color, points, 48, 60, true);
+                DrawChain(color, points, 60, 68, true);
+
+                for (var i = 0; i < 68; i++)
+                    OpenCvSharp.Cv2.Circle(color, new OpenCvSharp.Point((int)points[i].X, (int)points[i].Y), 1, new OpenCvSharp.Scalar(0, 255, 255), -1);
+
+                OpenCvSharp.Cv2.PutText(
+                    color,
+                    string.Format("yaw {0:F0}  pitch {1:F0}  roll {2:F0}", yaw, pitch, roll),
+                    new OpenCvSharp.Point(10, 24),
+                    OpenCvSharp.HersheyFonts.HersheySimplex,
+                    0.7,
+                    new OpenCvSharp.Scalar(0, 255, 0),
+                    1);
+
+                byte[] jpeg;
+                OpenCvSharp.Cv2.ImEncode(".jpg", color, out jpeg, new OpenCvSharp.ImageEncodingParam(OpenCvSharp.ImwriteFlags.JpegQuality, 75));
+
+                lock (_previewLock)
+                {
+                    _previewJpeg = jpeg;
+                }
+
+                if (_previewSnapshotPath != null)
+                {
+                    try
+                    {
+                        System.IO.File.WriteAllBytes(_previewSnapshotPath, jpeg);
+                        Console.WriteLine("Preview: guardado " + _previewSnapshotPath);
+                    }
+                    catch (Exception ex)
+                    {
+                        Console.WriteLine("Preview: " + ex.Message);
+                    }
+
+                    _previewSnapshotPath = null;
+                }
+            }
+        }
+
+        private static void DrawChain(OpenCvSharp.Mat image, OpenCvSharp.Point2f[] points, int from, int to, bool closed)
+        {
+            var chain = new OpenCvSharp.Point[to - from];
+
+            for (var i = from; i < to; i++)
+                chain[i - from] = new OpenCvSharp.Point((int)points[i].X, (int)points[i].Y);
+
+            for (var i = 0; i < chain.Length - 1; i++)
+                OpenCvSharp.Cv2.Line(image, chain[i], chain[i + 1], new OpenCvSharp.Scalar(0, 220, 0), 1);
+
+            if (closed)
+                OpenCvSharp.Cv2.Line(image, chain[chain.Length - 1], chain[0], new OpenCvSharp.Scalar(0, 220, 0), 1);
+        }
+
+        private static void StartPreviewServer()
+        {
+            try
+            {
+                _previewListener = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 4249);
+                _previewListener.Start();
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine("Preview: " + ex.Message);
+                return;
+            }
+
+            var thread = new System.Threading.Thread(() =>
+            {
+                while (true)
+                {
+                    try
+                    {
+                        System.Net.Sockets.TcpClient client = _previewListener.AcceptTcpClient();
+                        var worker = new System.Threading.Thread(() => ServePreview(client));
+                        worker.IsBackground = true;
+                        worker.Start();
+                    }
+                    catch
+                    {
+                        return;
+                    }
+                }
+            });
+
+            thread.IsBackground = true;
+            thread.Start();
+            Console.WriteLine("Preview en TCP 4249.");
+        }
+
+        private static void ServePreview(System.Net.Sockets.TcpClient client)
+        {
+            try
+            {
+                using (client)
+                using (System.Net.Sockets.NetworkStream stream = client.GetStream())
+                {
+                    while (true)
+                    {
+                        byte[] jpeg = null;
+
+                        lock (_previewLock)
+                        {
+                            jpeg = _previewJpeg;
+                        }
+
+                        if (jpeg != null)
+                        {
+                            byte[] length = BitConverter.GetBytes(jpeg.Length);
+                            stream.Write(length, 0, 4);
+                            stream.Write(jpeg, 0, jpeg.Length);
+                        }
+
+                        System.Threading.Thread.Sleep(80);
+                    }
+                }
+            }
+            catch
+            {
+            }
         }
 
         private static void SaveGrayPng(byte[] gray, int width, int height, string path)

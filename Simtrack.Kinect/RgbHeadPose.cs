@@ -23,6 +23,8 @@ namespace Simtrack.Kinect
         public double LastCenterX { get; private set; }
         public double LastCenterY { get; private set; }
         public double LastFaceWidth { get; private set; }
+        public Point2f[] LastPoints { get; private set; }
+        public Rect LastFaceRect { get; private set; }
 
         // Convencion OpenCV: X derecha, Y abajo, Z hacia el fondo.
         private static readonly Point3f[] ModelPoints =
@@ -259,6 +261,11 @@ namespace Simtrack.Kinect
             LastCenterX = offsetX + (face.X + face.Width / 2.0) / scale;
             LastCenterY = offsetY + (face.Y + face.Height / 2.0) / scale;
             LastFaceWidth = face.Width / scale;
+            LastFaceRect = new Rect(
+                (int)(face.X / scale) + offsetX,
+                (int)(face.Y / scale) + offsetY,
+                (int)(face.Width / scale),
+                (int)(face.Height / scale));
 
             Point2f[][] landmarks;
             bool ok;
@@ -279,6 +286,7 @@ namespace Simtrack.Kinect
                 return false;
 
             Point2f[] points = landmarks[0];
+            LastPoints = points;
 
             var imagePoints = new Point2f[6];
             imagePoints[0] = new Point2f((float)(points[30].X / scale + offsetX), (float)(points[30].Y / scale + offsetY));
