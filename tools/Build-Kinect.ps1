@@ -106,6 +106,18 @@ else {
     Write-Host "Aviso: no se encuentra $openCvNative" -ForegroundColor Yellow
 }
 
+foreach ($nativeDll in 'freenect.dll', 'libusb-1.0.dll') {
+    $origin = Join-Path $deps ('lib\' + $nativeDll)
+
+    if (Test-Path $origin) {
+        Copy-Item $origin $outDir -Force
+        Write-Host ('Copiada ' + $nativeDll)
+    }
+    else {
+        Write-Host ('Aviso: falta ' + $nativeDll) -ForegroundColor Yellow
+    }
+}
+
 foreach ($extraModel in $model, $haar, $facemark) {
     if (Test-Path $extraModel) {
         Copy-Item $extraModel $outDir -Force

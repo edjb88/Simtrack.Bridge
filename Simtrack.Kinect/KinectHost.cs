@@ -1132,6 +1132,7 @@ namespace Simtrack.Kinect
             var brightSince = DateTime.MinValue;
             var lastPoseAt = DateTime.MinValue;
             double lastYaw = 0, lastPitch = 0, lastRoll = 0;
+            double lastX = 0, lastY = 0, lastZ = 150;
 
             Console.WriteLine("Freenect abierto (RGB/IR + profundidad). Enviando pose a 127.0.0.1:" + PosePort + ".");
 

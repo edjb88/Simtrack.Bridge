@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using OpenCvSharp;
 using OpenCvSharp.Face;
 
@@ -13,7 +13,8 @@ namespace Simtrack.Kinect
         private readonly CascadeClassifier _cascade;
         private readonly FacemarkLBF _facemark;
         private FaceDetectorYN _yunet;
-        private const int YunetSize = 416;
+        private const int YunetWidth = 416;
+        private const int YunetHeight = 312;
         private readonly int _width;
         private readonly int _height;
         private readonly byte[] _bgr;
@@ -66,7 +67,7 @@ namespace Simtrack.Kinect
         {
             try
             {
-                _yunet = FaceDetectorYN.Create(modelPath, string.Empty, new Size(YunetSize, YunetSize), 0.6f, 0.5f, 50);
+                _yunet = FaceDetectorYN.Create(modelPath, string.Empty, new Size(YunetWidth, YunetHeight), 0.6f, 0.5f, 50);
                 Debug = Debug;
                 Console.WriteLine("YuNet: cargado.");
             }
@@ -97,7 +98,7 @@ namespace Simtrack.Kinect
             using (var faces = new Mat())
             {
                 System.Runtime.InteropServices.Marshal.Copy(bgr, 0, img.Data, _width * _height * 3);
-                Cv2.Resize(img, small, new Size(YunetSize, YunetSize), 0, 0, InterpolationFlags.Linear);
+                Cv2.Resize(img, small, new Size(YunetWidth, YunetHeight), 0, 0, InterpolationFlags.Linear);
                 _yunet.Detect(small, faces);
 
                 if (faces.Rows < 1 || faces.Cols < 15)
@@ -125,8 +126,8 @@ namespace Simtrack.Kinect
                 if (best < 0)
                     return false;
 
-                double scaleX = _width / (double)YunetSize;
-                double scaleY = _height / (double)YunetSize;
+                double scaleX = _width / (double)YunetHeight;
+                double scaleY = _height / (double)YunetHeight;
 
                 int bx = (int)(BitConverter.ToSingle(raw, (best * faces.Cols + 0) * 4) * scaleX);
                 int by = (int)(BitConverter.ToSingle(raw, (best * faces.Cols + 1) * 4) * scaleY);

@@ -7,6 +7,7 @@ namespace Simtrack.Kinect
     /// <summary>
     /// Captura con libfreenect. El stream de video puede ser RGB (color) o IR
     /// (infrarrojos), conmutable en caliente; la profundidad en mm va aparte.
+    /// Usa doble buffer con intercambio de referencias para no clonar arrays.
     /// </summary>
     internal sealed class FreenectHost : IDisposable
     {
@@ -86,15 +87,22 @@ namespace Simtrack.Kinect
         private static IntPtr _dev;
         private static Thread _thread;
         private static volatile bool _running;
+        private static int _disposed;
 
         private static readonly object Gate = new object();
         private static readonly FrameCallback VideoCb = OnVideo;
         private static readonly FrameCallback DepthCb = OnDepth;
 
-        private static byte[] _video;
+        // Doble buffer: los callbacks escriben en [write] y el consumidor lee [read].
+        private static byte[][] _video = new byte[2][];
+        private static short[][] _depth = new short[2][];
+        private static int _videoWrite;
+        private static int _depthWrite;
+        private static int _videoRead = -1;
+        private static int _depthRead = -1;
+
         private static int _videoWidth = 640;
         private static int _videoHeight = 480;
-        private static short[] _depth;
         private static DateTime _videoAt = DateTime.MinValue;
         private static DateTime _depthAt = DateTime.MinValue;
         private static long _videoFrames;
@@ -110,44 +118,69 @@ namespace Simtrack.Kinect
 
         public void Open()
         {
-            if (freenect_init(out _ctx, IntPtr.Zero) != 0)
-                throw new InvalidOperationException("freenect_init fallo");
+            int rc = freenect_init(out _ctx, IntPtr.Zero);
+
+            if (rc != 0 || _ctx == IntPtr.Zero)
+                throw new InvalidOperationException("freenect_init fallo (" + rc + ")");
 
             Console.WriteLine("Freenect: dispositivos=" + freenect_num_devices(_ctx));
 
-            if (freenect_open_device(_ctx, out _dev, 0) != 0)
+            rc = freenect_open_device(_ctx, out _dev, 0);
+
+            if (rc != 0 || _dev == IntPtr.Zero)
             {
                 _dev = IntPtr.Zero;
                 freenect_shutdown(_ctx);
                 _ctx = IntPtr.Zero;
-                throw new InvalidOperationException("freenect_open_device fallo (driver?)");
+                throw new InvalidOperationException("freenect_open_device fallo (" + rc + "). Driver libusbK?");
             }
 
             FrameMode depth = freenect_find_depth_mode(1, 5); // 640x480 mm
-            freenect_set_depth_mode(_dev, depth);
-            freenect_set_depth_callback(_dev, DepthCb);
-            _depth = new short[depth.Width * depth.Height];
-            freenect_start_depth(_dev);
 
-            ApplyVideoMode(VideoRgb);
+            if (depth.IsValid == 0 || depth.Bytes <= 0 || depth.Width <= 0 || depth.Height <= 0)
+                throw new InvalidOperationException("Modo de profundidad no valido");
+
+            rc = freenect_set_depth_mode(_dev, depth);
+
+            if (rc != 0)
+                throw new InvalidOperationException("freenect_set_depth_mode fallo (" + rc + ")");
+
+            freenect_set_depth_callback(_dev, DepthCb);
+            _depth[0] = new short[depth.Width * depth.Height];
+            _depth[1] = new short[depth.Width * depth.Height];
+            _depthWrite = 0;
+            _depthRead = -1;
+
+            rc = freenect_start_depth(_dev);
+
+            if (rc != 0)
+                throw new InvalidOperationException("freenect_start_depth fallo (" + rc + ")");
+
+            ApplyVideoMode(VideoRgb, true);
 
             _running = true;
-            _thread = new Thread(Loop) { IsBackground = true };
+            _thread = new Thread(Loop) { IsBackground = true, Name = "freenect-events" };
             _thread.Start();
-
-            Console.WriteLine("Freenect: video + profundidad mm activos.");
         }
 
-        private void ApplyVideoMode(int format)
+        private void ApplyVideoMode(int format, bool first)
         {
             if (_dev == IntPtr.Zero)
                 return;
 
-            if (_video != null)
+            if (!first)
                 freenect_stop_video(_dev);
 
             FrameMode mode = freenect_find_video_mode(1, format);
-            freenect_set_video_mode(_dev, mode);
+
+            if (mode.IsValid == 0 || mode.Bytes <= 0 || mode.Width <= 0 || mode.Height <= 0)
+                throw new InvalidOperationException("Modo de video " + format + " no valido");
+
+            int rc = freenect_set_video_mode(_dev, mode);
+
+            if (rc != 0)
+                throw new InvalidOperationException("freenect_set_video_mode fallo (" + rc + ")");
+
             freenect_set_video_callback(_dev, VideoCb);
 
             lock (Gate)
@@ -155,15 +188,20 @@ namespace Simtrack.Kinect
                 _videoFormat = format;
                 _videoWidth = mode.Width;
                 _videoHeight = mode.Height;
-                _video = new byte[mode.Bytes];
-                _videoFrames = 0;
+                _video[0] = new byte[mode.Bytes];
+                _video[1] = new byte[mode.Bytes];
+                _videoWrite = 0;
+                _videoRead = -1;
                 _videoAt = DateTime.MinValue;
             }
 
-            freenect_start_video(_dev);
+            rc = freenect_start_video(_dev);
+
+            if (rc != 0)
+                throw new InvalidOperationException("freenect_start_video fallo (" + rc + ")");
 
             Console.WriteLine("Freenect: video " + (format == VideoIr10 ? "IR 10 bits" : "RGB") +
-                              " " + mode.Width + "x" + mode.Height);
+                              " " + mode.Width + "x" + mode.Height + " (" + mode.Bytes + " bytes)");
         }
 
         public void SetIrMode(bool infrarrojos)
@@ -171,7 +209,7 @@ namespace Simtrack.Kinect
             if (IsIr == infrarrojos)
                 return;
 
-            ApplyVideoMode(infrarrojos ? VideoIr10 : VideoRgb);
+            ApplyVideoMode(infrarrojos ? VideoIr10 : VideoRgb, false);
         }
 
         private static void Loop()
@@ -187,50 +225,87 @@ namespace Simtrack.Kinect
 
         private static void OnVideo(IntPtr dev, IntPtr data, uint timestamp)
         {
+            int slot = _videoWrite;
+            byte[] target = _video[slot];
+
+            if (target == null)
+                return;
+
+            Marshal.Copy(data, target, 0, target.Length);
+
             lock (Gate)
             {
-                if (_video != null)
-                    Marshal.Copy(data, _video, 0, _video.Length);
-
+                _videoRead = slot;
+                _videoWrite = 1 - slot;
                 _videoAt = DateTime.UtcNow;
-                Interlocked.Increment(ref _videoFrames);
             }
+
+            Interlocked.Increment(ref _videoFrames);
         }
 
         private static void OnDepth(IntPtr dev, IntPtr data, uint timestamp)
         {
+            int slot = _depthWrite;
+            short[] target = _depth[slot];
+
+            if (target == null)
+                return;
+
+            Marshal.Copy(data, target, 0, target.Length);
+
             lock (Gate)
             {
-                if (_depth != null)
-                    Marshal.Copy(data, _depth, 0, _depth.Length);
-
+                _depthRead = slot;
+                _depthWrite = 1 - slot;
                 _depthAt = DateTime.UtcNow;
-                Interlocked.Increment(ref _depthFrames);
             }
+
+            Interlocked.Increment(ref _depthFrames);
         }
 
-        /// <summary>Copia del ultimo frame de video y del mapa de profundidad.</summary>
+        /// <summary>
+        /// Devuelve las referencias a los ultimos buffers completos (sin copiar).
+        /// El llamante no debe modificarlos: los callbacks escriben en el otro slot.
+        /// </summary>
         public bool TryGetFrames(out byte[] video, out bool isIr, out short[] depth)
         {
             lock (Gate)
             {
-                bool fresh = _video != null && _depth != null &&
-                             (DateTime.UtcNow - _videoAt).TotalMilliseconds < 500 &&
-                             (DateTime.UtcNow - _depthAt).TotalMilliseconds < 500;
-
-                if (!fresh)
-                {
-                    video = null;
-                    isIr = false;
-                    depth = null;
-                    return false;
-                }
-
-                video = (byte[])_video.Clone();
-                depth = (short[])_depth.Clone();
+                video = null;
+                depth = null;
                 isIr = _videoFormat == VideoIr10;
-                return true;
+
+                if (_videoRead < 0 || _depthRead < 0)
+                    return false;
+
+                if ((DateTime.UtcNow - _videoAt).TotalMilliseconds > 500 ||
+                    (DateTime.UtcNow - _depthAt).TotalMilliseconds > 500)
+                    return false;
+
+                video = _video[_videoRead];
+                depth = _depth[_depthRead];
+                return video != null && depth != null;
             }
+        }
+
+        /// <summary>Espera a tener frames de ambos flujos (arranque).</summary>
+        public bool WaitForFrames(int timeoutMs)
+        {
+            var started = DateTime.UtcNow;
+
+            while ((DateTime.UtcNow - started).TotalMilliseconds < timeoutMs)
+            {
+                byte[] video;
+                bool isIr;
+                short[] depth;
+
+                if (TryGetFrames(out video, out isIr, out depth))
+                    return true;
+
+                Thread.Sleep(20);
+            }
+
+            return false;
         }
 
         public void SetTilt(double degrees)
@@ -241,7 +316,18 @@ namespace Simtrack.Kinect
 
         public void Dispose()
         {
+            if (Interlocked.Exchange(ref _disposed, 1) != 0)
+                return;
+
             _running = false;
+
+            Thread thread = _thread;
+            _thread = null;
+
+            if (thread != null && thread.IsAlive)
+            {
+                try { thread.Join(1000); } catch { }
+            }
 
             if (_dev != IntPtr.Zero)
             {
@@ -262,6 +348,16 @@ namespace Simtrack.Kinect
             {
                 try { freenect_shutdown(_ctx); } catch { }
                 _ctx = IntPtr.Zero;
+            }
+
+            lock (Gate)
+            {
+                _video[0] = null;
+                _video[1] = null;
+                _depth[0] = null;
+                _depth[1] = null;
+                _videoRead = -1;
+                _depthRead = -1;
             }
         }
     }
