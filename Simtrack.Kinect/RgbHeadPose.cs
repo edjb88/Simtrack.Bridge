@@ -103,9 +103,8 @@ namespace Simtrack.Kinect
             {
                 System.Runtime.InteropServices.Marshal.Copy(boosted, 0, color.Data, boosted.Length);
                 Cv2.CvtColor(color, gray, ColorConversionCodes.BGR2GRAY);
-                Cv2.EqualizeHist(gray, gray);
 
-                return RunDetection(gray, out x, out y, out z, out yaw, out pitch, out roll);
+                return RunDetectionWithClahe(gray, 0, 0, out x, out y, out z, out yaw, out pitch, out roll);
             }
         }
 
@@ -125,13 +124,59 @@ namespace Simtrack.Kinect
             using (var gray = new Mat(_height, _width, MatType.CV_8UC1))
             {
                 System.Runtime.InteropServices.Marshal.Copy(gray8, 0, gray.Data, _width * _height);
-                Cv2.EqualizeHist(gray, gray);
-
-                return RunDetection(gray, out x, out y, out z, out yaw, out pitch, out roll);
+                return RunDetectionWithClahe(gray, 0, 0, out x, out y, out z, out yaw, out pitch, out roll);
             }
         }
 
-        private bool RunDetection(Mat gray, out double x, out double y, out double z, out double yaw, out double pitch, out double roll)
+        /// <summary>
+        /// Deteccion sobre un recorte de la imagen (ROI) para gastar 4 veces menos
+        /// pixeles: la ventana sigue a la cara y el resto se ignora.
+        /// </summary>
+        public bool TryEstimateGrayRoi(byte[] gray8, int roiX, int roiY, int roiWidth, int roiHeight,
+            out double x, out double y, out double z, out double yaw, out double pitch, out double roll)
+        {
+            x = 0;
+            y = 0;
+            z = 0;
+            yaw = 0;
+            pitch = 0;
+            roll = 0;
+
+            if (gray8 == null || gray8.Length < _width * _height)
+                return false;
+
+            if (roiX < 0) roiX = 0;
+            if (roiY < 0) roiY = 0;
+            if (roiX + roiWidth > _width) roiWidth = _width - roiX;
+            if (roiY + roiHeight > _height) roiHeight = _height - roiY;
+
+            if (roiWidth < 80 || roiHeight < 80)
+                return false;
+
+            var crop = new byte[roiWidth * roiHeight];
+
+            for (var row = 0; row < roiHeight; row++)
+                Buffer.BlockCopy(gray8, (roiY + row) * _width + roiX, crop, row * roiWidth, roiWidth);
+
+            using (var mat = new Mat(roiHeight, roiWidth, MatType.CV_8UC1))
+            {
+                System.Runtime.InteropServices.Marshal.Copy(crop, 0, mat.Data, crop.Length);
+                return RunDetectionWithClahe(mat, roiX, roiY, out x, out y, out z, out yaw, out pitch, out roll);
+            }
+        }
+
+        private bool RunDetectionWithClahe(Mat gray, int offsetX, int offsetY,
+            out double x, out double y, out double z, out double yaw, out double pitch, out double roll)
+        {
+            using (var clahe = Cv2.CreateCLAHE(3.0, new Size(8, 8)))
+            using (var enhanced = new Mat())
+            {
+                clahe.Apply(gray, enhanced);
+                return RunDetection(enhanced, offsetX, offsetY, out x, out y, out z, out yaw, out pitch, out roll);
+            }
+        }
+
+        private bool RunDetection(Mat gray, int offsetX, int offsetY, out double x, out double y, out double z, out double yaw, out double pitch, out double roll)
         {
             x = 0;
             y = 0;
@@ -154,8 +199,8 @@ namespace Simtrack.Kinect
                 return false;
 
             Rect face = faces[0];
-            LastCenterX = face.X + face.Width / 2.0;
-            LastCenterY = face.Y + face.Height / 2.0;
+            LastCenterX = offsetX + face.X + face.Width / 2.0;
+            LastCenterY = offsetY + face.Y + face.Height / 2.0;
             LastFaceWidth = face.Width;
 
             Point2f[][] landmarks;
@@ -179,12 +224,12 @@ namespace Simtrack.Kinect
             Point2f[] points = landmarks[0];
 
             var imagePoints = new Point2f[6];
-            imagePoints[0] = points[30];
-            imagePoints[1] = points[36];
-            imagePoints[2] = points[45];
-            imagePoints[3] = points[48];
-            imagePoints[4] = points[54];
-            imagePoints[5] = points[8];
+            imagePoints[0] = new Point2f(points[30].X + offsetX, points[30].Y + offsetY);
+            imagePoints[1] = new Point2f(points[36].X + offsetX, points[36].Y + offsetY);
+            imagePoints[2] = new Point2f(points[45].X + offsetX, points[45].Y + offsetY);
+            imagePoints[3] = new Point2f(points[48].X + offsetX, points[48].Y + offsetY);
+            imagePoints[4] = new Point2f(points[54].X + offsetX, points[54].Y + offsetY);
+            imagePoints[5] = new Point2f(points[8].X + offsetX, points[8].Y + offsetY);
 
             var rvec = new double[3];
             var tvec = new double[3];

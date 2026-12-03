@@ -306,6 +306,15 @@ namespace Simtrack.Kinect
             long frames = 0;
             long poses = 0;
 
+            // Ventana de trabajo: solo se analiza el recorte alrededor de la
+            // cabeza (4 veces menos pixeles que el fotograma completo).
+            const int roiW = 320;
+            const int roiH = 240;
+
+            var roiX = (640 - roiW) / 2;
+            var roiY = (480 - roiH) / 2;
+            var noFace = 0;
+
             while (true)
             {
                 byte[] frame = ir.GetFrame(100);
@@ -342,25 +351,50 @@ namespace Simtrack.Kinect
                         gray[i] = (byte)normalized;
                     }
 
-                    double px, py, pz, yaw, pitch, roll;
+                    double px = 0, py = 0, pz = 0, yaw = 0, pitch = 0, roll = 0;
+                    bool detected = false;
 
                     try
                     {
-                        if (rgb.TryEstimateGray(gray, out px, out py, out pz, out yaw, out pitch, out roll))
+                        if (noFace < 12)
                         {
-                            poses++;
-
-                            // Distancia aproximada por el tamano de la cara:
-                            // 14 cm de ancho, focal ~533 px.
-                            double zcm = 533.0 * 14.0 / Math.Max(20.0, rgb.LastFaceWidth);
-                            double xcm = (rgb.LastCenterX - 320.0) * zcm / 533.0;
-                            double ycm = (rgb.LastCenterY - 240.0) * zcm / 533.0;
-
-                            SendPoseAt(xcm, ycm, zcm, yaw, pitch, roll, true);
+                            detected = rgb.TryEstimateGrayRoi(gray, roiX, roiY, roiW, roiH,
+                                out px, out py, out pz, out yaw, out pitch, out roll);
+                        }
+                        else
+                        {
+                            // Se ha perdido: una pasada a cuadro completo para
+                            // volver a engancharla y recentrar la ventana.
+                            detected = rgb.TryEstimateGray(gray,
+                                out px, out py, out pz, out yaw, out pitch, out roll);
                         }
                     }
                     catch (Exception)
                     {
+                    }
+
+                    if (detected)
+                    {
+                        noFace = 0;
+                        poses++;
+
+                        int cx = (int)(0.6 * (roiX + roiW / 2.0) + 0.4 * rgb.LastCenterX);
+                        int cy = (int)(0.6 * (roiY + roiH / 2.0) + 0.4 * rgb.LastCenterY);
+
+                        roiX = Math.Max(0, Math.Min(640 - roiW, cx - roiW / 2));
+                        roiY = Math.Max(0, Math.Min(480 - roiH, cy - roiH / 2));
+
+                        // Distancia aproximada por el tamano de la cara:
+                        // 14 cm de ancho, focal ~533 px.
+                        double zcm = 533.0 * 14.0 / Math.Max(20.0, rgb.LastFaceWidth);
+                        double xcm = (rgb.LastCenterX - 320.0) * zcm / 533.0;
+                        double ycm = (rgb.LastCenterY - 240.0) * zcm / 533.0;
+
+                        SendPoseAt(xcm, ycm, zcm, yaw, pitch, roll, true);
+                    }
+                    else
+                    {
+                        noFace++;
                     }
                 }
 
