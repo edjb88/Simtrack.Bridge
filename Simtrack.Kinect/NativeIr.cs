@@ -31,6 +31,8 @@ namespace Simtrack.Kinect
         private ImageStreamReleaseFrameDelegate _releaseFrame;
         private ReleaseDelegate _release;
         private LockRectDelegate _lockRect;
+        private SetAngleDelegate _setAngle;
+        private GetAngleDelegate _getAngle;
         private GetLevelCountDelegate _getLevelCount;
         private GetLevelDescDelegate _getLevelDesc;
         private UnlockRectDelegate _unlockRect;
@@ -73,6 +75,8 @@ namespace Simtrack.Kinect
             _getNextFrame = GetDelegate<ImageStreamGetNextFrameDelegate>(9);
             _releaseFrame = GetDelegate<ImageStreamReleaseFrameDelegate>(10);
             _release = GetDelegate<ReleaseDelegate>(2);
+            _setAngle = GetDelegate<SetAngleDelegate>(14);
+            _getAngle = GetDelegate<GetAngleDelegate>(15);
 
             Console.WriteLine("IR: NuiInitialize...");
             // 0x2 habilita el flujo de color/IR (comprobado con el sensor real).
@@ -215,6 +219,25 @@ namespace Simtrack.Kinect
             return result;
         }
 
+        /// <summary>Inclina el motor de la camara (grados; rango tipico -27..27).</summary>
+        public int SetAngle(int degrees)
+        {
+            if (_setAngle == null || _sensor == IntPtr.Zero)
+                return -1;
+
+            return _setAngle(_sensor, degrees);
+        }
+
+        public int GetAngle()
+        {
+            int angle = 0;
+
+            if (_getAngle != null && _sensor != IntPtr.Zero)
+                _getAngle(_sensor, ref angle);
+
+            return angle;
+        }
+
         public void Close()
         {
             if (_sensor != IntPtr.Zero)
@@ -270,5 +293,11 @@ namespace Simtrack.Kinect
 
         [UnmanagedFunctionPointer(CallingConvention.StdCall)]
         private delegate uint ReleaseDelegate(IntPtr self);
+
+        [UnmanagedFunctionPointer(CallingConvention.StdCall)]
+        private delegate int SetAngleDelegate(IntPtr self, int degrees);
+
+        [UnmanagedFunctionPointer(CallingConvention.StdCall)]
+        private delegate int GetAngleDelegate(IntPtr self, ref int degrees);
     }
 }

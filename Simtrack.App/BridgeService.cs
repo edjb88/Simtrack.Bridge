@@ -109,6 +109,27 @@ public sealed class BridgeService : IDisposable
     public PoseSettings Settings => _fusionIphone.Settings;
 
     /// <summary>Copia los ajustes a todas las fuentes y los guarda en disco.</summary>
+    /// <summary>Mueve el motor de la camara del Kinect (grados, + arriba / - abajo).</summary>
+    public string SetKinectAngle(int delta)
+    {
+        try
+        {
+            using var client = new System.Net.Sockets.UdpClient();
+            client.Client.ReceiveTimeout = 1500;
+
+            byte[] data = System.Text.Encoding.UTF8.GetBytes("angle " + delta.ToString());
+            client.Send(data, data.Length, new System.Net.IPEndPoint(System.Net.IPAddress.Loopback, 4248));
+
+            var remote = new System.Net.IPEndPoint(System.Net.IPAddress.Any, 0);
+            byte[] reply = client.Receive(ref remote);
+
+            return System.Text.Encoding.UTF8.GetString(reply).Trim();
+        }
+        catch (Exception ex)
+        {
+            return "error: " + ex.Message;
+        }
+    }
     public void ApplyCalibration()
     {
         CopySettings(_fusionIphone.Settings, _fusionKinect.Settings);

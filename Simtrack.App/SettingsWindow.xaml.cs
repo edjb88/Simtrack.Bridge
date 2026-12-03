@@ -1,8 +1,4 @@
 using System.Windows;
-using System.Windows.Controls;
-using System.Windows.Media;
-using System.Windows.Shapes;
-using Simtrack.App;
 
 namespace Simtrack.App;
 
@@ -26,6 +22,7 @@ public partial class SettingsWindow : Window
         {
             "Kinect+iPhone" => "Kinect (posición) + iPhone (rotación)",
             "Kinect" => "Kinect v1 (esqueleto)",
+            "OpenTrack" => "OpenTrack / KinectCam (IR)",
             "iPhone" => "iPhone TrueDepth",
             _ => "sin datos de tracking"
         };
@@ -39,7 +36,7 @@ public partial class SettingsWindow : Window
             return;
         }
 
-        if (!_bridge.IphoneFresh && !_bridge.KinectFresh)
+        if (!_bridge.IphoneFresh && !_bridge.KinectFresh && !_bridge.ExternalFresh)
         {
             StatusText.Text = "No hay datos de tracking. Colócate frente al sensor (o abre la app del iPhone) y vuelve a intentarlo.";
             return;
@@ -49,6 +46,25 @@ public partial class SettingsWindow : Window
         window.ShowDialog();
 
         StatusText.Text = window.ResultMessage ?? "Calibración cerrada.";
+    }
+
+    private void CameraUpButton_Click(object sender, RoutedEventArgs e)
+    {
+        AdjustCamera(5);
+    }
+
+    private void CameraDownButton_Click(object sender, RoutedEventArgs e)
+    {
+        AdjustCamera(-5);
+    }
+
+    private void AdjustCamera(int delta)
+    {
+        CameraStatusText.Text = "Moviendo el motor…";
+        string reply = _bridge.SetKinectAngle(delta);
+        CameraStatusText.Text = reply.StartsWith("angle=")
+            ? $"Motor a {reply.Substring("angle=".Length)}°."
+            : "No se pudo mover el motor: " + reply;
     }
 
     private void CloseButton_Click(object sender, RoutedEventArgs e)

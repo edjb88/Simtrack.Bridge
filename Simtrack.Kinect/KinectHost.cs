@@ -66,6 +66,8 @@ namespace Simtrack.Kinect
         private static string _mode = "seated";
         private static string _logPath;
         private static bool _irMode;
+        private static NativeIr _ir;
+        private static System.Net.Sockets.UdpClient _control;
         private static string _irSnapshotPath;
         private static bool _motorCalibrate;
         private static int _motorScore;
@@ -138,6 +140,12 @@ namespace Simtrack.Kinect
                 }
             }
 
+            // Cierre limpio del sensor (si no, se queda colgado y hay que
+            // desenchufar el Kinect hasta reiniciar).
+            Console.CancelKeyPress += (s, e) => Shutdown();
+            AppDomain.CurrentDomain.ProcessExit += (s, e) => Shutdown();
+            AppDomain.CurrentDomain.UnhandledException += (s, e) => Shutdown();
+
             Console.WriteLine("Simtrack Kinect host v0.4 (SDK 1.8 + Face Tracking + IR nativo)");
 
             if (_irMode)
@@ -175,6 +183,8 @@ namespace Simtrack.Kinect
             });
 
             Console.WriteLine("TrackingMode=" + _sensor.SkeletonStream.TrackingMode);
+
+            StartControlServer();
 
             _sensor.SkeletonFrameReady += OnSkeletonFrame;
 
@@ -303,6 +313,9 @@ namespace Simtrack.Kinect
             }
 
             Console.WriteLine("IR nativo abierto (640x480). Enviando pose a 127.0.0.1:" + PosePort + ".");
+
+            _ir = ir;
+            StartControlServer();
 
             var gray = new byte[640 * 480];
             var raw = new byte[640 * 480 * 2];
@@ -461,6 +474,137 @@ namespace Simtrack.Kinect
 
                 bitmap.Save(path, System.Drawing.Imaging.ImageFormat.Png);
             }
+        }
+
+        /// <summary>Cierra el sensor sin dejarlo en estado zombi.</summary>
+        private static void Shutdown()
+        {
+            try
+            {
+                if (_sensor != null)
+                {
+                    _sensor.Stop();
+                    _sensor.Dispose();
+                    _sensor = null;
+                }
+            }
+            catch
+            {
+            }
+
+            try
+            {
+                if (_faceTracker != null)
+                {
+                    _faceTracker.Dispose();
+                    _faceTracker = null;
+                }
+            }
+            catch
+            {
+            }
+
+            try
+            {
+                if (_ir != null)
+                {
+                    _ir.Close();
+                    _ir = null;
+                }
+            }
+            catch
+            {
+            }
+        }
+
+        /// <summary>
+        /// Canal de control local (UDP 4248) para mover el motor de la camara
+        /// desde la app sin abrir el sensor dos veces.
+        /// </summary>
+        private static void StartControlServer()
+        {
+            try
+            {
+                _control = new System.Net.Sockets.UdpClient(new System.Net.IPEndPoint(System.Net.IPAddress.Loopback, 4248));
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine("Control: " + ex.Message);
+                return;
+            }
+
+            var thread = new System.Threading.Thread(() =>
+            {
+                while (true)
+                {
+                    try
+                    {
+                        System.Net.IPEndPoint remote = new System.Net.IPEndPoint(System.Net.IPAddress.Any, 0);
+                        byte[] data = _control.Receive(ref remote);
+                        string text = System.Text.Encoding.UTF8.GetString(data).Trim();
+
+                        if (text.StartsWith("angle"))
+                        {
+                            int delta = 0;
+                            string[] parts = text.Split(' ');
+
+                            if (parts.Length > 1)
+                                int.TryParse(parts[1], out delta);
+
+                            int angle = ApplyAngleDelta(delta);
+                            byte[] reply = System.Text.Encoding.UTF8.GetBytes("angle=" + angle);
+                            _control.Send(reply, reply.Length, remote);
+                        }
+                    }
+                    catch
+                    {
+                        return;
+                    }
+                }
+            });
+
+            thread.IsBackground = true;
+            thread.Start();
+            Console.WriteLine("Control local en UDP 4248 (motor de la camara).");
+        }
+
+        private static int ApplyAngleDelta(int delta)
+        {
+            int current = 0;
+
+            try
+            {
+                if (_ir != null)
+                {
+                    current = _ir.GetAngle();
+                }
+                else if (_sensor != null)
+                {
+                    current = _sensor.ElevationAngle;
+                }
+            }
+            catch
+            {
+            }
+
+            int target = current + delta;
+
+            if (target > 27) target = 27;
+            if (target < -27) target = -27;
+
+            try
+            {
+                if (_ir != null)
+                    _ir.SetAngle(target);
+                else if (_sensor != null)
+                    _sensor.ElevationAngle = target;
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine("Motor: " + ex.Message);
+            }
+
+            return target;
         }
 
         private static void Report()

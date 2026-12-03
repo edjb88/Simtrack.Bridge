@@ -84,6 +84,21 @@ powershell -ExecutionPolicy Bypass -File .\tools\Allow-Firewall.ps1
 Puertos: UDP **4242** y **4243** (iPhone), **4245** (descubrimiento),
 **4246** (Kinect), **4247** (tracker externo).
 
+## Motor de la cámara
+
+En **AJUSTES → CÁMARA (KINECT)** hay botones SUBIR / BAJAR que mueven el motor
+del sensor en pasos de 5°. La app manda la orden por UDP local 4248 al puente,
+que aplica el ángulo en el propio sensor (por eso no hay que abrir el Kinect dos
+veces ni cerrar la app).
+
+## Robustez
+
+- Cierre limpio del sensor al salir o al caer el proceso (evita el estado zombi
+  que obliga a desenchufar el Kinect).
+- Reconexión automática si el sensor se desconecta (cable/USB).
+- Si el puente muere, la app lo relanza sola (vigilancia cada 5 s).
+- La última orientación válida se mantiene 800 ms si un fotograma no detecta la cara.
+
 ## Fuentes de pose y prioridad
 
 1. **Tracker externo** (UDP 4247, formato OpenTrack) cuando hay datos frescos.
