@@ -102,8 +102,9 @@ public partial class CalibrationWindow : Window
     /// </summary>
     private void StartMotorPhase()
     {
-        if (!_bridge.KinectPacketsFresh && !_bridge.HasKinectBridge)
+        if ((!_bridge.KinectPacketsFresh && !_bridge.HasKinectBridge) || !_bridge.KinectUsesSdk)
         {
+            // Con libfreenect no hay motor por SDK: se salta al calibrado guiado.
             BeginStep();
             return;
         }

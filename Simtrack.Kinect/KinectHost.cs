@@ -73,6 +73,7 @@ namespace Simtrack.Kinect
         private static bool _colorDebugOnce = true;
         private static bool _forceColor;
         private static bool _freenectMode;
+        private static bool _forceIrVideo;
         private static FreenectHost _freenect;
         private static string _previewSnapshotPath;
         private static System.Net.Sockets.TcpListener _previewListener;
@@ -112,6 +113,9 @@ namespace Simtrack.Kinect
 
                     if (arg == "--freenect")
                         _freenectMode = true;
+
+                    if (arg == "--ir-video")
+                        _forceIrVideo = true;
 
                     if (arg.StartsWith("--ir-snapshot="))
                         _irSnapshotPath = arg.Substring("--ir-snapshot=".Length);
@@ -1064,6 +1068,10 @@ namespace Simtrack.Kinect
         /// Modo libfreenect: RGB + profundidad simultaneos (driver libusbK).
         /// Deteccion con YuNet sobre la imagen de color.
         /// </summary>
+        /// <summary>
+        /// Modo libfreenect: RGB (YuNet) o IR (Haar+LBF) segun la luz, con
+        /// profundidad en mm simultanea. Cambia de modo solo cuando hace falta.
+        /// </summary>
         private static int RunFreenect()
         {
             string bin = AppContext.BaseDirectory;
@@ -1095,18 +1103,29 @@ namespace Simtrack.Kinect
             }
 
             _freenect = freenect;
+
+            if (_forceIrVideo)
+                freenect.SetIrMode(true);
+
             StartControlServer();
 
             if (_previewEnabled || _previewSnapshotPath != null)
                 StartPreviewServer();
 
-            var gray = new byte[640 * 480];
+            var gray = new byte[640 * 488];
             var bgr = new byte[640 * 480 * 3];
             var bgra = new byte[640 * 480 * 4];
+            var depthRaw = new byte[640 * 480 * 2];
+            var depthMean = new float[640 * 480];
+            var depthVar = new float[640 * 480];
+            var depthValid = new byte[640 * 480];
+            var depthInit = false;
+            var darkSince = DateTime.MinValue;
+            var brightSince = DateTime.MinValue;
             var lastPoseAt = DateTime.MinValue;
             double lastYaw = 0, lastPitch = 0, lastRoll = 0;
 
-            Console.WriteLine("Freenect abierto: RGB + profundidad. Enviando pose a 127.0.0.1:" + PosePort + ".");
+            Console.WriteLine("Freenect abierto (RGB/IR + profundidad). Enviando pose a 127.0.0.1:" + PosePort + ".");
 
             var lastReport = DateTime.UtcNow;
             long frames = 0;
@@ -1114,45 +1133,148 @@ namespace Simtrack.Kinect
 
             while (true)
             {
-                byte[] rgbFrame;
-                short[] depthFrame;
+                byte[] video;
+                short[] depth;
+                bool isIr;
 
-                if (!freenect.TryGetFrames(out rgbFrame, out depthFrame))
+                if (!freenect.TryGetFrames(out video, out isIr, out depth))
                 {
                     System.Threading.Thread.Sleep(3);
                     continue;
                 }
 
                 frames++;
-
-                // libfreenect entrega RGB; OpenCV trabaja en BGR.
-                for (var i = 0; i < 640 * 480; i++)
-                {
-                    byte r = rgbFrame[i * 3];
-                    byte g = rgbFrame[i * 3 + 1];
-                    byte b = rgbFrame[i * 3 + 2];
-
-                    bgr[i * 3] = b;
-                    bgr[i * 3 + 1] = g;
-                    bgr[i * 3 + 2] = r;
-
-                    gray[i] = (byte)((r * 299 + g * 587 + b * 114) / 1000);
-
-                    bgra[i * 4] = b;
-                    bgra[i * 4 + 1] = g;
-                    bgra[i * 4 + 2] = r;
-                    bgra[i * 4 + 3] = 255;
-                }
-
-                double px = 0, py = 0, pz = 0, yaw = 0, pitch = 0, roll = 0;
                 bool detected = false;
+                double px = 0, py = 0, pz = 0, yaw = 0, pitch = 0, roll = 0;
 
-                try
+                if (!isIr)
                 {
-                    detected = pose.TryEstimateYuNet(bgr, out px, out py, out pz, out yaw, out pitch, out roll);
+                    // Brillo medio (muestreo) para decidir si hace falta IR.
+                    long sum = 0;
+                    int samples = 0;
+
+                    for (var i = 0; i < video.Length; i += 3 * 97)
+                    {
+                        sum += (video[i] + video[i + 1] + video[i + 2]) / 3;
+                        samples++;
+                    }
+
+                    double brightness = samples > 0 ? sum / (double)samples : 0;
+
+                    if (brightness < 18)
+                    {
+                        if (darkSince == DateTime.MinValue)
+                            darkSince = DateTime.UtcNow;
+                        else if ((DateTime.UtcNow - darkSince).TotalSeconds > 1.5)
+                        {
+                            freenect.SetIrMode(true);
+                            darkSince = DateTime.MinValue;
+                            Console.WriteLine("Fusion: poca luz (" + brightness.ToString("F0") + "), cambio a IR.");
+                            continue;
+                        }
+                    }
+                    else
+                    {
+                        darkSince = DateTime.MinValue;
+                    }
+
+                    for (var i = 0; i < 640 * 480; i++)
+                    {
+                        byte r = video[i * 3];
+                        byte g = video[i * 3 + 1];
+                        byte b = video[i * 3 + 2];
+
+                        bgr[i * 3] = b;
+                        bgr[i * 3 + 1] = g;
+                        bgr[i * 3 + 2] = r;
+                        gray[i] = (byte)((r * 299 + g * 587 + b * 114) / 1000);
+
+                        bgra[i * 4] = b;
+                        bgra[i * 4 + 1] = g;
+                        bgra[i * 4 + 2] = r;
+                        bgra[i * 4 + 3] = 255;
+                    }
+
+                    try
+                    {
+                        detected = pose.TryEstimateYuNet(bgr, out px, out py, out pz, out yaw, out pitch, out roll);
+                    }
+                    catch (Exception)
+                    {
+                    }
                 }
-                catch (Exception)
+                else
                 {
+                    int width = freenect.VideoWidth;
+                    int height = freenect.VideoHeight;
+
+                    for (var i = 0; i < width * height; i++)
+                        gray[i] = (byte)(((video[i * 2] | (video[i * 2 + 1] << 8)) >> 2) & 0xFF);
+
+                    // Conversion de mm al formato de 16 bits que usa FindHeadBox.
+                    for (var i = 0; i < 640 * 480; i++)
+                    {
+                        int mm = depth[i];
+
+                        if (mm < 400 || mm > 4000)
+                        {
+                            depthRaw[i * 2] = 0;
+                            depthRaw[i * 2 + 1] = 0;
+                        }
+                        else
+                        {
+                            int raw = mm << 3;
+                            depthRaw[i * 2] = (byte)(raw & 0xFF);
+                            depthRaw[i * 2 + 1] = (byte)((raw >> 8) & 0xFF);
+                        }
+                    }
+
+                    UpdateDepthNoise(depthRaw, depthMean, depthVar, depthValid, ref depthInit);
+
+                    int headX, headY, headW, headH, headMm;
+                    bool depthOk = FindHeadBox(depthRaw, depthValid, out headX, out headY, out headW, out headH, out headMm);
+
+                    try
+                    {
+                        if (depthOk)
+                        {
+                            detected = pose.TryEstimateGrayRoi(gray, headX, headY, headW, headH,
+                                out px, out py, out pz, out yaw, out pitch, out roll);
+                        }
+
+                        if (!detected)
+                        {
+                            detected = pose.TryEstimateGrayPlain(gray,
+                                out px, out py, out pz, out yaw, out pitch, out roll);
+                        }
+                    }
+                    catch (Exception)
+                    {
+                    }
+
+                    long isum = 0;
+
+                    for (var i = 0; i < width * height; i += 97)
+                        isum += gray[i];
+
+                    double irBrightness = isum / (double)((width * height) / 97 + 1);
+
+                    if (irBrightness > 70)
+                    {
+                        if (brightSince == DateTime.MinValue)
+                            brightSince = DateTime.UtcNow;
+                        else if ((DateTime.UtcNow - brightSince).TotalSeconds > 4)
+                        {
+                            freenect.SetIrMode(false);
+                            brightSince = DateTime.MinValue;
+                            Console.WriteLine("Fusion: hay luz de nuevo, vuelvo a RGB.");
+                            continue;
+                        }
+                    }
+                    else
+                    {
+                        brightSince = DateTime.MinValue;
+                    }
                 }
 
                 if (detected)
@@ -1163,7 +1285,7 @@ namespace Simtrack.Kinect
                     lastPitch = pitch;
                     lastRoll = roll;
 
-                    int depthMm = CentralDepthMm(depthFrame);
+                    int depthMm = CentralDepthMm(depth);
                     double zcm = depthMm > 400 ? depthMm / 10.0 : pz;
                     double xcm = (pose.LastCenterX - 320.0) * zcm / 533.0;
                     double ycm = (pose.LastCenterY - 240.0) * zcm / 533.0;
@@ -1171,12 +1293,12 @@ namespace Simtrack.Kinect
                     SendPoseAt(xcm, ycm, zcm, yaw, pitch, roll, true);
 
                     if (_previewEnabled || _previewSnapshotPath != null)
-                        ComposePreview(gray, bgra, pose, yaw, pitch, roll);
+                        ComposePreview(gray, isIr ? null : bgra, pose, yaw, pitch, roll);
                 }
                 else if (lastPoseAt != DateTime.MinValue &&
                          (DateTime.UtcNow - lastPoseAt).TotalMilliseconds < 600)
                 {
-                    int depthMm = CentralDepthMm(depthFrame);
+                    int depthMm = CentralDepthMm(depth);
                     double zcm = depthMm > 400 ? depthMm / 10.0 : 150.0;
 
                     SendPoseAt(0, 0, zcm, lastYaw, lastPitch, lastRoll, true);
@@ -1184,7 +1306,7 @@ namespace Simtrack.Kinect
 
                 if ((DateTime.UtcNow - lastReport).TotalSeconds >= 1)
                 {
-                    Console.WriteLine(string.Format("freenect frames={0} poses={1}", frames, poses));
+                    Console.WriteLine(string.Format("freenect frames={0} poses={1} modo={2}", frames, poses, isIr ? "IR" : "RGB"));
                     frames = 0;
                     poses = 0;
                     lastReport = DateTime.UtcNow;
@@ -1192,7 +1314,6 @@ namespace Simtrack.Kinect
             }
         }
 
-        /// <summary>Profundidad minima de la banda central (mm), ya filtrada.</summary>
         private static int CentralDepthMm(short[] depth)
         {
             if (depth == null || depth.Length < 640 * 480)

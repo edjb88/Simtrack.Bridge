@@ -95,6 +95,11 @@ public sealed class BridgeService : IDisposable
     public bool KinectFresh => _fusionKinect.HasFreshPose;
     public bool ExternalFresh => _fusionExternal.HasFreshPose;
 
+    public bool KinectUsesSdk
+    {
+        get { return _kinectMode == "sdk"; }
+    }
+
     public bool HasKinectBridge => FindKinectHostExe() != null;
 
     public bool KinectPacketsFresh => _kinect.PacketsReceived > 0 && (DateTime.UtcNow - _kinect.LastPacketAt).TotalMilliseconds < 1500;

@@ -5,11 +5,14 @@ using System.Threading;
 namespace Simtrack.Kinect
 {
     /// <summary>
-    /// Captura con libfreenect: RGB + profundidad (mm) a la vez.
-    /// Requiere el driver libusbK en la camara del Kinect.
+    /// Captura con libfreenect. El stream de video puede ser RGB (color) o IR
+    /// (infrarrojos), conmutable en caliente; la profundidad en mm va aparte.
     /// </summary>
     internal sealed class FreenectHost : IDisposable
     {
+        public const int VideoRgb = 0;
+        public const int VideoIr10 = 3;
+
         [StructLayout(LayoutKind.Sequential)]
         private struct FrameMode
         {
@@ -88,15 +91,21 @@ namespace Simtrack.Kinect
         private static readonly FrameCallback VideoCb = OnVideo;
         private static readonly FrameCallback DepthCb = OnDepth;
 
-        private static byte[] _rgb;
+        private static byte[] _video;
+        private static int _videoWidth = 640;
+        private static int _videoHeight = 480;
         private static short[] _depth;
-        private static DateTime _rgbAt = DateTime.MinValue;
+        private static DateTime _videoAt = DateTime.MinValue;
         private static DateTime _depthAt = DateTime.MinValue;
-        private static long _rgbFrames;
+        private static long _videoFrames;
         private static long _depthFrames;
+        private static int _videoFormat = VideoRgb;
 
         public bool IsOpen { get { return _dev != IntPtr.Zero; } }
-        public long RgbFrames { get { return Interlocked.Read(ref _rgbFrames); } }
+        public bool IsIr { get { return _videoFormat == VideoIr10; } }
+        public int VideoWidth { get { return _videoWidth; } }
+        public int VideoHeight { get { return _videoHeight; } }
+        public long VideoFrames { get { return Interlocked.Read(ref _videoFrames); } }
         public long DepthFrames { get { return Interlocked.Read(ref _depthFrames); } }
 
         public void Open()
@@ -114,25 +123,55 @@ namespace Simtrack.Kinect
                 throw new InvalidOperationException("freenect_open_device fallo (driver?)");
             }
 
-            FrameMode rgb = freenect_find_video_mode(1, 0);   // 640x480 RGB
             FrameMode depth = freenect_find_depth_mode(1, 5); // 640x480 mm
-
-            freenect_set_video_mode(_dev, rgb);
             freenect_set_depth_mode(_dev, depth);
-            freenect_set_video_callback(_dev, VideoCb);
             freenect_set_depth_callback(_dev, DepthCb);
-
-            _rgb = new byte[rgb.Bytes];
             _depth = new short[depth.Width * depth.Height];
-
-            freenect_start_video(_dev);
             freenect_start_depth(_dev);
+
+            ApplyVideoMode(VideoRgb);
 
             _running = true;
             _thread = new Thread(Loop) { IsBackground = true };
             _thread.Start();
 
-            Console.WriteLine("Freenect: RGB " + rgb.Width + "x" + rgb.Height + " y profundidad mm activos.");
+            Console.WriteLine("Freenect: video + profundidad mm activos.");
+        }
+
+        private void ApplyVideoMode(int format)
+        {
+            if (_dev == IntPtr.Zero)
+                return;
+
+            if (_video != null)
+                freenect_stop_video(_dev);
+
+            FrameMode mode = freenect_find_video_mode(1, format);
+            freenect_set_video_mode(_dev, mode);
+            freenect_set_video_callback(_dev, VideoCb);
+
+            lock (Gate)
+            {
+                _videoFormat = format;
+                _videoWidth = mode.Width;
+                _videoHeight = mode.Height;
+                _video = new byte[mode.Bytes];
+                _videoFrames = 0;
+                _videoAt = DateTime.MinValue;
+            }
+
+            freenect_start_video(_dev);
+
+            Console.WriteLine("Freenect: video " + (format == VideoIr10 ? "IR 10 bits" : "RGB") +
+                              " " + mode.Width + "x" + mode.Height);
+        }
+
+        public void SetIrMode(bool infrarrojos)
+        {
+            if (IsIr == infrarrojos)
+                return;
+
+            ApplyVideoMode(infrarrojos ? VideoIr10 : VideoRgb);
         }
 
         private static void Loop()
@@ -150,11 +189,11 @@ namespace Simtrack.Kinect
         {
             lock (Gate)
             {
-                if (_rgb != null)
-                    Marshal.Copy(data, _rgb, 0, _rgb.Length);
+                if (_video != null)
+                    Marshal.Copy(data, _video, 0, _video.Length);
 
-                _rgbAt = DateTime.UtcNow;
-                Interlocked.Increment(ref _rgbFrames);
+                _videoAt = DateTime.UtcNow;
+                Interlocked.Increment(ref _videoFrames);
             }
         }
 
@@ -170,22 +209,26 @@ namespace Simtrack.Kinect
             }
         }
 
-        /// <summary>Devuelve una copia del ultimo frame RGB y del mapa de profundidad.</summary>
-        public bool TryGetFrames(out byte[] rgb, out short[] depth)
+        /// <summary>Copia del ultimo frame de video y del mapa de profundidad.</summary>
+        public bool TryGetFrames(out byte[] video, out bool isIr, out short[] depth)
         {
             lock (Gate)
             {
-                if (_rgb == null || _depth == null ||
-                    (DateTime.UtcNow - _rgbAt).TotalMilliseconds > 500 ||
-                    (DateTime.UtcNow - _depthAt).TotalMilliseconds > 500)
+                bool fresh = _video != null && _depth != null &&
+                             (DateTime.UtcNow - _videoAt).TotalMilliseconds < 500 &&
+                             (DateTime.UtcNow - _depthAt).TotalMilliseconds < 500;
+
+                if (!fresh)
                 {
-                    rgb = null;
+                    video = null;
+                    isIr = false;
                     depth = null;
                     return false;
                 }
 
-                rgb = (byte[])_rgb.Clone();
+                video = (byte[])_video.Clone();
                 depth = (short[])_depth.Clone();
+                isIr = _videoFormat == VideoIr10;
                 return true;
             }
         }
