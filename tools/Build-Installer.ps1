@@ -63,8 +63,14 @@ $kinectBin = Join-Path $root 'Simtrack.Kinect\bin'
 
 foreach ($file in Get-ChildItem $kinectBin -File) {
     if ($file.Extension -eq '.pdb') { continue }
-    if ($file.Name -in @('TestRgb.exe', 'MiniTest.exe', 'ProbeIr.exe', 'ProbeTex.exe', 't.exe', 't2.exe', 't3.exe', 't4.exe', 'Dumper.exe')) { continue }
+    if ($file.Name -in @('TestRgb.exe', 'MiniTest.exe', 'ProbeIr.exe', 'ProbeTex.exe', 't.exe', 't2.exe', 't3.exe', 't4.exe', 'test.exe', 'Dumper.exe')) { continue }
     Copy-Item $file.FullName $payload -Force
+}
+
+$kinectManaged = 'C:\Program Files\Microsoft SDKs\Kinect\v1.8\Assemblies\Microsoft.Kinect.dll'
+
+if (Test-Path $kinectManaged) {
+    Copy-Item $kinectManaged $payload -Force
 }
 
 Write-Host 'Copiando scripts y documentacion' -ForegroundColor Cyan
@@ -168,7 +174,7 @@ DefaultGroupName=Simtrack Bridge
 DisableProgramGroupPage=yes
 OutputDir=$dist
 OutputBaseFilename=SimtrackBridge-$Version-Setup
-Compression=lzma2/max
+Compression=lzma2/normal
 SolidCompression=yes
 WizardStyle=modern
 PrivilegesRequired=admin
