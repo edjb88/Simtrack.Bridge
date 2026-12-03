@@ -1299,7 +1299,33 @@ namespace Simtrack.Kinect
                     double mad; int samplesUsed;
                     int depthMm = CentralDepthMm(depth, pose.LastFaceRect, out mad, out samplesUsed);
                     string quality = DepthQuality(mad, samplesUsed);
-                    double zcm = (quality == "baja" || depthMm <= 400) ? pz : depthMm / 10.0;
+                    // Z por tamano de la cara: mas estable que la profundidad del
+                    // Kinect v1 en rango cercano y que solvePnP con focal fija.
+                    double span = 0;
+
+                    if (pose.LastPoints != null && pose.LastPoints.Length >= 68)
+                    {
+                        double minPx = double.MaxValue;
+                        double maxPx = double.MinValue;
+
+                        foreach (var point in pose.LastPoints)
+                        {
+                            if (point.X < minPx) minPx = point.X;
+                            if (point.X > maxPx) maxPx = point.X;
+                        }
+
+                        span = maxPx - minPx;
+                    }
+
+                    double zFace = span > 20 ? 533.0 * 13.0 / span : pz;
+                    double zcm = zFace;
+                    double depthCm = depthMm / 10.0;
+
+                    if (quality != "baja" && depthCm > 60 && depthCm < 200 &&
+                        Math.Abs(depthCm - zFace) < 40)
+                    {
+                        zcm = (depthCm + zFace) / 2.0;
+                    }
                     double xcm = (pose.LastCenterX - 320.0) * zcm / 533.0;
                     double ycm = (pose.LastCenterY - 240.0) * zcm / 533.0;
 
