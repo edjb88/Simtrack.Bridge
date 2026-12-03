@@ -168,12 +168,34 @@ namespace Simtrack.Kinect
         private bool RunDetectionWithClahe(Mat gray, int offsetX, int offsetY,
             out double x, out double y, out double z, out double yaw, out double pitch, out double roll)
         {
-            using (var clahe = Cv2.CreateCLAHE(3.0, new Size(8, 8)))
+            // El IR llega muy oscuro: se sube el contraste con gamma y CLAHE.
+            using (var bright = new Mat())
+            using (var clahe = Cv2.CreateCLAHE(4.0, new Size(8, 8)))
             using (var enhanced = new Mat())
             {
-                clahe.Apply(gray, enhanced);
+                Cv2.LUT(gray, GammaLut, bright);
+                clahe.Apply(bright, enhanced);
                 return RunDetection(enhanced, offsetX, offsetY, out x, out y, out z, out yaw, out pitch, out roll);
             }
+        }
+
+        private static readonly byte[] GammaLut = BuildGammaLut(0.45);
+
+        private static byte[] BuildGammaLut(double gamma)
+        {
+            var lut = new byte[256];
+
+            for (var i = 0; i < 256; i++)
+            {
+                double value = Math.Pow(i / 255.0, gamma) * 255.0;
+
+                if (value > 255) value = 255;
+                if (value < 0) value = 0;
+
+                lut[i] = (byte)value;
+            }
+
+            return lut;
         }
 
         private bool RunDetection(Mat gray, int offsetX, int offsetY, out double x, out double y, out double z, out double yaw, out double pitch, out double roll)
@@ -192,13 +214,31 @@ namespace Simtrack.Kinect
                 HaarDetectionTypes.ScaleImage,
                 new Size(40, 40));
 
+            if (faces == null || faces.Length == 0)
+            {
+                // En IR el detector es mas dificil: segunda pasada mas permisiva.
+                faces = _cascade.DetectMultiScale(
+                    gray,
+                    1.05,
+                    2,
+                    HaarDetectionTypes.ScaleImage,
+                    new Size(30, 30));
+            }
+
             if (Debug)
                 Console.WriteLine("Haar caras: " + (faces == null ? 0 : faces.Length));
 
             if (faces == null || faces.Length == 0)
                 return false;
 
+            // Se queda con la cara mas grande (la persona esta cerca del sensor).
             Rect face = faces[0];
+
+            foreach (Rect candidate in faces)
+            {
+                if (candidate.Width * candidate.Height > face.Width * face.Height)
+                    face = candidate;
+            }
             LastCenterX = offsetX + face.X + face.Width / 2.0;
             LastCenterY = offsetY + face.Y + face.Height / 2.0;
             LastFaceWidth = face.Width;

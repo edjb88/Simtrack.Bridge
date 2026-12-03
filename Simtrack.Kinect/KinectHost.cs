@@ -66,6 +66,7 @@ namespace Simtrack.Kinect
         private static string _mode = "seated";
         private static string _logPath;
         private static bool _irMode;
+        private static string _irSnapshotPath;
         private static bool _motorCalibrate;
         private static int _motorScore;
         private static bool _motorCollect;
@@ -97,6 +98,9 @@ namespace Simtrack.Kinect
 
                     if (arg == "--ir")
                         _irMode = true;
+
+                    if (arg.StartsWith("--ir-snapshot="))
+                        _irSnapshotPath = arg.Substring("--ir-snapshot=".Length);
 
                     if (arg == "--motor-calibrate")
                         _motorCalibrate = true;
@@ -308,12 +312,14 @@ namespace Simtrack.Kinect
 
             // Ventana de trabajo: solo se analiza el recorte alrededor de la
             // cabeza (4 veces menos pixeles que el fotograma completo).
-            const int roiW = 320;
-            const int roiH = 240;
-
-            var roiX = (640 - roiW) / 2;
-            var roiY = (480 - roiH) / 2;
-            var noFace = 0;
+            var roiX = 0;
+            var roiY = 0;
+            var roiW = 400;
+            var roiH = 300;
+            var lastDetectedAt = DateTime.MinValue;
+            var lastFaceCx = 320.0;
+            var lastFaceCy = 240.0;
+            var lastFaceWidth = 140.0;
 
             while (true)
             {
@@ -351,20 +357,38 @@ namespace Simtrack.Kinect
                         gray[i] = (byte)normalized;
                     }
 
+                    if (_irSnapshotPath != null)
+                    {
+                        try
+                        {
+                            SaveGrayPng(gray, 640, 480, _irSnapshotPath);
+                            Console.WriteLine("IR: guardado " + _irSnapshotPath);
+                        }
+                        catch (Exception ex)
+                        {
+                            Console.WriteLine("IR: no se pudo guardar el snapshot: " + ex.Message);
+                        }
+
+                        _irSnapshotPath = null;
+                    }
+
                     double px = 0, py = 0, pz = 0, yaw = 0, pitch = 0, roll = 0;
                     bool detected = false;
 
+                    // Si acaba de ver la cara se busca solo en la ventana;
+                    // si hace mas de 400 ms que no la ve, se barre el cuadro
+                    // completo para reengancharla.
+                    bool tracking = (DateTime.UtcNow - lastDetectedAt).TotalMilliseconds < 400;
+
                     try
                     {
-                        if (noFace < 12)
+                        if (tracking)
                         {
                             detected = rgb.TryEstimateGrayRoi(gray, roiX, roiY, roiW, roiH,
                                 out px, out py, out pz, out yaw, out pitch, out roll);
                         }
                         else
                         {
-                            // Se ha perdido: una pasada a cuadro completo para
-                            // volver a engancharla y recentrar la ventana.
                             detected = rgb.TryEstimateGray(gray,
                                 out px, out py, out pz, out yaw, out pitch, out roll);
                         }
@@ -375,26 +399,26 @@ namespace Simtrack.Kinect
 
                     if (detected)
                     {
-                        noFace = 0;
+                        lastDetectedAt = DateTime.UtcNow;
+                        lastFaceCx = rgb.LastCenterX;
+                        lastFaceCy = rgb.LastCenterY;
+                        lastFaceWidth = rgb.LastFaceWidth;
+
+                        int window = (int)Math.Max(240, Math.Min(400, lastFaceWidth * 2.2));
+                        roiW = window;
+                        roiH = (int)(window * 0.75);
+                        roiX = (int)Math.Max(0, Math.Min(640 - roiW, lastFaceCx - roiW / 2.0));
+                        roiY = (int)Math.Max(0, Math.Min(480 - roiH, lastFaceCy - roiH / 2.0));
+
                         poses++;
-
-                        int cx = (int)(0.6 * (roiX + roiW / 2.0) + 0.4 * rgb.LastCenterX);
-                        int cy = (int)(0.6 * (roiY + roiH / 2.0) + 0.4 * rgb.LastCenterY);
-
-                        roiX = Math.Max(0, Math.Min(640 - roiW, cx - roiW / 2));
-                        roiY = Math.Max(0, Math.Min(480 - roiH, cy - roiH / 2));
 
                         // Distancia aproximada por el tamano de la cara:
                         // 14 cm de ancho, focal ~533 px.
-                        double zcm = 533.0 * 14.0 / Math.Max(20.0, rgb.LastFaceWidth);
-                        double xcm = (rgb.LastCenterX - 320.0) * zcm / 533.0;
-                        double ycm = (rgb.LastCenterY - 240.0) * zcm / 533.0;
+                        double zcm = 533.0 * 14.0 / Math.Max(20.0, lastFaceWidth);
+                        double xcm = (lastFaceCx - 320.0) * zcm / 533.0;
+                        double ycm = (lastFaceCy - 240.0) * zcm / 533.0;
 
                         SendPoseAt(xcm, ycm, zcm, yaw, pitch, roll, true);
-                    }
-                    else
-                    {
-                        noFace++;
                     }
                 }
 
@@ -405,6 +429,37 @@ namespace Simtrack.Kinect
                     poses = 0;
                     lastReport = DateTime.UtcNow;
                 }
+            }
+        }
+
+        private static void SaveGrayPng(byte[] gray, int width, int height, string path)
+        {
+            using (var bitmap = new System.Drawing.Bitmap(width, height, System.Drawing.Imaging.PixelFormat.Format8bppIndexed))
+            {
+                System.Drawing.Imaging.ColorPalette palette = bitmap.Palette;
+
+                for (var i = 0; i < 256; i++)
+                    palette.Entries[i] = System.Drawing.Color.FromArgb(i, i, i);
+
+                bitmap.Palette = palette;
+
+                System.Drawing.Rectangle rect = new System.Drawing.Rectangle(0, 0, width, height);
+                System.Drawing.Imaging.BitmapData data = bitmap.LockBits(rect, System.Drawing.Imaging.ImageLockMode.WriteOnly, System.Drawing.Imaging.PixelFormat.Format8bppIndexed);
+
+                try
+                {
+                    for (var y = 0; y < height; y++)
+                    {
+                        IntPtr row = IntPtr.Add(data.Scan0, y * data.Stride);
+                        System.Runtime.InteropServices.Marshal.Copy(gray, y * width, row, width);
+                    }
+                }
+                finally
+                {
+                    bitmap.UnlockBits(data);
+                }
+
+                bitmap.Save(path, System.Drawing.Imaging.ImageFormat.Png);
             }
         }
 
