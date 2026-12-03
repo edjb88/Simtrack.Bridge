@@ -1,4 +1,4 @@
-# Crea el instalador de Windows (un solo .exe) con TODOS los componentes:
+﻿# Crea el instalador de Windows (un solo .exe) con TODOS los componentes:
 #
 #   powershell -ExecutionPolicy Bypass -File .\tools\Build-Installer.ps1
 #
@@ -37,6 +37,13 @@ if (-not $Iscc) {
             break
         }
     }
+}
+
+if (-not $Version) {
+    $csproj = Get-Content (Join-Path $root 'Simtrack.App\Simtrack.App.csproj') -Raw
+
+    if ($csproj -match '<Version>([^<]+)</Version>') { $Version = $Matches[1] }
+    else { $Version = '1.0.0-beta' }
 }
 
 if (-not (Test-Path $Iscc)) {
