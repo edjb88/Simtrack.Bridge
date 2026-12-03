@@ -62,14 +62,15 @@ puertos UDP en el firewall**, registra el desinstalador y ofrece lanzar la app.
 
 ```json
 {
-  "KinectMode": "ir"
+  "KinectMode": "freenect"
 }
 ```
 
 | Modo | Que hace |
 | --- | --- |
-| `"ir"` (por defecto) | Lee el flujo **infrarrojo** con la API nativa de `Kinect10.dll`, detecta la cara con Haar + 68 puntos LBF y calcula la pose con `solvePnP`. **Funciona a oscuras** y no necesita esqueleto. |
-| `"sdk"` | Usa el SDK gestionado (esqueleto + color). Solo tiene sentido si el sensor engancha el esqueleto, cosa que en el Kinect de Xbox con vista de pecho hacia arriba no ocurre. |
+| `"freenect"` (por defecto) | Captura con **libfreenect**: color o infrarrojos (conmuta solo por luz) y **profundidad en mm** a la vez. Detecta con **YuNet** en color y Haar+LBF en IR. |
+| `"ir"` | Modo antiguo: flujo **infrarrojo** por la API nativa de `Kinect10.dll` (requiere el driver de Microsoft, incompatible con libusbK). Haar + 68 puntos LBF y `solvePnP`. |
+| `"sdk"` | SDK gestionado (esqueleto + color). Solo tiene sentido si el sensor engancha el esqueleto, cosa que en el Kinect de Xbox con vista de pecho hacia arriba no ocurre. |
 
 Detalles del modo IR:
 
@@ -118,7 +119,7 @@ Con el driver **libusbK** instalado en la cámara (Zadig), el puente puede usar
   todas las pruebas ~17-21 poses/s (poses = frames), con la malla de 68 puntos
   de LBF encima.
 - La Z sale del mapa de profundidad (mm reales).
-- Ajuste: `"KinectMode": "freenect"` (por defecto en 1.1.0). Valores antiguos
+- Ajuste: `"KinectMode": "freenect"` (modo por defecto desde 1.1.0). Valores antiguos
   `"ir"` se migran solos si `freenect.dll` está junto al ejecutable.
 - Motor: `freenect_set_tilt_degs` desde AJUSTES → CÁMARA.
 
@@ -127,7 +128,7 @@ Motor") mediante Zadig. Eso **desactiva el SDK de Microsoft**; para volver:
 Administrador de dispositivos → desinstalar el dispositivo marcando "Eliminar
 software del controlador" → Acción → Buscar cambios de hardware.
 
-## Cámara de color (RGB) y near mode'
+## Cámara de color (RGB) y near mode
 
 - La API nativa devuelve **el mismo handle** para color e IR: sólo uno puede
   estar abierto a la vez. Ajuste `"KinectCamera": "rgb"` en
@@ -196,7 +197,7 @@ veces ni cerrar la app).
   "InvertRoll": false,
   "RotationSmoothing": 0.15,
   "PositionSmoothing": 0.25,
-  "KinectMode": "ir"
+  "KinectMode": "freenect"
 }
 ```
 

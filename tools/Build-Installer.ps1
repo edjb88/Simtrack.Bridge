@@ -9,7 +9,7 @@
 # Resultado: dist\SimtrackBridge-<version>-Setup.exe
 
 param(
-    [string]$Version = '1.0.0-beta',
+    [string]$Version = '',
     [string]$Runtime = 'win-x64',
     [string]$Iscc = '',
     [switch]$SkipKinectRuntime
@@ -107,16 +107,16 @@ SIMTRACK BRIDGE $Version
 
 Que es
   Puente de head tracking 6DOF para simuladores: recibe la pose del iPhone
-  (o del Kinect v1 por infrarrojos) y la escribe en la memoria compartida de
-  FreeTrack 2.0, que es lo que leen Assetto Corsa EVO y otros juegos con
-  soporte TrackIR.
+  (o del Kinect v1 con libfreenect: color/infrarrojos y profundidad) y la
+  escribe en la memoria compartida de FreeTrack 2.0, que es lo que leen
+  Assetto Corsa EVO y otros juegos con soporte TrackIR.
 
 Instalacion
   El instalador copia todo lo necesario y:
    - crea los accesos directos,
    - abre los puertos UDP en el firewall de Windows,
-   - instala el Kinect Runtime v1.8 si no esta presente (para no tener que
-     instalar el SDK a parte).
+   - instala el Kinect Runtime v1.8 si no esta presente (solo necesario para
+     el modo antiguo con el driver de Microsoft).
 
 Puesta en marcha
   1. Conecta el Kinect (corriente primero, despues USB) si quieres usarlo.
@@ -124,12 +124,17 @@ Puesta en marcha
   3. Arranca el simulador DESPUES de la app.
   4. Con el iPhone: misma red o USB, app en la pestana Tracking; se anuncia
      sola por UDP 4245.
-  5. Con el Kinect: el puente arranca en modo infrarrojos (funciona a oscuras)
-     y detecta la cabeza sin esqueleto.
+  5. Con el Kinect: el puente usa libfreenect (RGB + profundidad, y pasa solo
+     a infrarrojos cuando falta luz). Requiere el driver libusbK instalado en
+     "Xbox NUI Camera" con Zadig (ver README); el SDK de Microsoft deja de ver
+     el sensor mientras ese driver este puesto.
+  6. Calibracion guiada: AJUSTES > INICIAR CALIBRACION.
 
 Ajustes
-  Los ajustes (ejes invertidos, suavizado, KinectMode 'ir' o 'sdk') se guardan
-  en %LocalAppData%\Simtrack\simtrack.settings.json.
+  Los ajustes (ejes invertidos, suavizado, KinectMode 'freenect', 'ir' o 'sdk')
+  se guardan en %LocalAppData%\Simtrack\simtrack.settings.json.
+  LogCsv: true escribe %LocalAppData%\Simtrack\poses.csv con las poses crudas
+  de cada fuente (iphone/kinect/external) para compararlas.
   Registros de diagnostico: %LocalAppData%\Simtrack\kinect.log
 
 Red
@@ -139,7 +144,7 @@ Red
 
 Fuentes
   - iPhone (ARKit): rotacion y posicion.
-  - Kinect v1 infrarrojos: rotacion + posicion aproximada.
+  - Kinect v1 (libfreenect): rotacion + posicion con profundidad en mm.
   - Tracker externo OpenTrack (UDP 4247).
 "@
 Set-Content -Path (Join-Path $payload 'LEEME.txt') -Value $leeme -Encoding UTF8
