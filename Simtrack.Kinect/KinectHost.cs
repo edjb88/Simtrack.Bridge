@@ -373,6 +373,10 @@ namespace Simtrack.Kinect
             var raw = new byte[640 * 480 * 2];
             var depthRaw = new byte[640 * 480 * 2];
             var colorRaw = new byte[640 * 480 * 4];
+            var depthMean = new float[640 * 480];
+            var depthVar = new float[640 * 480];
+            var depthValid = new byte[640 * 480];
+            var depthInit = false;
             var lastReport = DateTime.UtcNow;
             long frames = 0;
             long poses = 0;
@@ -480,7 +484,8 @@ namespace Simtrack.Kinect
                         if (depthFrame != null)
                             Buffer.BlockCopy(depthFrame, 0, depthRaw, 0, Math.Min(depthFrame.Length, depthRaw.Length));
 
-                        depthOk = FindHeadBox(depthRaw, out headX, out headY, out headW, out headH, out headMm);
+                        UpdateDepthNoise(depthRaw, depthMean, depthVar, depthValid, ref depthInit);
+                        depthOk = FindHeadBox(depthRaw, depthValid, out headX, out headY, out headW, out headH, out headMm);
                     }
 
                     try
@@ -568,7 +573,44 @@ namespace Simtrack.Kinect
         /// Localiza la cabeza con el flujo de profundidad: se queda con la
         /// superficie mas cercana (la cara) y recorta su zona alta.
         /// </summary>
-        private static bool FindHeadBox(byte[] depthRaw, out int x0, out int y0, out int width, out int height, out int depthMm)
+        /// <summary>
+        /// Filtra el ruido temporal: el 1% de pixeles con sigma alta (bordes y
+        /// angulos rasantes) concentra el 95% de la varianza (estudio del
+        /// Kinect v1 como instrumento de medida).
+        /// </summary>
+        private static void UpdateDepthNoise(byte[] depthRaw, float[] mean, float[] variance, byte[] valid, ref bool initialized)
+        {
+            const float alpha = 0.1f;
+
+            for (var i = 0; i < 640 * 480; i++)
+            {
+                int mm = ((depthRaw[i * 2] | (depthRaw[i * 2 + 1] << 8)) >> 3);
+
+                if (mm < 400 || mm > 4000)
+                {
+                    valid[i] = 0;
+                    continue;
+                }
+
+                if (!initialized)
+                {
+                    mean[i] = mm;
+                    variance[i] = 0;
+                }
+                else
+                {
+                    float delta = mm - mean[i];
+                    mean[i] += alpha * delta;
+                    variance[i] = (1 - alpha) * (variance[i] + alpha * delta * delta);
+                }
+
+                valid[i] = variance[i] < 150f ? (byte)1 : (byte)0;
+            }
+
+            initialized = true;
+        }
+
+        private static bool FindHeadBox(byte[] depthRaw, byte[] valid, out int x0, out int y0, out int width, out int height, out int depthMm)
         {
             x0 = 0;
             y0 = 0;
