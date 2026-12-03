@@ -286,15 +286,23 @@ namespace Simtrack.Kinect
                 return false;
 
             Point2f[] points = landmarks[0];
-            LastPoints = points;
+
+            // Puntos llevados a coordenadas del cuadro completo (para pintar la
+            // malla y para solvePnP).
+            var mapped = new Point2f[68];
+
+            for (var i = 0; i < 68; i++)
+                mapped[i] = new Point2f((float)(points[i].X / scale + offsetX), (float)(points[i].Y / scale + offsetY));
+
+            LastPoints = mapped;
 
             var imagePoints = new Point2f[6];
-            imagePoints[0] = new Point2f((float)(points[30].X / scale + offsetX), (float)(points[30].Y / scale + offsetY));
-            imagePoints[1] = new Point2f((float)(points[36].X / scale + offsetX), (float)(points[36].Y / scale + offsetY));
-            imagePoints[2] = new Point2f((float)(points[45].X / scale + offsetX), (float)(points[45].Y / scale + offsetY));
-            imagePoints[3] = new Point2f((float)(points[48].X / scale + offsetX), (float)(points[48].Y / scale + offsetY));
-            imagePoints[4] = new Point2f((float)(points[54].X / scale + offsetX), (float)(points[54].Y / scale + offsetY));
-            imagePoints[5] = new Point2f((float)(points[8].X / scale + offsetX), (float)(points[8].Y / scale + offsetY));
+            imagePoints[0] = mapped[30];
+            imagePoints[1] = mapped[36];
+            imagePoints[2] = mapped[45];
+            imagePoints[3] = mapped[48];
+            imagePoints[4] = mapped[54];
+            imagePoints[5] = mapped[8];
 
             var rvec = new double[3];
             var tvec = new double[3];
