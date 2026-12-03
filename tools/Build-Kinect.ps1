@@ -106,7 +106,7 @@ else {
     Write-Host "Aviso: no se encuentra $openCvNative" -ForegroundColor Yellow
 }
 
-foreach ($extraModel in $haar, $facemark) {
+foreach ($extraModel in $model, $haar, $facemark) {
     if (Test-Path $extraModel) {
         Copy-Item $extraModel $outDir -Force
         Write-Host ("Copiado " + (Split-Path $extraModel -Leaf))

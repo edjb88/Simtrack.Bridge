@@ -1285,7 +1285,7 @@ namespace Simtrack.Kinect
                     lastPitch = pitch;
                     lastRoll = roll;
 
-                    int depthMm = CentralDepthMm(depth);
+                    int depthMm = CentralDepthMm(depth, pose.LastFaceRect);
                     double zcm = depthMm > 400 ? depthMm / 10.0 : pz;
                     double xcm = (pose.LastCenterX - 320.0) * zcm / 533.0;
                     double ycm = (pose.LastCenterY - 240.0) * zcm / 533.0;
@@ -1298,7 +1298,7 @@ namespace Simtrack.Kinect
                 else if (lastPoseAt != DateTime.MinValue &&
                          (DateTime.UtcNow - lastPoseAt).TotalMilliseconds < 600)
                 {
-                    int depthMm = CentralDepthMm(depth);
+                    int depthMm = CentralDepthMm(depth, pose.LastFaceRect);
                     double zcm = depthMm > 400 ? depthMm / 10.0 : 150.0;
 
                     SendPoseAt(0, 0, zcm, lastYaw, lastPitch, lastRoll, true);
@@ -1314,27 +1314,38 @@ namespace Simtrack.Kinect
             }
         }
 
-        private static int CentralDepthMm(short[] depth)
+        private static int CentralDepthMm(short[] depth, OpenCvSharp.Rect face)
         {
             if (depth == null || depth.Length < 640 * 480)
                 return 0;
 
-            int nearest = 4000;
+            int cx = face.Width > 0 ? face.X + face.Width / 2 : 320;
+            int cy = face.Height > 0 ? face.Y + face.Height / 2 : 240;
+            int halfW = face.Width > 0 ? Math.Max(14, face.Width / 4) : 40;
+            int halfH = face.Height > 0 ? Math.Max(14, face.Height / 4) : 40;
 
-            for (var y = 120; y < 360; y++)
+            int dx = (int)(320 + (cx - 320) * 0.94);
+            int dy = (int)(240 + (cy - 240) * 0.94);
+
+            var samples = new System.Collections.Generic.List<int>(512);
+
+            for (var y = Math.Max(0, dy - halfH); y < Math.Min(480, dy + halfH); y++)
             {
-                for (var x = 220; x < 420; x++)
+                for (var x = Math.Max(0, dx - halfW); x < Math.Min(640, dx + halfW); x++)
                 {
                     int mm = depth[y * 640 + x];
 
-                    if (mm > 400 && mm < nearest)
-                        nearest = mm;
+                    if (mm > 400 && mm < 4000)
+                        samples.Add(mm);
                 }
             }
 
-            return nearest >= 4000 ? 0 : nearest;
-        }
+            if (samples.Count < 20)
+                return 0;
 
+            samples.Sort();
+            return samples[samples.Count / 2];
+        }
         private static void Report()
         {
             double seconds = (DateTime.UtcNow - _lastReport).TotalSeconds;

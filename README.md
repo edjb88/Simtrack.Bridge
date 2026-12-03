@@ -1,11 +1,11 @@
 # Simtrack Bridge (Windows)
 
-## Estado actual (1.1.1)
+## Estado actual (1.1.2)
 
 - **Captura por libfreenect** (driver libusbK en la cámara): RGB e infrarrojos
   conmutables + profundidad en mm, todo a la vez por el mismo USB.
-- **Detección híbrida**: YuNet sobre RGB (24-29 fps) e IR con Haar+LBF cuando
-  el brillo cae (6-8 fps), con ROI de profundidad y filtro de ruido temporal.
+- **Detección híbrida**: YuNet sobre RGB (medido 24-29 fps) e IR con Haar+LBF cuando
+  el brillo cae (medido 6-8 fps), con ROI de profundidad y filtro de ruido temporal.
 - **Calibración guiada** sin fase de motor del SDK.
 - **Instalador 1.1.1** con `freenect.dll`, `libusb-1.0.dll`, YuNet, OpenCV,
   modelos Haar/LBF y el runtime de Kinect opcional.
