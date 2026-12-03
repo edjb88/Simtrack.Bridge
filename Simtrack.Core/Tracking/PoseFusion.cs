@@ -34,7 +34,7 @@ public sealed class PoseSettings
     /// Fuente del Kinect: "sdk" (esqueleto + color) o "ir" (infrarrojos por API
     /// nativa, funciona a oscuras).
     /// </summary>
-    public string KinectMode { get; set; } = "sdk";
+    public string KinectMode { get; set; } = "ir";
 }
 
 /// <summary>

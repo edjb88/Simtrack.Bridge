@@ -67,7 +67,6 @@ public sealed class BridgeService : IDisposable
     private System.Diagnostics.Process? _kinectProcess;
     private DateTime _lastKinectWatchdog = DateTime.MinValue;
 
-    private const string SettingsFileName = "simtrack.settings.json";
 
     public BridgeService()
     {
@@ -121,7 +120,7 @@ public sealed class BridgeService : IDisposable
     {
         try
         {
-            string path = Path.Combine(AppContext.BaseDirectory, SettingsFileName);
+            string path = SimtrackPaths.SettingsPath;
             File.WriteAllText(path, JsonSerializer.Serialize(_fusionIphone.Settings, new JsonSerializerOptions { WriteIndented = true }));
         }
         catch (Exception ex)
@@ -643,12 +642,12 @@ public sealed class BridgeService : IDisposable
     private static void timeEndPeriod(uint milliseconds) => TimeEndPeriod(milliseconds);
 
     /// <summary>
-    /// Ajustes de ejes/suavizado en simtrack.settings.json (junto al .exe).
+    /// Ajustes de ejes/suavizado en simtrack.settings.json.
     /// Si el archivo no existe se genera uno con los valores por defecto.
     /// </summary>
     private void LoadSettings()
     {
-        string path = Path.Combine(AppContext.BaseDirectory, SettingsFileName);
+        string path = SimtrackPaths.SettingsPath;
 
         try
         {
@@ -675,7 +674,7 @@ public sealed class BridgeService : IDisposable
         }
         catch (Exception ex)
         {
-            Log($"No se pudo leer {SettingsFileName}: {ex.Message}");
+            Log($"No se pudo leer simtrack.settings.json: {ex.Message}");
         }
     }
 

@@ -28,11 +28,11 @@ $kinectDll = Join-Path $sdkAssemblies 'Microsoft.Kinect.dll'
 $faceDll = Join-Path $toolkitBin 'Microsoft.Kinect.Toolkit.FaceTracking.dll'
 
 $openCvVersion = '4.13.0.20261107'
-$openCvDll = Join-Path $deps "extracted\opencvsharp4.$openCvVersion\lib\netstandard2.0\OpenCvSharp.dll"
-$openCvNative = Join-Path $deps "extracted\opencvsharp4.runtime.win.$openCvVersion\runtimes\win-x64\native\OpenCvSharpExtern.dll"
-$model = Join-Path $deps 'face_detection_yunet_2023mar.onnx'
-$haar = Join-Path $deps 'haarcascade_frontalface_default.xml'
-$facemark = Join-Path $deps 'lbfmodel.yaml'
+$openCvDll = Join-Path $deps 'lib\OpenCvSharp.dll'
+$openCvNative = Join-Path $deps 'lib\OpenCvSharpExtern.dll'
+$model = Join-Path $deps 'lib\face_detection_yunet_2023mar.onnx'
+$haar = Join-Path $deps 'lib\haarcascade_frontalface_default.xml'
+$facemark = Join-Path $deps 'lib\lbfmodel.yaml'
 
 if (-not (Test-Path $kinectDll)) {
     throw 'No se encuentra Microsoft.Kinect.dll. Instala Kinect for Windows SDK v1.8.'
@@ -81,10 +81,10 @@ Copy-Item $openCvDll $outDir -Force
 
 # Dependencias de OpenCvSharp para .NET Framework
 $extraDlls = @(
-    (Join-Path $deps 'extracted\system.memory.4.6.3\lib\netstandard2.0\System.Memory.dll'),
-    (Join-Path $deps 'extracted\system.buffers.4.6.0\lib\netstandard2.0\System.Buffers.dll'),
-    (Join-Path $deps 'extracted\system.numerics.vectors.4.6.0\lib\netstandard2.0\System.Numerics.Vectors.dll'),
-    (Join-Path $deps 'extracted\system.runtime.compilerservices.unsafe.6.1.2\lib\netstandard2.0\System.Runtime.CompilerServices.Unsafe.dll')
+    (Join-Path $deps 'lib\System.Memory.dll'),
+    (Join-Path $deps 'lib\System.Buffers.dll'),
+    (Join-Path $deps 'lib\System.Numerics.Vectors.dll'),
+    (Join-Path $deps 'lib\System.Runtime.CompilerServices.Unsafe.dll')
 )
 
 foreach ($extra in $extraDlls) {
