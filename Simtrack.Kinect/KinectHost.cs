@@ -698,6 +698,8 @@ namespace Simtrack.Kinect
         }
 
         /// <summary>Dibuja la malla de 68 puntos y guarda el JPEG para la app.</summary>
+        private static readonly bool DebugPreview = Environment.GetEnvironmentVariable("SIMTRACK_PREVIEW_DEBUG") == "1";
+
         private static void ComposePreview(byte[] gray, byte[] colorRaw, RgbHeadPose pose, double yaw, double pitch, double roll)
         {
             OpenCvSharp.Point2f[] points = pose.LastPoints;
@@ -708,7 +710,9 @@ namespace Simtrack.Kinect
             using (var grayMat = new OpenCvSharp.Mat(480, 640, OpenCvSharp.MatType.CV_8UC1))
             using (var color = new OpenCvSharp.Mat())
             {
+                if (DebugPreview) Console.WriteLine("preview: copia gris (" + gray.Length + ")");
                 System.Runtime.InteropServices.Marshal.Copy(gray, 0, grayMat.Data, gray.Length);
+                if (DebugPreview) Console.WriteLine("preview: gris copiado");
 
                 if (colorRaw != null)
                 {
@@ -716,7 +720,9 @@ namespace Simtrack.Kinect
                     using (var bgra = new OpenCvSharp.Mat(480, 640, OpenCvSharp.MatType.CV_8UC4))
                     {
                         System.Runtime.InteropServices.Marshal.Copy(colorRaw, 0, bgra.Data, colorRaw.Length);
+                        if (DebugPreview) Console.WriteLine("preview: color copiado");
                         OpenCvSharp.Cv2.CvtColor(bgra, color, OpenCvSharp.ColorConversionCodes.BGRA2BGR);
+                        if (DebugPreview) Console.WriteLine("preview: BGR listo");
                     }
                 }
                 else
@@ -772,6 +778,7 @@ namespace Simtrack.Kinect
                     }
                 }
 
+                if (DebugPreview) Console.WriteLine("preview: rect " + pose.LastFaceRect);
                 OpenCvSharp.Cv2.Rectangle(color, pose.LastFaceRect, new OpenCvSharp.Scalar(0, 255, 0), 1);
 
                 DrawChain(color, points, 0, 17, false);
@@ -1113,6 +1120,7 @@ namespace Simtrack.Kinect
                 StartPreviewServer();
 
             var gray = new byte[640 * 488];
+            var previewGray = new byte[640 * 480];
             var bgr = new byte[640 * 480 * 3];
             var bgra = new byte[640 * 480 * 4];
             var depthRaw = new byte[640 * 480 * 2];
@@ -1293,7 +1301,11 @@ namespace Simtrack.Kinect
                     SendPoseAt(xcm, ycm, zcm, yaw, pitch, roll, true);
 
                     if (_previewEnabled || _previewSnapshotPath != null)
-                        ComposePreview(gray, isIr ? null : bgra, pose, yaw, pitch, roll);
+                    {
+                        // ComposePreview trabaja con 640x480; el IR llega a 640x488.
+                        System.Buffer.BlockCopy(gray, 0, previewGray, 0, 640 * 480);
+                        ComposePreview(previewGray, isIr ? null : bgra, pose, yaw, pitch, roll);
+                    }
                 }
                 else if (lastPoseAt != DateTime.MinValue &&
                          (DateTime.UtcNow - lastPoseAt).TotalMilliseconds < 600)
