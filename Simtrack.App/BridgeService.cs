@@ -62,6 +62,7 @@ public sealed class BridgeService : IDisposable
     private bool _externalLogged;
     private string _fusionMode = "auto";
     private string _kinectMode = "sdk";
+    private string _kinectCamera = "ir";
     private string _loggedSource = "ninguna";
     private bool _kinectConnectedLogged;
     private System.Diagnostics.Process? _kinectProcess;
@@ -371,6 +372,9 @@ public sealed class BridgeService : IDisposable
 
             if (_kinectMode == "ir")
                 arguments += " --ir --preview";
+
+            if (_kinectCamera == "rgb")
+                arguments += " --color";
 
             _kinectProcess = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(exe, arguments)
             {
@@ -692,6 +696,7 @@ public sealed class BridgeService : IDisposable
             CopySettings(template, _fusionExternal.Settings);
             _fusionMode = template.FusionMode ?? "auto";
             _kinectMode = template.KinectMode ?? "sdk";
+            _kinectCamera = template.KinectCamera ?? "ir";
         }
         catch (Exception ex)
         {
@@ -711,6 +716,7 @@ public sealed class BridgeService : IDisposable
         to.PositionSmoothing = from.PositionSmoothing;
         to.FusionMode = from.FusionMode;
         to.KinectMode = from.KinectMode;
+        to.KinectCamera = from.KinectCamera;
     }
 
     private void Log(string message)

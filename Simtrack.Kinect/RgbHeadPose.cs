@@ -184,6 +184,28 @@ namespace Simtrack.Kinect
             }
         }
 
+        /// <summary>
+        /// Deteccion sobre una imagen normal (camara RGB), sin gamma ni CLAHE:
+        /// el preprocesado de IR la estropearia.
+        /// </summary>
+        public bool TryEstimateGrayPlain(byte[] gray8, out double x, out double y, out double z, out double yaw, out double pitch, out double roll)
+        {
+            x = 0;
+            y = 0;
+            z = 0;
+            yaw = 0;
+            pitch = 0;
+            roll = 0;
+
+            if (gray8 == null || gray8.Length < _width * _height)
+                return false;
+
+            using (var gray = new Mat(_height, _width, MatType.CV_8UC1))
+            {
+                System.Runtime.InteropServices.Marshal.Copy(gray8, 0, gray.Data, _width * _height);
+                return RunDetection(gray, 0, 0, 1.0, out x, out y, out z, out yaw, out pitch, out roll);
+            }
+        }
         private bool RunDetectionWithClahe(Mat gray, int offsetX, int offsetY, double scale,
             out double x, out double y, out double z, out double yaw, out double pitch, out double roll)
         {

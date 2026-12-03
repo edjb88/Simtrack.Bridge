@@ -84,6 +84,17 @@ powershell -ExecutionPolicy Bypass -File .\tools\Allow-Firewall.ps1
 Puertos: UDP **4242** y **4243** (iPhone), **4245** (descubrimiento),
 **4246** (Kinect), **4247** (tracker externo).
 
+## Cámara de color (RGB) y near mode
+
+- La API nativa devuelve **el mismo handle** para color e IR: sólo uno puede
+  estar abierto a la vez. Ajuste `"KinectCamera": "rgb"` en
+  `simtrack.settings.json` para usar la cámara RGB (aprox. 20 fps, detección
+  sin el preprocesado de IR); por defecto `"ir"`.
+- **Near mode**: `NuiImageStreamSetImageFrameFlags(stream, ...)` acepta la
+  bandera (S_OK) incluso en el sensor de Xbox, pero **el flujo de profundidad
+  deja de entregar fotogramas**. Es decir, el sensor no soporta near mode y
+  el FaceTracker en rango cercano no es posible con este hardware.
+
 ## Motor de la cámara
 
 En **AJUSTES → CÁMARA (KINECT)** hay botones SUBIR / BAJAR que mueven el motor

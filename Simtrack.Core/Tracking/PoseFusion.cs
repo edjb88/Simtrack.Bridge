@@ -35,6 +35,9 @@ public sealed class PoseSettings
     /// nativa, funciona a oscuras).
     /// </summary>
     public string KinectMode { get; set; } = "ir";
+
+    /// <summary>Camara del Kinect: "ir" (infrarrojos) o "rgb" (color).</summary>
+    public string KinectCamera { get; set; } = "ir";
 }
 
 /// <summary>
