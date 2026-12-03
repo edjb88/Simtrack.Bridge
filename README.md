@@ -157,8 +157,16 @@ utc;ms;source;x_cm;y_cm;z_cm;yaw_deg;pitch_deg;roll_deg
 
 `source` es `iphone`, `kinect` o `external`. Sirve para comparar el Kinect con
 el iPhone (referencia ARKit) en la misma sesión y con el mismo reloj.
+Medición hecha con una secuencia de rotación (86 s):
 
-## Motor de la cámara'
+| Eje | Correlación | Ganancia | Lectura |
+| --- | --- | --- | --- |
+| yaw | 0,42 | 1,02 | correcto (1° real = 1° medido, 0 ms de lag) |
+| X | -0,60 | -0,55 | invertido (convención ARKit/Kinect) |
+| roll | -0,41 | -0,19 | invertido |
+| pitch | 0,36 | 0,04 | corregido en 1.2.2 con el pitch geométrico |
+
+## Motor de la cámara
 
 En **AJUSTES → CÁMARA (KINECT)** hay botones SUBIR / BAJAR que mueven el motor
 del sensor en pasos de 5°. La app manda la orden por UDP local 4248 al puente,
