@@ -348,6 +348,9 @@ namespace Simtrack.Kinect
             var lastFaceCx = 320.0;
             var lastFaceCy = 240.0;
             var lastFaceWidth = 140.0;
+            var lastGoodX = 0.0;
+            var lastGoodY = 0.0;
+            var lastGoodAt = DateTime.MinValue;
 
             while (true)
             {
