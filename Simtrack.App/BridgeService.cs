@@ -1,4 +1,4 @@
-﻿using System.IO;
+using System.IO;
 using System.Net;
 using System.Runtime.InteropServices;
 using System.Text.Json;
@@ -480,6 +480,7 @@ public sealed class BridgeService : IDisposable
 
     private void OnPoseReceived(HeadPose pose, IPAddress address)
     {
+        LogPoseCsv("iphone", pose);
         _fusionIphone.ApplyIphonePose(pose);
 
         bool isNewAddress;
