@@ -70,6 +70,8 @@ namespace Simtrack.Kinect
         private static System.Net.Sockets.UdpClient _control;
         private static string _irSnapshotPath;
         private static bool _previewEnabled;
+        private static bool _colorDebugOnce = true;
+        private static bool _forceColor;
         private static string _previewSnapshotPath;
         private static System.Net.Sockets.TcpListener _previewListener;
         private static byte[] _previewJpeg;
@@ -312,15 +314,51 @@ namespace Simtrack.Kinect
 
             var rgb = new RgbHeadPose(cascade, facemark, 640, 480);
             var ir = new NativeIr();
+            bool colorMode = false;
 
             try
             {
-                ir.Open();
+                // El modo color sigue en pruebas: solo se usa con --color.
+                if (!_forceColor)
+                    throw new InvalidOperationException("color desactivado; se usa IR");
+
+                ir.Open(true);
+
+                byte[] probe = ir.GetColorFrame(1500);
+
+                if (probe != null)
+                {
+                    long sum = 0;
+
+                    for (var i = 0; i + 3 < probe.Length; i += 4)
+                        sum += probe[i] + probe[i + 1] + probe[i + 2];
+
+                    double mean = sum / (double)(640 * 480 * 3);
+                    colorMode = mean > 18;
+                    Console.WriteLine("Camara: brillo RGB " + mean.ToString("F0") + " -> " + (colorMode ? "COLOR" : "IR"));
+                }
+
+                if (!colorMode)
+                {
+                    ir.Close();
+                    ir.Open(false);
+                }
             }
             catch (Exception ex)
             {
-                Console.WriteLine("IR nativo no disponible: " + ex.Message);
-                return 5;
+                Console.WriteLine("Camara color no disponible: " + ex.Message);
+
+                try
+                {
+                    ir = new NativeIr();
+                    ir.Open(false);
+                    colorMode = false;
+                }
+                catch (Exception ex2)
+                {
+                    Console.WriteLine("IR nativo no disponible: " + ex2.Message);
+                    return 5;
+                }
             }
 
             Console.WriteLine("IR nativo abierto (640x480). Enviando pose a 127.0.0.1:" + PosePort + ".");
@@ -370,12 +408,27 @@ namespace Simtrack.Kinect
                     continue;
 
                 frames++;
-                Buffer.BlockCopy(frame, 0, raw, 0, Math.Min(frame.Length, raw.Length));
+
+                if (colorMode)
+                {
+                    // Camara RGB: BGRA -> gris para detectar la cara.
+                    using (var bgra = new OpenCvSharp.Mat(480, 640, OpenCvSharp.MatType.CV_8UC4))
+                    using (var grayMat = new OpenCvSharp.Mat())
+                    {
+                        System.Runtime.InteropServices.Marshal.Copy(frame, 0, bgra.Data, frame.Length);
+                        OpenCvSharp.Cv2.CvtColor(bgra, grayMat, OpenCvSharp.ColorConversionCodes.BGRA2GRAY);
+                        System.Runtime.InteropServices.Marshal.Copy(grayMat.Data, gray, 0, gray.Length);
+                    }
+                }
+                else
+                {
+                    Buffer.BlockCopy(frame, 0, raw, 0, Math.Min(frame.Length, raw.Length));
+                }
 
                 int min = int.MaxValue;
                 int max = 0;
 
-                for (var i = 0; i < gray.Length; i++)
+                for (var i = 0; i < gray.Length && !colorMode; i++)
                 {
                     int value = raw[i * 2] | (raw[i * 2 + 1] << 8);
 
@@ -419,18 +472,6 @@ namespace Simtrack.Kinect
                     // La profundidad localiza la cabeza con cualquier luz.
                     int headX = 0, headY = 0, headW = 0, headH = 0, headMm = 0;
                     bool depthOk = false;
-                    bool colorOk = false;
-
-                    if (ir.HasColor)
-                    {
-                        byte[] colorFrame = ir.GetColorFrame(0);
-
-                        if (colorFrame != null)
-                        {
-                            Buffer.BlockCopy(colorFrame, 0, colorRaw, 0, Math.Min(colorFrame.Length, colorRaw.Length));
-                            colorOk = true;
-                        }
-                    }
 
                     if (ir.HasDepth)
                     {
@@ -509,7 +550,7 @@ namespace Simtrack.Kinect
                         SendPoseAt(xcm, ycm, zcm, yaw, pitch, roll, true);
 
                         if (_previewEnabled || _previewSnapshotPath != null)
-                            ComposePreview(gray, colorOk ? colorRaw : null, rgb, yaw, pitch, roll);
+                            ComposePreview(gray, colorMode ? frame : null, rgb, yaw, pitch, roll);
                     }
                 }
 
@@ -615,60 +656,70 @@ namespace Simtrack.Kinect
             {
                 System.Runtime.InteropServices.Marshal.Copy(gray, 0, grayMat.Data, gray.Length);
 
-                // La mayoria de pixeles no tienen retorno IR (0): se estira solo
-                // el rango de los pixeles validos y se aplica CLAHE.
-                var histogram = new int[256];
-
-                for (var i = 0; i < gray.Length; i++)
-                    histogram[gray[i]]++;
-
-                int total = gray.Length - histogram[0];
-                int lowCount = (int)(total * 0.02);
-                int highCount = (int)(total * 0.98);
-                int accumulated = 0;
-                int lowBin = 1;
-                int highBin = 255;
-
-                for (var bin = 1; bin < 256; bin++)
+                if (colorRaw != null)
                 {
-                    accumulated += histogram[bin];
-
-                    if (accumulated < lowCount) lowBin = bin;
-                    if (accumulated < highCount) highBin = bin;
-                }
-
-                if (highBin <= lowBin) highBin = lowBin + 1;
-
-                var lut = new byte[256];
-
-                for (var i = 0; i < 256; i++)
-                {
-                    if (i <= lowBin)
+                    // Camara RGB: se usa tal cual.
+                    using (var bgra = new OpenCvSharp.Mat(480, 640, OpenCvSharp.MatType.CV_8UC4))
                     {
-                        lut[i] = 0;
-                        continue;
+                        System.Runtime.InteropServices.Marshal.Copy(colorRaw, 0, bgra.Data, colorRaw.Length);
+                        OpenCvSharp.Cv2.CvtColor(bgra, color, OpenCvSharp.ColorConversionCodes.BGRA2BGR);
+                    }
+                }
+                else
+                {
+                    // IR: la mayoria de pixeles no tienen retorno (0). Se estira
+                    // solo el rango de los pixeles validos y se aplica CLAHE.
+                    var histogram = new int[256];
+
+                    for (var i = 0; i < gray.Length; i++)
+                        histogram[gray[i]]++;
+
+                    int total = gray.Length - histogram[0];
+                    int lowCount = (int)(total * 0.02);
+                    int highCount = (int)(total * 0.98);
+                    int accumulated = 0;
+                    int lowBin = 1;
+                    int highBin = 255;
+
+                    for (var bin = 1; bin < 256; bin++)
+                    {
+                        accumulated += histogram[bin];
+
+                        if (accumulated < lowCount) lowBin = bin;
+                        if (accumulated < highCount) highBin = bin;
                     }
 
-                    double normalized = (i - lowBin) / (double)(highBin - lowBin);
+                    if (highBin <= lowBin) highBin = lowBin + 1;
 
-                    if (normalized > 1) normalized = 1;
+                    var lut = new byte[256];
 
-                    lut[i] = (byte)(Math.Pow(normalized, 0.55) * 255.0);
+                    for (var i = 0; i < 256; i++)
+                    {
+                        if (i <= lowBin)
+                        {
+                            lut[i] = 0;
+                            continue;
+                        }
+
+                        double normalized = (i - lowBin) / (double)(highBin - lowBin);
+
+                        if (normalized > 1) normalized = 1;
+
+                        lut[i] = (byte)(Math.Pow(normalized, 0.55) * 255.0);
+                    }
+
+                    using (var bright = new OpenCvSharp.Mat())
+                    using (var enhanced = new OpenCvSharp.Mat())
+                    using (var clahe = OpenCvSharp.Cv2.CreateCLAHE(4.0, new OpenCvSharp.Size(8, 8)))
+                    {
+                        OpenCvSharp.Cv2.LUT(grayMat, lut, bright);
+                        clahe.Apply(bright, enhanced);
+                        OpenCvSharp.Cv2.CvtColor(enhanced, color, OpenCvSharp.ColorConversionCodes.GRAY2BGR);
+                    }
                 }
 
-                using (var bright = new OpenCvSharp.Mat())
-                using (var enhanced = new OpenCvSharp.Mat())
-                using (var clahe = OpenCvSharp.Cv2.CreateCLAHE(4.0, new OpenCvSharp.Size(8, 8)))
-                {
-                    OpenCvSharp.Cv2.LUT(grayMat, lut, bright);
-                    clahe.Apply(bright, enhanced);
-                    OpenCvSharp.Cv2.CvtColor(enhanced, color, OpenCvSharp.ColorConversionCodes.GRAY2BGR);
-                }
-
-                // Cara detectada.
                 OpenCvSharp.Cv2.Rectangle(color, pose.LastFaceRect, new OpenCvSharp.Scalar(0, 255, 0), 1);
 
-                // Malla: mandibula, cejas, ojos, nariz y labios.
                 DrawChain(color, points, 0, 17, false);
                 DrawChain(color, points, 17, 22, false);
                 DrawChain(color, points, 22, 27, false);
@@ -715,7 +766,6 @@ namespace Simtrack.Kinect
                 }
             }
         }
-
         private static void DrawChain(OpenCvSharp.Mat image, OpenCvSharp.Point2f[] points, int from, int to, bool closed)
         {
             var chain = new OpenCvSharp.Point[to - from];

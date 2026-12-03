@@ -50,8 +50,16 @@ namespace Simtrack.Kinect
             get { return _sensor != IntPtr.Zero && _stream != IntPtr.Zero; }
         }
 
+        public bool ColorMode { get; private set; }
+
         public void Open()
         {
+            Open(false);
+        }
+
+        public void Open(bool colorMode)
+        {
+            ColorMode = colorMode;
             int count;
             Console.WriteLine("IR: NuiGetSensorCount...");
             int hr = NuiGetSensorCount(out count);
@@ -103,8 +111,9 @@ namespace Simtrack.Kinect
             if (hr < 0)
                 throw new InvalidOperationException("NuiInitialize fallo (HRESULT 0x" + hr.ToString("X8") + ").");
 
-            Console.WriteLine("IR: NuiImageStreamOpen...");
-            hr = _streamOpen(_sensor, ImageTypeInfrared, Resolution640x480, 0, 2, IntPtr.Zero, out _stream);
+            int imageType = colorMode ? 1 : ImageTypeInfrared;
+            Console.WriteLine("IR: NuiImageStreamOpen tipo " + imageType + "...");
+            hr = _streamOpen(_sensor, imageType, Resolution640x480, 0, 2, IntPtr.Zero, out _stream);
             Console.WriteLine("IR: stream=0x" + _stream.ToString("X") + " hr=0x" + hr.ToString("X8"));
 
             if (hr < 0 || _stream == IntPtr.Zero)
@@ -112,9 +121,6 @@ namespace Simtrack.Kinect
 
             Width = 640;
             Height = 480;
-
-            // El flujo de color comparte handle con el IR en esta API y lo
-            // corrompe, asi que no se abre: la previsualizacion usa el IR.
 
             try
             {
@@ -154,7 +160,7 @@ namespace Simtrack.Kinect
 
         public byte[] GetFrame(int timeoutMs)
         {
-            return GetFrameFrom(_stream, timeoutMs, 2);
+            return GetFrameFrom(_stream, timeoutMs, ColorMode ? 4 : 2);
         }
 
         public byte[] GetDepthFrame(int timeoutMs)
@@ -167,7 +173,7 @@ namespace Simtrack.Kinect
 
         public bool HasColor
         {
-            get { return _colorStream != IntPtr.Zero; }
+            get { return ColorMode && _stream != IntPtr.Zero; }
         }
 
         public int ColorPitch { get; private set; }
@@ -175,10 +181,10 @@ namespace Simtrack.Kinect
 
         public byte[] GetColorFrame(int timeoutMs)
         {
-            if (_colorStream == IntPtr.Zero)
+            if (!ColorMode || _stream == IntPtr.Zero)
                 return null;
 
-            return GetFrameFrom(_colorStream, timeoutMs, 4);
+            return GetFrameFrom(_stream, timeoutMs, 4);
         }
 
         private byte[] GetFrameFrom(IntPtr stream, int timeoutMs, int bytesPerPixel)
