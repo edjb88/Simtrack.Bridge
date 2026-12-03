@@ -7,7 +7,14 @@
 - **Detección híbrida**: YuNet sobre RGB (medido 24-29 fps) e IR con Haar+LBF cuando
   el brillo cae (medido 6-8 fps), con ROI de profundidad y filtro de ruido temporal.
 - **Calibración guiada** sin fase de motor del SDK.
-- **Instalador 1.1.1** con `freenect.dll`, `libusb-1.0.dll`, YuNet, OpenCV,
+- **Z por tamaño de cara** (pinhole `533·13 / ancho_malla`), validada con la
+  profundidad solo si coincide a ±40 cm: ~125 cm estables en las pruebas.
+- **Pitch geométrico** por proporciones ojos-mentón/nariz, independiente de
+  `solvePnP` (con 6 puntos y focal fija confundía cabeceo con traslación:
+  13° medidos frente a 90° reales).
+- **Guardas de pose**: profundidad solo 400-2000 mm, rechazo de yaw > 85°,
+  pitch > 60° y roll > 60°, Z acotada 30-250 cm y suavizado α = 0,35.
+- **Instalador 1.2.2** con `freenect.dll`, `libusb-1.0.dll`, YuNet, OpenCV,
   modelos Haar/LBF y el runtime de Kinect opcional.
 
 ### Requisito de driver (importante)
@@ -139,7 +146,7 @@ software del controlador" → Acción → Buscar cambios de hardware.
   deja de entregar fotogramas**. Es decir, el sensor no soporta near mode y
   el FaceTracker en rango cercano no es posible con este hardware.
 
-'## Registro CSV para comparar fuentes
+## Registro CSV para comparar fuentes
 
 Con `"LogCsv": true` en `simtrack.settings.json`, el puente escribe
 `%LocalAppData%\\Simtrack\\poses.csv` con una línea por pose recibida:
