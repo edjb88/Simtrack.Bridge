@@ -1,5 +1,28 @@
 # Simtrack Bridge (Windows)
 
+## Estado actual (1.1.1)
+
+- **Captura por libfreenect** (driver libusbK en la cámara): RGB e infrarrojos
+  conmutables + profundidad en mm, todo a la vez por el mismo USB.
+- **Detección híbrida**: YuNet sobre RGB (24-29 fps) e IR con Haar+LBF cuando
+  el brillo cae (6-8 fps), con ROI de profundidad y filtro de ruido temporal.
+- **Calibración guiada** sin fase de motor del SDK.
+- **Instalador 1.1.1** con `freenect.dll`, `libusb-1.0.dll`, YuNet, OpenCV,
+  modelos Haar/LBF y el runtime de Kinect opcional.
+
+### Requisito de driver (importante)
+
+El modo libfreenect necesita el driver **libusbK** en `Xbox NUI Camera` (y
+opcionalmente `Xbox NUI Motor`), instalado con **Zadig**:
+
+1. Zadig como administrador → Options → *List All Devices*.
+2. Elegir **Xbox NUI Camera** → driver **libusbK** → *Replace Driver*.
+3. Repetir con **Xbox NUI Motor** si se quiere el motor.
+
+Con eso el SDK de Microsoft deja de ver el sensor. Para volver: Administrador
+de dispositivos → desinstalar el dispositivo marcando *Eliminar software del
+controlador* → *Acción → Buscar cambios de hardware*.
+
 Puente de tracking 6DOF para simracing. Recibe la pose de la cabeza (iPhone por
 UDP o Kinect v1 por infrarrojos) y la escribe en la memoria compartida de
 **FreeTrack 2.0**, que es lo que leen los simuladores con soporte nativo de
