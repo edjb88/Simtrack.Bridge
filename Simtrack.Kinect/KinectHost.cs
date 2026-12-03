@@ -72,6 +72,8 @@ namespace Simtrack.Kinect
         private static bool _previewEnabled;
         private static bool _colorDebugOnce = true;
         private static bool _forceColor;
+        private static bool _freenectMode;
+        private static FreenectHost _freenect;
         private static string _previewSnapshotPath;
         private static System.Net.Sockets.TcpListener _previewListener;
         private static byte[] _previewJpeg;
@@ -107,6 +109,9 @@ namespace Simtrack.Kinect
 
                     if (arg == "--ir")
                         _irMode = true;
+
+                    if (arg == "--freenect")
+                        _freenectMode = true;
 
                     if (arg.StartsWith("--ir-snapshot="))
                         _irSnapshotPath = arg.Substring("--ir-snapshot=".Length);
@@ -160,6 +165,9 @@ namespace Simtrack.Kinect
             AppDomain.CurrentDomain.UnhandledException += (s, e) => Shutdown();
 
             Console.WriteLine("Simtrack Kinect host v0.4 (SDK 1.8 + Face Tracking + IR nativo)");
+
+            if (_freenectMode)
+                return RunFreenect();
 
             if (_irMode)
                 return RunIr();
@@ -1050,6 +1058,160 @@ namespace Simtrack.Kinect
             }
 
             return target;
+        }
+
+        /// <summary>
+        /// Modo libfreenect: RGB + profundidad simultaneos (driver libusbK).
+        /// Deteccion con YuNet sobre la imagen de color.
+        /// </summary>
+        private static int RunFreenect()
+        {
+            string bin = AppContext.BaseDirectory;
+            string cascade = System.IO.Path.Combine(bin, "haarcascade_frontalface_default.xml");
+            string facemark = System.IO.Path.Combine(bin, "lbfmodel.yaml");
+            string yunetModel = System.IO.Path.Combine(bin, "face_detection_yunet_2023mar.onnx");
+
+            if (!System.IO.File.Exists(cascade) || !System.IO.File.Exists(facemark))
+            {
+                Console.WriteLine("Faltan los modelos Haar/LBF junto al ejecutable.");
+                return 4;
+            }
+
+            var pose = new RgbHeadPose(cascade, facemark, 640, 480);
+
+            if (System.IO.File.Exists(yunetModel))
+                pose.EnableYuNet(yunetModel);
+
+            var freenect = new FreenectHost();
+
+            try
+            {
+                freenect.Open();
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine("Freenect no disponible: " + ex.Message);
+                return 6;
+            }
+
+            _freenect = freenect;
+            StartControlServer();
+
+            if (_previewEnabled || _previewSnapshotPath != null)
+                StartPreviewServer();
+
+            var gray = new byte[640 * 480];
+            var bgr = new byte[640 * 480 * 3];
+            var bgra = new byte[640 * 480 * 4];
+            var lastPoseAt = DateTime.MinValue;
+            double lastYaw = 0, lastPitch = 0, lastRoll = 0;
+
+            Console.WriteLine("Freenect abierto: RGB + profundidad. Enviando pose a 127.0.0.1:" + PosePort + ".");
+
+            var lastReport = DateTime.UtcNow;
+            long frames = 0;
+            long poses = 0;
+
+            while (true)
+            {
+                byte[] rgbFrame;
+                short[] depthFrame;
+
+                if (!freenect.TryGetFrames(out rgbFrame, out depthFrame))
+                {
+                    System.Threading.Thread.Sleep(3);
+                    continue;
+                }
+
+                frames++;
+
+                // libfreenect entrega RGB; OpenCV trabaja en BGR.
+                for (var i = 0; i < 640 * 480; i++)
+                {
+                    byte r = rgbFrame[i * 3];
+                    byte g = rgbFrame[i * 3 + 1];
+                    byte b = rgbFrame[i * 3 + 2];
+
+                    bgr[i * 3] = b;
+                    bgr[i * 3 + 1] = g;
+                    bgr[i * 3 + 2] = r;
+
+                    gray[i] = (byte)((r * 299 + g * 587 + b * 114) / 1000);
+
+                    bgra[i * 4] = b;
+                    bgra[i * 4 + 1] = g;
+                    bgra[i * 4 + 2] = r;
+                    bgra[i * 4 + 3] = 255;
+                }
+
+                double px = 0, py = 0, pz = 0, yaw = 0, pitch = 0, roll = 0;
+                bool detected = false;
+
+                try
+                {
+                    detected = pose.TryEstimateYuNet(bgr, out px, out py, out pz, out yaw, out pitch, out roll);
+                }
+                catch (Exception)
+                {
+                }
+
+                if (detected)
+                {
+                    poses++;
+                    lastPoseAt = DateTime.UtcNow;
+                    lastYaw = yaw;
+                    lastPitch = pitch;
+                    lastRoll = roll;
+
+                    int depthMm = CentralDepthMm(depthFrame);
+                    double zcm = depthMm > 400 ? depthMm / 10.0 : pz;
+                    double xcm = (pose.LastCenterX - 320.0) * zcm / 533.0;
+                    double ycm = (pose.LastCenterY - 240.0) * zcm / 533.0;
+
+                    SendPoseAt(xcm, ycm, zcm, yaw, pitch, roll, true);
+
+                    if (_previewEnabled || _previewSnapshotPath != null)
+                        ComposePreview(gray, bgra, pose, yaw, pitch, roll);
+                }
+                else if (lastPoseAt != DateTime.MinValue &&
+                         (DateTime.UtcNow - lastPoseAt).TotalMilliseconds < 600)
+                {
+                    int depthMm = CentralDepthMm(depthFrame);
+                    double zcm = depthMm > 400 ? depthMm / 10.0 : 150.0;
+
+                    SendPoseAt(0, 0, zcm, lastYaw, lastPitch, lastRoll, true);
+                }
+
+                if ((DateTime.UtcNow - lastReport).TotalSeconds >= 1)
+                {
+                    Console.WriteLine(string.Format("freenect frames={0} poses={1}", frames, poses));
+                    frames = 0;
+                    poses = 0;
+                    lastReport = DateTime.UtcNow;
+                }
+            }
+        }
+
+        /// <summary>Profundidad minima de la banda central (mm), ya filtrada.</summary>
+        private static int CentralDepthMm(short[] depth)
+        {
+            if (depth == null || depth.Length < 640 * 480)
+                return 0;
+
+            int nearest = 4000;
+
+            for (var y = 120; y < 360; y++)
+            {
+                for (var x = 220; x < 420; x++)
+                {
+                    int mm = depth[y * 640 + x];
+
+                    if (mm > 400 && mm < nearest)
+                        nearest = mm;
+                }
+            }
+
+            return nearest >= 4000 ? 0 : nearest;
         }
 
         private static void Report()

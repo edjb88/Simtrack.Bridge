@@ -84,7 +84,27 @@ powershell -ExecutionPolicy Bypass -File .\tools\Allow-Firewall.ps1
 Puertos: UDP **4242** y **4243** (iPhone), **4245** (descubrimiento),
 **4246** (Kinect), **4247** (tracker externo).
 
-## Cámara de color (RGB) y near mode
+'## Modo libfreenect (RGB + profundidad simultáneos)
+
+Con el driver **libusbK** instalado en la cámara (Zadig), el puente puede usar
+`libfreenect` en lugar del SDK de Microsoft:
+
+- **RGB 640x480 a ~30 fps + mapa de profundidad en mm a la vez** (el SDK no
+  permite IR y color juntos; libfreenect sí permite color y profundidad).
+- Detección con **YuNet** (red neuronal) sobre la imagen de color: detecta en
+  todas las pruebas ~17-21 poses/s (poses = frames), con la malla de 68 puntos
+  de LBF encima.
+- La Z sale del mapa de profundidad (mm reales).
+- Ajuste: `"KinectMode": "freenect"` (por defecto en 1.1.0). Valores antiguos
+  `"ir"` se migran solos si `freenect.dll` está junto al ejecutable.
+- Motor: `freenect_set_tilt_degs` desde AJUSTES → CÁMARA.
+
+Requisitos: driver **libusbK** en "Xbox NUI Camera" (y opcionalmente "Xbox NUI
+Motor") mediante Zadig. Eso **desactiva el SDK de Microsoft**; para volver:
+Administrador de dispositivos → desinstalar el dispositivo marcando "Eliminar
+software del controlador" → Acción → Buscar cambios de hardware.
+
+## Cámara de color (RGB) y near mode'
 
 - La API nativa devuelve **el mismo handle** para color e IR: sólo uno puede
   estar abierto a la vez. Ajuste `"KinectCamera": "rgb"` en

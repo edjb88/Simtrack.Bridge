@@ -61,7 +61,7 @@ public sealed class BridgeService : IDisposable
     private DateTime _externalAt = DateTime.MinValue;
     private bool _externalLogged;
     private string _fusionMode = "auto";
-    private string _kinectMode = "sdk";
+    private string _kinectMode = "freenect";
     private string _kinectCamera = "ir";
     private string _loggedSource = "ninguna";
     private bool _kinectConnectedLogged;
@@ -370,8 +370,14 @@ public sealed class BridgeService : IDisposable
             // necesita los flujos de color y profundidad.
             string arguments = "--quiet --log=" + (logPath.Contains(" ") ? "\"" + logPath + "\"" : logPath);
 
-            if (_kinectMode == "ir")
+            if (_kinectMode == "freenect")
+            {
+                arguments += " --freenect --preview";
+            }
+            else if (_kinectMode == "ir")
+            {
                 arguments += " --ir --preview";
+            }
 
             if (_kinectCamera == "rgb")
                 arguments += " --color";
@@ -695,7 +701,21 @@ public sealed class BridgeService : IDisposable
             CopySettings(template, _fusionKinect.Settings);
             CopySettings(template, _fusionExternal.Settings);
             _fusionMode = template.FusionMode ?? "auto";
-            _kinectMode = template.KinectMode ?? "sdk";
+            _kinectMode = template.KinectMode ?? "freenect";
+
+            // Migracion: si hay libfreenect disponible, el driver ya no es el de
+            // Microsoft y el modo IR no funciona; se pasa a freenect.
+            if (_kinectMode == "ir")
+            {
+                string freenectDll = Path.Combine(AppContext.BaseDirectory, "freenect.dll");
+
+                if (File.Exists(freenectDll))
+                {
+                    _kinectMode = "freenect";
+                    template.KinectMode = "freenect";
+                    Log("Modo Kinect: freenect (driver libusbK detectado).");
+                }
+            }
             _kinectCamera = template.KinectCamera ?? "ir";
         }
         catch (Exception ex)

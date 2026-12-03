@@ -63,7 +63,7 @@ $kinectBin = Join-Path $root 'Simtrack.Kinect\bin'
 
 foreach ($file in Get-ChildItem $kinectBin -File) {
     if ($file.Extension -eq '.pdb') { continue }
-    if ($file.Name -in @('TestRgb.exe', 'MiniTest.exe', 'ProbeIr.exe', 'ProbeTex.exe', 't.exe', 't2.exe', 't3.exe', 't4.exe', 'test.exe', 'Dumper.exe', 'TestGray.exe', 'HaarTest.exe', 'DumpProcessed.exe', 'ProbeIr.exe', 'ProbeTex.exe')) { continue }
+    if ($file.Name -in @('TestRgb.exe', 'MiniTest.exe', 'ProbeIr.exe', 'ProbeTex.exe', 't.exe', 't2.exe', 't3.exe', 't4.exe', 'test.exe', 'Dumper.exe', 'TestGray.exe', 'HaarTest.exe', 'DumpProcessed.exe', 'ProbeIr.exe', 'ProbeTex.exe', 'FreenectTest.exe', 'FreenectTest2.exe', 'FreenectTest3.exe', 'FreenectCapture.exe', 'LibusbTest.exe', 'ColorDump.exe', 'NearTest.exe', 'TestYuNet.exe', 'SkelTest.exe', 'ProbeStreams.exe')) { continue }
     Copy-Item $file.FullName $payload -Force
 }
 

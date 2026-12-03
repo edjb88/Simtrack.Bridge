@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using OpenCvSharp;
 using OpenCvSharp.Face;
 
@@ -12,6 +12,8 @@ namespace Simtrack.Kinect
     {
         private readonly CascadeClassifier _cascade;
         private readonly FacemarkLBF _facemark;
+        private FaceDetectorYN _yunet;
+        private const int YunetSize = 416;
         private readonly int _width;
         private readonly int _height;
         private readonly byte[] _bgr;
@@ -57,6 +59,143 @@ namespace Simtrack.Kinect
             _camera[2, 2] = 1.0;
 
             _distortion = new double[5];
+        }
+
+/// <summary>Activa el detector YuNet (funciona con imagen RGB normal).</summary>
+        public void EnableYuNet(string modelPath)
+        {
+            try
+            {
+                _yunet = FaceDetectorYN.Create(modelPath, string.Empty, new Size(YunetSize, YunetSize), 0.6f, 0.5f, 50);
+                Debug = Debug;
+                Console.WriteLine("YuNet: cargado.");
+            }
+            catch (Exception ex)
+            {
+                _yunet = null;
+                Console.WriteLine("YuNet no disponible: " + ex.Message);
+            }
+        }
+
+        public bool YuNetEnabled { get { return _yunet != null; } }
+
+        /// <summary>Deteccion con YuNet sobre imagen BGR (RGB de libfreenect ya convertida).</summary>
+        public bool TryEstimateYuNet(byte[] bgr, out double x, out double y, out double z, out double yaw, out double pitch, out double roll)
+        {
+            x = 0;
+            y = 0;
+            z = 0;
+            yaw = 0;
+            pitch = 0;
+            roll = 0;
+
+            if (_yunet == null || bgr == null || bgr.Length < _width * _height * 3)
+                return false;
+
+            using (var img = new Mat(_height, _width, MatType.CV_8UC3))
+            using (var small = new Mat())
+            using (var faces = new Mat())
+            {
+                System.Runtime.InteropServices.Marshal.Copy(bgr, 0, img.Data, _width * _height * 3);
+                Cv2.Resize(img, small, new Size(YunetSize, YunetSize), 0, 0, InterpolationFlags.Linear);
+                _yunet.Detect(small, faces);
+
+                if (faces.Rows < 1 || faces.Cols < 15)
+                    return false;
+
+                byte[] raw = new byte[faces.Rows * faces.Cols * 4];
+                System.Runtime.InteropServices.Marshal.Copy(faces.Data, raw, 0, raw.Length);
+
+                int best = -1;
+                double bestArea = 0;
+
+                for (var r = 0; r < faces.Rows; r++)
+                {
+                    double w = BitConverter.ToSingle(raw, (r * faces.Cols + 2) * 4);
+                    double h = BitConverter.ToSingle(raw, (r * faces.Cols + 3) * 4);
+                    double area = w * h;
+
+                    if (area > bestArea)
+                    {
+                        bestArea = area;
+                        best = r;
+                    }
+                }
+
+                if (best < 0)
+                    return false;
+
+                double scaleX = _width / (double)YunetSize;
+                double scaleY = _height / (double)YunetSize;
+
+                int bx = (int)(BitConverter.ToSingle(raw, (best * faces.Cols + 0) * 4) * scaleX);
+                int by = (int)(BitConverter.ToSingle(raw, (best * faces.Cols + 1) * 4) * scaleY);
+                int bw = (int)(BitConverter.ToSingle(raw, (best * faces.Cols + 2) * 4) * scaleX);
+                int bh = (int)(BitConverter.ToSingle(raw, (best * faces.Cols + 3) * 4) * scaleY);
+
+                bx = Math.Max(0, bx);
+                by = Math.Max(0, by);
+                bw = Math.Min(_width - bx, bw);
+                bh = Math.Min(_height - by, bh);
+
+                if (bw < 40 || bh < 40)
+                    return false;
+
+                using (var gray = new Mat())
+                {
+                    Cv2.CvtColor(img, gray, ColorConversionCodes.BGR2GRAY);
+
+                    var facesArray = new Rect[] { new Rect(bx, by, bw, bh) };
+                    Point2f[][] landmarks;
+                    bool ok;
+
+                    using (InputArray faceArray = InputArray.Create(facesArray, MatType.CV_32SC4))
+                    {
+                        ok = _facemark.Fit(gray, faceArray, out landmarks);
+                    }
+
+                    if (!ok || landmarks == null || landmarks.Length == 0 || landmarks[0] == null || landmarks[0].Length < 68)
+                        return false;
+
+                    Point2f[] points = landmarks[0];
+                    LastPoints = points;
+                    LastFaceRect = new Rect(bx, by, bw, bh);
+                    LastCenterX = bx + bw / 2.0;
+                    LastCenterY = by + bh / 2.0;
+                    LastFaceWidth = bw;
+
+                    var imagePoints = new Point2f[6];
+                    imagePoints[0] = points[30];
+                    imagePoints[1] = points[36];
+                    imagePoints[2] = points[45];
+                    imagePoints[3] = points[48];
+                    imagePoints[4] = points[54];
+                    imagePoints[5] = points[8];
+
+                    var rvec = new double[3];
+                    var tvec = new double[3];
+
+                    Cv2.SolvePnP(ModelPoints, imagePoints, _camera, _distortion, ref rvec, ref tvec, false, SolvePnPMethod.Iterative);
+
+                    double[,] rotation = RodriguesToMatrix(rvec);
+
+                    double r00 = rotation[0, 0];
+                    double r02 = rotation[0, 2];
+                    double r10 = rotation[1, 0];
+                    double r12 = rotation[1, 2];
+                    double r22 = rotation[2, 2];
+
+                    yaw = Math.Atan2(r02, r22) * 180.0 / Math.PI;
+                    pitch = Math.Asin(-Clamp(r12, -1.0, 1.0)) * 180.0 / Math.PI;
+                    roll = Math.Atan2(r10, r00) * 180.0 / Math.PI;
+
+                    x = tvec[0] / 10.0;
+                    y = tvec[1] / 10.0;
+                    z = tvec[2] / 10.0;
+
+                    return true;
+                }
+            }
         }
 
         public bool TryEstimate(byte[] rgbx, out double x, out double y, out double z, out double yaw, out double pitch, out double roll)
