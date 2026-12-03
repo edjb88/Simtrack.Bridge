@@ -1,6 +1,10 @@
 # Simtrack Bridge (Windows)
 
-## Estado actual (1.2.2)
+> Problemas abiertos, limitaciones del hardware y cosas que ya se intentaron y
+> no funcionaron: [PROBLEMAS.md](PROBLEMAS.md). Si quieres ayudar, ahí están
+> las tareas concretas.
+
+## Estado actual (1.2.3)
 
 - **Captura por libfreenect** (driver libusbK en la cámara): RGB e infrarrojos
   conmutables + profundidad en mm, todo a la vez por el mismo USB.
