@@ -334,6 +334,7 @@ namespace Simtrack.Kinect
             var gray = new byte[640 * 480];
             var raw = new byte[640 * 480 * 2];
             var depthRaw = new byte[640 * 480 * 2];
+            var colorRaw = new byte[640 * 480 * 4];
             var lastReport = DateTime.UtcNow;
             long frames = 0;
             long poses = 0;
@@ -418,6 +419,18 @@ namespace Simtrack.Kinect
                     // La profundidad localiza la cabeza con cualquier luz.
                     int headX = 0, headY = 0, headW = 0, headH = 0, headMm = 0;
                     bool depthOk = false;
+                    bool colorOk = false;
+
+                    if (ir.HasColor)
+                    {
+                        byte[] colorFrame = ir.GetColorFrame(0);
+
+                        if (colorFrame != null)
+                        {
+                            Buffer.BlockCopy(colorFrame, 0, colorRaw, 0, Math.Min(colorFrame.Length, colorRaw.Length));
+                            colorOk = true;
+                        }
+                    }
 
                     if (ir.HasDepth)
                     {
@@ -496,7 +509,7 @@ namespace Simtrack.Kinect
                         SendPoseAt(xcm, ycm, zcm, yaw, pitch, roll, true);
 
                         if (_previewEnabled || _previewSnapshotPath != null)
-                            ComposePreview(gray, rgb, yaw, pitch, roll);
+                            ComposePreview(gray, colorOk ? colorRaw : null, rgb, yaw, pitch, roll);
                     }
                 }
 
@@ -590,7 +603,7 @@ namespace Simtrack.Kinect
         }
 
         /// <summary>Dibuja la malla de 68 puntos y guarda el JPEG para la app.</summary>
-        private static void ComposePreview(byte[] gray, RgbHeadPose pose, double yaw, double pitch, double roll)
+        private static void ComposePreview(byte[] gray, byte[] colorRaw, RgbHeadPose pose, double yaw, double pitch, double roll)
         {
             OpenCvSharp.Point2f[] points = pose.LastPoints;
 
@@ -601,7 +614,56 @@ namespace Simtrack.Kinect
             using (var color = new OpenCvSharp.Mat())
             {
                 System.Runtime.InteropServices.Marshal.Copy(gray, 0, grayMat.Data, gray.Length);
-                OpenCvSharp.Cv2.CvtColor(grayMat, color, OpenCvSharp.ColorConversionCodes.GRAY2BGR);
+
+                // La mayoria de pixeles no tienen retorno IR (0): se estira solo
+                // el rango de los pixeles validos y se aplica CLAHE.
+                var histogram = new int[256];
+
+                for (var i = 0; i < gray.Length; i++)
+                    histogram[gray[i]]++;
+
+                int total = gray.Length - histogram[0];
+                int lowCount = (int)(total * 0.02);
+                int highCount = (int)(total * 0.98);
+                int accumulated = 0;
+                int lowBin = 1;
+                int highBin = 255;
+
+                for (var bin = 1; bin < 256; bin++)
+                {
+                    accumulated += histogram[bin];
+
+                    if (accumulated < lowCount) lowBin = bin;
+                    if (accumulated < highCount) highBin = bin;
+                }
+
+                if (highBin <= lowBin) highBin = lowBin + 1;
+
+                var lut = new byte[256];
+
+                for (var i = 0; i < 256; i++)
+                {
+                    if (i <= lowBin)
+                    {
+                        lut[i] = 0;
+                        continue;
+                    }
+
+                    double normalized = (i - lowBin) / (double)(highBin - lowBin);
+
+                    if (normalized > 1) normalized = 1;
+
+                    lut[i] = (byte)(Math.Pow(normalized, 0.55) * 255.0);
+                }
+
+                using (var bright = new OpenCvSharp.Mat())
+                using (var enhanced = new OpenCvSharp.Mat())
+                using (var clahe = OpenCvSharp.Cv2.CreateCLAHE(4.0, new OpenCvSharp.Size(8, 8)))
+                {
+                    OpenCvSharp.Cv2.LUT(grayMat, lut, bright);
+                    clahe.Apply(bright, enhanced);
+                    OpenCvSharp.Cv2.CvtColor(enhanced, color, OpenCvSharp.ColorConversionCodes.GRAY2BGR);
+                }
 
                 // Cara detectada.
                 OpenCvSharp.Cv2.Rectangle(color, pose.LastFaceRect, new OpenCvSharp.Scalar(0, 255, 0), 1);

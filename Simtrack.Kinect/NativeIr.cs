@@ -22,6 +22,7 @@ namespace Simtrack.Kinect
         private IntPtr _sensor;
         private IntPtr _stream;
         private IntPtr _depthStream;
+        private IntPtr _colorStream;
         private IntPtr _vtable;
         private IntPtr _textureVtable;
 
@@ -112,6 +113,9 @@ namespace Simtrack.Kinect
             Width = 640;
             Height = 480;
 
+            // El flujo de color comparte handle con el IR en esta API y lo
+            // corrompe, asi que no se abre: la previsualizacion usa el IR.
+
             try
             {
                 hr = _streamOpen(_sensor, 4 /* DEPTH */, Resolution640x480, 0, 2, IntPtr.Zero, out _depthStream);
@@ -141,6 +145,7 @@ namespace Simtrack.Kinect
 
         /// <summary>Lee un fotograma IR. Devuelve null si no hay ninguno.</summary>
         private int _debugCalls;
+        private int _colorLogged;
 
         public bool HasDepth
         {
@@ -149,7 +154,7 @@ namespace Simtrack.Kinect
 
         public byte[] GetFrame(int timeoutMs)
         {
-            return GetFrameFrom(_stream, timeoutMs);
+            return GetFrameFrom(_stream, timeoutMs, 2);
         }
 
         public byte[] GetDepthFrame(int timeoutMs)
@@ -157,10 +162,26 @@ namespace Simtrack.Kinect
             if (_depthStream == IntPtr.Zero)
                 return null;
 
-            return GetFrameFrom(_depthStream, timeoutMs);
+            return GetFrameFrom(_depthStream, timeoutMs, 2);
         }
 
-        private byte[] GetFrameFrom(IntPtr stream, int timeoutMs)
+        public bool HasColor
+        {
+            get { return _colorStream != IntPtr.Zero; }
+        }
+
+        public int ColorPitch { get; private set; }
+        public int ColorBytes { get; private set; }
+
+        public byte[] GetColorFrame(int timeoutMs)
+        {
+            if (_colorStream == IntPtr.Zero)
+                return null;
+
+            return GetFrameFrom(_colorStream, timeoutMs, 4);
+        }
+
+        private byte[] GetFrameFrom(IntPtr stream, int timeoutMs, int bytesPerPixel)
         {
             if (!IsOpen || stream == IntPtr.Zero)
                 return null;
@@ -226,6 +247,14 @@ namespace Simtrack.Kinect
             }
 
             int pitch = BitConverter.ToInt32(_lockedRect, 0);
+            int sizeLocked = BitConverter.ToInt32(_lockedRect, 4);
+            ColorPitch = pitch;
+
+            if (stream == _colorStream && _colorLogged == 0)
+            {
+                Console.WriteLine("IR: color pitch=" + pitch + " size=" + sizeLocked + " bpp=" + bytesPerPixel);
+                _colorLogged = 1;
+            }
             int size = BitConverter.ToInt32(_lockedRect, 4);
             IntPtr bits = Marshal.ReadIntPtr(_lockedRect, 8);
 
@@ -235,9 +264,9 @@ namespace Simtrack.Kinect
             {
                 if (size > 0 && bits != IntPtr.Zero)
                 {
-                    var raw = new byte[Width * Height * 2];
-                    int rowBytes = Width * 2;
-                    int copy = Math.Min(pitch, rowBytes > 0 ? pitch : rowBytes);
+                    ColorBytes = size;
+                    var raw = new byte[Width * Height * bytesPerPixel];
+                    int rowBytes = Width * bytesPerPixel;
 
                     for (var y = 0; y < Height; y++)
                     {
@@ -286,6 +315,8 @@ namespace Simtrack.Kinect
             {
                 try
                 {
+                    _colorStream = IntPtr.Zero;
+
                     if (_shutdown != null)
                         _shutdown(_sensor);
 
