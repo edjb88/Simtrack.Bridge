@@ -1303,6 +1303,22 @@ namespace Simtrack.Kinect
                     double xcm = (pose.LastCenterX - 320.0) * zcm / 533.0;
                     double ycm = (pose.LastCenterY - 240.0) * zcm / 533.0;
 
+                    // Poses imposibles (PnP inestable): se descartan.
+                    if (Math.Abs(yaw) > 85 || Math.Abs(pitch) > 60 || Math.Abs(roll) > 60)
+                        detected = false;
+
+                    if (zcm < 30) zcm = 30;
+                    if (zcm > 250) zcm = 250;
+
+                    // Suavizado exponencial de angulos y posicion.
+                    const double alpha = 0.35;
+
+                    yaw = lastYaw + (yaw - lastYaw) * alpha;
+                    pitch = lastPitch + (pitch - lastPitch) * alpha;
+                    roll = lastRoll + (roll - lastRoll) * alpha;
+                    xcm = lastX + (xcm - lastX) * alpha;
+                    ycm = lastY + (ycm - lastY) * alpha;
+
                     lastX = xcm;
                     lastY = ycm;
                     lastZ = zcm;
@@ -1363,7 +1379,8 @@ namespace Simtrack.Kinect
                 {
                     int mm = depth[y * 640 + x];
 
-                    if (mm > 400 && mm < 4000)
+                    // Solo distancias de cabeza (0,4-2,0 m): el fondo se descarta.
+                    if (mm > 400 && mm < 2000)
                         samples.Add(mm);
                 }
             }
