@@ -74,6 +74,7 @@ namespace Simtrack.Kinect
         private static bool _forceColor;
         private static bool _freenectMode;
         private static bool _forceIrVideo;
+        private static string _previewInfo = string.Empty;
         private static FreenectHost _freenect;
         private static string _previewSnapshotPath;
         private static System.Net.Sockets.TcpListener _previewListener;
@@ -1294,13 +1295,21 @@ namespace Simtrack.Kinect
                     lastPitch = pitch;
                     lastRoll = roll;
 
-                    int depthMm = CentralDepthMm(depth, pose.LastFaceRect);
-                    double zcm = depthMm > 400 ? depthMm / 10.0 : pz;
+                    double mad; int samplesUsed;
+                    int depthMm = CentralDepthMm(depth, pose.LastFaceRect, out mad, out samplesUsed);
+                    string quality = DepthQuality(mad, samplesUsed);
+                    double zcm = (quality == "baja" || depthMm <= 400) ? pz : depthMm / 10.0;
                     double xcm = (pose.LastCenterX - 320.0) * zcm / 533.0;
                     double ycm = (pose.LastCenterY - 240.0) * zcm / 533.0;
 
-                    SendPoseAt(xcm, ycm, zcm, yaw, pitch, roll, true);
+                    lastX = xcm;
+                    lastY = ycm;
+                    lastZ = zcm;
 
+                    _previewInfo = string.Format("modo {0}  prof {1} mm  calidad {2}  mad {3:F0}",
+                        isIr ? "IR" : "RGB", depthMm, quality, mad);
+
+                    SendPoseAt(xcm, ycm, zcm, yaw, pitch, roll, true);
                     if (_previewEnabled || _previewSnapshotPath != null)
                     {
                         // ComposePreview trabaja con 640x480; el IR llega a 640x488.
@@ -1311,10 +1320,11 @@ namespace Simtrack.Kinect
                 else if (lastPoseAt != DateTime.MinValue &&
                          (DateTime.UtcNow - lastPoseAt).TotalMilliseconds < 600)
                 {
-                    int depthMm = CentralDepthMm(depth, pose.LastFaceRect);
-                    double zcm = depthMm > 400 ? depthMm / 10.0 : 150.0;
+                    double madHold; int samplesHold;
+                    int depthMm = CentralDepthMm(depth, pose.LastFaceRect, out madHold, out samplesHold);
+                    double zcm = depthMm > 400 ? depthMm / 10.0 : lastZ;
 
-                    SendPoseAt(0, 0, zcm, lastYaw, lastPitch, lastRoll, true);
+                    SendPoseAt(lastX, lastY, zcm, lastYaw, lastPitch, lastRoll, true);
                 }
 
                 if ((DateTime.UtcNow - lastReport).TotalSeconds >= 1)
@@ -1327,8 +1337,11 @@ namespace Simtrack.Kinect
             }
         }
 
-        private static int CentralDepthMm(short[] depth, OpenCvSharp.Rect face)
+        private static int CentralDepthMm(short[] depth, OpenCvSharp.Rect face, out double mad, out int samplesUsed)
         {
+            mad = 999;
+            samplesUsed = 0;
+
             if (depth == null || depth.Length < 640 * 480)
                 return 0;
 
@@ -1337,8 +1350,8 @@ namespace Simtrack.Kinect
             int halfW = face.Width > 0 ? Math.Max(14, face.Width / 4) : 40;
             int halfH = face.Height > 0 ? Math.Max(14, face.Height / 4) : 40;
 
-            int dx = (int)(320 + (cx - 320) * 0.94);
-            int dy = (int)(240 + (cy - 240) * 0.94);
+            int dx = (int)(320 + (cx - 320) * 1.07);
+            int dy = (int)(240 + (cy - 240) * 1.07);
 
             var samples = new System.Collections.Generic.List<int>(512);
 
@@ -1353,11 +1366,32 @@ namespace Simtrack.Kinect
                 }
             }
 
+            samplesUsed = samples.Count;
+
             if (samples.Count < 20)
                 return 0;
 
             samples.Sort();
-            return samples[samples.Count / 2];
+            int median = samples[samples.Count / 2];
+
+            long deviation = 0;
+
+            foreach (var sample in samples)
+                deviation += Math.Abs(sample - median);
+
+            mad = deviation / (double)samples.Count;
+            return median;
+        }
+
+        private static string DepthQuality(double mad, int samples)
+        {
+            if (samples < 20)
+                return "sin datos";
+
+            if (mad < 30)
+                return "alta";
+
+            return mad < 90 ? "media" : "baja";
         }
         private static void Report()
         {

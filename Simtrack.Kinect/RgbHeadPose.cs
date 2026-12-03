@@ -126,7 +126,7 @@ namespace Simtrack.Kinect
                 if (best < 0)
                     return false;
 
-                double scaleX = _width / (double)YunetHeight;
+                double scaleX = _width / (double)YunetWidth;
                 double scaleY = _height / (double)YunetHeight;
 
                 int bx = (int)(BitConverter.ToSingle(raw, (best * faces.Cols + 0) * 4) * scaleX);
