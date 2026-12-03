@@ -1329,6 +1329,10 @@ namespace Simtrack.Kinect
                     double xcm = (pose.LastCenterX - 320.0) * zcm / 533.0;
                     double ycm = (pose.LastCenterY - 240.0) * zcm / 533.0;
 
+                    // Pitch geometrico (independiente de solvePnP, que con 6 puntos
+                    // confunde cabeceo con traslacion).
+                    pitch = pose.LastPitchGeo;
+
                     // Poses imposibles (PnP inestable): se descartan.
                     if (Math.Abs(yaw) > 85 || Math.Abs(pitch) > 60 || Math.Abs(roll) > 60)
                         detected = false;

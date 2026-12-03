@@ -13,6 +13,9 @@ namespace Simtrack.Kinect
         private readonly CascadeClassifier _cascade;
         private readonly FacemarkLBF _facemark;
         private FaceDetectorYN _yunet;
+
+        /// <summary>Pitch geometrico por proporciones del rostro (grados).</summary>
+        public double LastPitchGeo { get; private set; }
         private const int YunetWidth = 416;
         private const int YunetHeight = 312;
         private readonly int _width;
