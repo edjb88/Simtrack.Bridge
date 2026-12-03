@@ -639,6 +639,10 @@ namespace Simtrack.Kinect
 
             for (var i = 0; i < 640 * 480; i++)
             {
+                // Pixeles descartados por el filtro temporal de ruido.
+                if (valid != null && valid[i] == 0)
+                    continue;
+
                 int mm = ((depthRaw[i * 2] | (depthRaw[i * 2 + 1] << 8)) >> 3);
 
                 if (mm > 400 && mm < nearest)
@@ -660,6 +664,9 @@ namespace Simtrack.Kinect
                 for (var x = 0; x < 640; x++)
                 {
                     int index = y * 640 + x;
+
+                    if (valid != null && valid[index] == 0)
+                        continue;
                     int mm = ((depthRaw[index * 2] | (depthRaw[index * 2 + 1] << 8)) >> 3);
 
                     if (mm < 400 || mm > limit)
@@ -1292,9 +1299,6 @@ namespace Simtrack.Kinect
                 {
                     poses++;
                     lastPoseAt = DateTime.UtcNow;
-                    lastYaw = yaw;
-                    lastPitch = pitch;
-                    lastRoll = roll;
 
                     double mad; int samplesUsed;
                     int depthMm = CentralDepthMm(depth, pose.LastFaceRect, out mad, out samplesUsed);
@@ -1349,6 +1353,10 @@ namespace Simtrack.Kinect
                     xcm = lastX + (xcm - lastX) * alpha;
                     ycm = lastY + (ycm - lastY) * alpha;
 
+                    // Se guardan los valores YA filtrados, no los crudos.
+                    lastYaw = yaw;
+                    lastPitch = pitch;
+                    lastRoll = roll;
                     lastX = xcm;
                     lastY = ycm;
                     lastZ = zcm;
