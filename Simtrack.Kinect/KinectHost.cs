@@ -351,6 +351,15 @@ namespace Simtrack.Kinect
             var lastGoodX = 0.0;
             var lastGoodY = 0.0;
             var lastGoodAt = DateTime.MinValue;
+            var lastPoseAt = DateTime.MinValue;
+            var lastPoseX = 0.0;
+            var lastPoseY = 0.0;
+            var lastPoseZ = 0.0;
+            var lastPoseYaw = 0.0;
+            var lastPosePitch = 0.0;
+            var lastPoseRoll = 0.0;
+            var lastGoodX_hold = 320.0;
+            var lastGoodY_hold = 240.0;
 
             while (true)
             {
