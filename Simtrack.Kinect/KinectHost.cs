@@ -110,6 +110,10 @@ namespace Simtrack.Kinect
         private static string _logPath;
         private static string _rawLogPath;
         private static System.IO.StreamWriter _rawLog;
+        private static string _landmarkLogPath;
+        private static System.IO.StreamWriter _landmarkLog;
+        private static bool _useWeightedPnp;
+        private static bool _computeAltPnp;
         private static string _frameDumpPath;
         private static int _freenectAngle;
         private static double _focalPx = 533.0;
@@ -217,6 +221,18 @@ namespace Simtrack.Kinect
 
                     if (arg.StartsWith("--rawlog="))
                         _rawLogPath = arg.Substring("--rawlog=".Length);
+
+                    if (arg.StartsWith("--landmarklog="))
+                        _landmarkLogPath = arg.Substring("--landmarklog=".Length);
+
+                    if (arg == "--alt-pnp")
+                        _computeAltPnp = true;
+
+                    if (arg == "--pnp=weighted")
+                    {
+                        _useWeightedPnp = true;
+                        _computeAltPnp = true;
+                    }
 
                     if (arg.StartsWith("--focal="))
                     {
@@ -841,6 +857,7 @@ namespace Simtrack.Kinect
 
             var pose = new RgbHeadPose(cascade, facemark, 640, 480);
             pose.SetFocal(_focalPx);
+            pose.ComputeAltPnp = _computeAltPnp;
 
             if (System.IO.File.Exists(yunetModel))
                 pose.EnableYuNet(yunetModel);
@@ -931,6 +948,21 @@ namespace Simtrack.Kinect
                 {
                     Console.WriteLine("Rawlog: " + ex.Message);
                     _rawLog = null;
+                }
+            }
+
+            if (_landmarkLogPath != null)
+            {
+                try
+                {
+                    _landmarkLog = new System.IO.StreamWriter(_landmarkLogPath, false);
+                    _landmarkLog.AutoFlush = true;
+                    Console.WriteLine("Landmarklog: " + _landmarkLogPath);
+                }
+                catch (Exception ex)
+                {
+                    Console.WriteLine("Landmarklog: " + ex.Message);
+                    _landmarkLog = null;
                 }
             }
 
@@ -1135,6 +1167,33 @@ namespace Simtrack.Kinect
                     }
                 }
 
+                // Grabacion de landmarks (68 puntos) para el banco de PnP offline.
+                if (_landmarkLog != null)
+                {
+                    var sb = new System.Text.StringBuilder();
+                    sb.Append((DateTime.UtcNow.Ticks / 10000.0).ToString(System.Globalization.CultureInfo.InvariantCulture));
+                    sb.Append(";");
+
+                    if (detected && pose.LastPoints != null && pose.LastPoints.Length >= 68)
+                    {
+                        sb.Append("1;");
+                        sb.Append(pose.LastFaceRect.X).Append(';').Append(pose.LastFaceRect.Y).Append(';');
+                        sb.Append(pose.LastFaceRect.Width).Append(';').Append(pose.LastFaceRect.Height);
+
+                        for (var k = 0; k < 68; k++)
+                        {
+                            sb.Append(';').Append(pose.LastPoints[k].X.ToString("F2", System.Globalization.CultureInfo.InvariantCulture));
+                            sb.Append(';').Append(pose.LastPoints[k].Y.ToString("F2", System.Globalization.CultureInfo.InvariantCulture));
+                        }
+                    }
+                    else
+                    {
+                        sb.Append("0");
+                    }
+
+                    _landmarkLog.WriteLine(sb.ToString());
+                }
+
                 // Telemetria: costo de deteccion de este frame y rechazos "sin cara".
                 AddStat(_statDetectMs, pose.LastDetectMs);
                 AddStat(_statLbfMs, pose.LastLbfMs);
@@ -1226,6 +1285,15 @@ namespace Simtrack.Kinect
                             DateTime.UtcNow.Ticks / 10000.0, span, zFace, depthCm, mad, samplesUsed));
                     }
 
+                    // PnP ponderado (experimental, --pnp=weighted): sustituye solo
+                    // pitch/roll si su error no es peor que el del gate. El yaw sigue
+                    // siendo el 2D.
+                    if (_useWeightedPnp && pose.LastAltError > 0.0 && pose.LastAltError < 9.0)
+                    {
+                        pitch = pose.LastAltPitchDeg;
+                        roll = pose.LastAltRollDeg;
+                    }
+
                     // Compensar la inclinacion real del motor del Kinect.
                     CompensateTilt(_freenectAngle, ref yaw, ref pitch, ref roll, ref xcm, ref ycm, ref zcm);
 
@@ -1275,9 +1343,13 @@ namespace Simtrack.Kinect
 
                     if (_rawLog != null)
                     {
+                        // 12 columnas: las 6 de siempre + yaw del PnP, PnP ponderado
+                        // (yaw/pitch/roll) y errores de reproyeccion actual/alternativo.
                         _rawLog.WriteLine(string.Format(System.Globalization.CultureInfo.InvariantCulture,
-                            "{0:F1};{1:F3};{2:F3};{3:F3};{4:F2};{5:F0}",
-                            DateTime.UtcNow.Ticks / 10000.0, yaw, pitch, roll, pose.LastQuality, pose.LastFaceWidth));
+                            "{0:F1};{1:F3};{2:F3};{3:F3};{4:F2};{5:F0};{6:F2};{7:F2};{8:F2};{9:F2};{10:F2};{11:F2}",
+                            DateTime.UtcNow.Ticks / 10000.0, yaw, pitch, roll, pose.LastQuality, pose.LastFaceWidth,
+                            pose.LastPnpYawDeg, pose.LastAltYawDeg, pose.LastAltPitchDeg, pose.LastAltRollDeg,
+                            pose.LastReprojectionError, pose.LastAltError));
                     }
 
                     // Suavizado de angulos (One Euro) y posicion (EMA fija).
@@ -1413,6 +1485,12 @@ namespace Simtrack.Kinect
             {
                 try { _rawLog.Dispose(); } catch { }
                 _rawLog = null;
+            }
+
+            if (_landmarkLog != null)
+            {
+                try { _landmarkLog.Dispose(); } catch { }
+                _landmarkLog = null;
             }
 
             Console.WriteLine("Freenect: cerrado.");

@@ -309,6 +309,7 @@ mientras el puente está en marcha.
 | `tools/Build-Installer.ps1` | Genera el instalador Inno Setup |
 | `tools/RawNoise.ps1` | Ruido de alta frecuencia de la pose cruda (`--rawlog`) |
 | `Simtrack.Replay` | Banco de regresión: replaya `rawlog`/`poses.csv` por `PoseFusion` sin Kinect |
+| `tools/Compare-Pnp.ps1` | Compara el PnP actual con el ponderado (`--alt-pnp`) en un rawlog |
 | `tools/Analyze-Poses.ps1` | Métricas offline de `poses.csv` (tasa, temblor, intervalos entre poses) |
 | `tools/NPClientShim/` | Fuente y notas de compilación de las DLL NPClient |
 

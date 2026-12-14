@@ -92,3 +92,34 @@ dotnet run --project Simtrack.Replay -- <rawlog|poses.csv> [--settings simtrack.
 Ejemplo (rawlog de 42 s, ajustes por defecto): yaw sd 6,94°, salto p95 4,71°;
 pitch sd 8,45°, p95 4,37°; roll sd 6,47°, p95 3,22° (incluye movimiento de la
 cabeza durante la grabación).
+
+## 5. PnP actual vs PnP ponderado (4.2)
+
+- `--rawlog` ahora escribe 12 columnas: las 6 de siempre (`ms;yaw2D;pitch;roll;calidad;ancho`)
+  + `pnpYaw;altYaw;altPitch;altRoll;err;altErr`. El yaw 2D queda como voto de
+  contraste frente al del PnP.
+- `--alt-pnp` calcula en paralelo un **PnP ponderado** (nariz y esquinas de ojos
+  duplicadas 3x; boca y barbilla 1x) con warm-start desde el PnP actual.
+  `--pnp=weighted` sustituiría pitch/roll por el alternativo (yaw sigue 2D).
+- `--landmarklog=file.csv`: grabación por frame de los **68 puntos** (ms;ok;faceX;faceY;faceW;faceH;x0;y0;...;x67;y67)
+  para probar PnP offline.
+- `tools/Compare-Pnp.ps1` lee un rawlog de 12 columnas y saca ruido de alta
+  frecuencia de cada estimador y su diferencia.
+
+Medición (14-12-2026, 1280 muestras, 45 s, RGB, cabeza en movimiento):
+
+| Estimador | Ruido HF yaw | Ruido HF pitch | Ruido HF roll |
+| --- | --- | --- | --- |
+| yaw 2D | **3,02°** | — | — |
+| PnP actual (6 puntos) | 4,17° | **1,68°** | **1,66°** |
+| PnP ponderado (3x nariz/ojos) | 8,61° | 2,06° | 2,21° |
+
+Error de reproyección medio: **5,25 px** (actual) vs **5,55 px** (ponderado).
+Diferencia media yaw 2D↔PnP: 25,96° (el sesgo conocido del PnP con este modelo).
+
+**Conclusión:** el PnP ponderado **no mejora** ninguna magnitud; la salida se
+queda como estaba (**yaw 2D + PnP de 6 puntos**). Se mantiene el gate de
+reproyección (el host descarta err > 9 px) y se añade **reinicio frío** del
+warm-start tras >300 ms sin detección (evita reenganchar desde una rama vieja).
+`--pnp=weighted` queda como opción experimental para repetir la prueba en las
+demás condiciones de la tabla de PRUEBAS.

@@ -309,6 +309,9 @@ double Deg(double rad) => rad * 180.0 / Math.PI;
     Check("replay: poses.csv", csvOk && csv.X == 1 && csv.Z == 120 && csv.YawDeg == 10 && csv.RollDeg == 2.5);
 
     Check("replay: cabecera ignorada", !PoseLog.TryParsePoseCsvLine("utc;ms;source;x_cm;y_cm;z_cm;yaw_deg;pitch_deg;roll_deg;latency_ms", out _));
+
+    bool raw12 = PoseLog.TryParseRawLogLine("1000.5;1.000;2.000;3.000;0.90;140;25.0;27.0;1.5;2.0;5.1;6.2", out ReplaySample r12);
+    Check("replay: rawlog extendido", raw12 && Math.Abs(r12.YawDeg - 1.0) < 1e-9 && r12.Quality == 0.9);
 }
 
 Console.WriteLine(failures == 0 ? "\nTodos los tests OK." : $"\n{failures} test(s) fallando.");
