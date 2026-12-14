@@ -6,6 +6,7 @@ using System.Windows;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Threading;
+using Simtrack.Core;
 using Simtrack.Core.Tracking;
 
 namespace Simtrack.App;
@@ -151,6 +152,32 @@ public partial class MainWindow : Window
         {
             ToggleButton.Content = "INICIAR";
             Log($"No se pudo arrancar automáticamente: {ex.Message}");
+        }
+
+        _ = CheckForUpdatesAsync();
+    }
+
+    /// <summary>
+    /// Avisa en el log si hay una release más nueva en GitHub. Sin bloquear
+    /// el arranque y en silencio si no hay red: es un aviso, no un requisito.
+    /// </summary>
+    private async Task CheckForUpdatesAsync()
+    {
+        try
+        {
+            using var http = new System.Net.Http.HttpClient { Timeout = TimeSpan.FromSeconds(5) };
+            http.DefaultRequestHeaders.UserAgent.ParseAdd("Simtrack.Bridge");
+            string json = await http.GetStringAsync(UpdateCheck.LatestReleaseApiUrl);
+            string? tag = UpdateCheck.ExtractLatestTag(json);
+            Version current = System.Reflection.Assembly.GetExecutingAssembly().GetName().Version
+                              ?? new Version(0, 0, 0);
+
+            if (UpdateCheck.IsNewer(tag, current))
+                Log($"Hay una versión nueva ({tag}): https://github.com/edjb88/Simtrack.Bridge/releases/latest");
+        }
+        catch
+        {
+            // Sin red o API caída: no molestar.
         }
     }
 
