@@ -11,6 +11,7 @@ Simtrack.Kinect/deps/
 # no se redistribuye) y CSVs crudos del evaluador
 biwi/
 biwi_eval*.csv
+multi_eval*.csv
 
 # IDE
 *.user
