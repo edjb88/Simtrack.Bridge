@@ -91,15 +91,17 @@ double Deg(double rad) => rad * 180.0 / Math.PI;
     Near("Z acotada a 300", f.RawPose.Z, 300);
 }
 
-// 5. Zona muerta: cambios pequeños no se publican, grandes sí.
+// 5. Zona neutra suave: ganancia smoothstep cerca del centro, meseta fuera.
 {
     PoseFusion f = Fusion();
     f.Settings.DeadzoneYawDeg = 2.0;
-    f.ApplySourcePose(Pose(), TimeSpan.FromMilliseconds(16));
-    f.ApplySourcePose(Pose(yawDeg: 1), TimeSpan.FromMilliseconds(16));
-    Near("zona muerta retiene", Deg(f.RawPose.Yaw), 0);
-    f.ApplySourcePose(Pose(yawDeg: 5), TimeSpan.FromMilliseconds(16));
-    Near("zona muerta deja pasar", Deg(f.RawPose.Yaw), 5);
+    f.Settings.RotationSmoothing = 0.0;
+    for (int i = 0; i < 60; i++) f.ApplySourcePose(Pose(), TimeSpan.FromMilliseconds(16));
+    for (int i = 0; i < 60; i++) f.ApplySourcePose(Pose(yawDeg: 1), TimeSpan.FromMilliseconds(16));
+    double small = Deg(f.CurrentPose.Yaw);
+    Check("zona neutra suave atenua lo pequeno", small > 0 && small < 0.5);
+    for (int i = 0; i < 60; i++) f.ApplySourcePose(Pose(yawDeg: 10), TimeSpan.FromMilliseconds(16));
+    Near("zona neutra suave meseta fuera", Deg(f.CurrentPose.Yaw), 8.0, 0.05);
 }
 
 // 6. Curva de respuesta: exponente >1 afina lo pequeño.
