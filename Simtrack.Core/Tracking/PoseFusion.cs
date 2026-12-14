@@ -208,6 +208,10 @@ public sealed class PoseFusion
                 double y = _smoothed.Y - offset.Y;
                 double z = _smoothed.Z - offset.Z;
 
+                yaw = ApplySoftDeadzone(yaw, settings.DeadzoneYawDeg);
+                pitch = ApplySoftDeadzone(pitch, settings.DeadzonePitchDeg);
+                roll = ApplySoftDeadzone(roll, settings.DeadzoneRollDeg);
+
                 yaw = ApplyCurve(yaw, settings.CurveYaw);
                 pitch = ApplyCurve(pitch, settings.CurvePitch);
                 roll = ApplyCurve(roll, settings.CurveRoll);
@@ -326,21 +330,6 @@ public sealed class PoseFusion
 
         lock (_gate)
         {
-            // Zona muerta por eje de rotación: un cambio menor que el umbral no
-            // se publica (se mantiene la muestra cruda anterior en ese eje).
-            if (_hasPreviousSample)
-            {
-                double dzYaw = Math.Max(0.0, settings.DeadzoneYawDeg) * degToRad;
-                double dzPitch = Math.Max(0.0, settings.DeadzonePitchDeg) * degToRad;
-                double dzRoll = Math.Max(0.0, settings.DeadzoneRollDeg) * degToRad;
-
-                sample = new PoseSample(
-                    dzYaw > 0.0 && Math.Abs(WrapAngle(sample.Yaw - _raw.Yaw)) < dzYaw ? _raw.Yaw : sample.Yaw,
-                    dzPitch > 0.0 && Math.Abs(WrapAngle(sample.Pitch - _raw.Pitch)) < dzPitch ? _raw.Pitch : sample.Pitch,
-                    dzRoll > 0.0 && Math.Abs(WrapAngle(sample.Roll - _raw.Roll)) < dzRoll ? _raw.Roll : sample.Roll,
-                    sample.X, sample.Y, sample.Z);
-            }
-
             double oldYaw = _smoothed.Yaw;
             double oldPitch = _smoothed.Pitch;
             double oldRoll = _smoothed.Roll;
@@ -523,6 +512,27 @@ public sealed class PoseFusion
     private static double SmoothAngle(double previous, double next, double weight)
     {
         return previous + WrapAngle(next - previous) * weight;
+    }
+
+    /// <summary>
+    /// Zona neutra suave (FaceTrackNoIR/LookPilot): dentro de +-deadzone la
+    /// ganancia crece con smoothstep desde 0, sin el salto de la zona muerta
+    /// binaria ni la retencion por delta anterior. Fuera de 2*deadzone la
+    /// salida es el angulo menos la meseta (continuidad en el borde).
+    /// </summary>
+    private static double ApplySoftDeadzone(double angle, double deadzoneDeg)
+    {
+        if (!double.IsFinite(deadzoneDeg) || deadzoneDeg <= 0.0)
+            return angle;
+
+        double dz = deadzoneDeg * Math.PI / 180.0;
+        double a = Math.Abs(angle);
+        if (a >= 2.0 * dz)
+            return Math.Sign(angle) * (a - dz);
+
+        double t = a / (2.0 * dz);
+        double gain = t * t * (3.0 - 2.0 * t);
+        return angle * gain;
     }
 
     /// <summary>Curva de respuesta de un ángulo: signo * (|a|/π)^curva * π.</summary>
