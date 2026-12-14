@@ -102,6 +102,9 @@ namespace Simtrack.Kinect
 
         /// <summary>Ticks UTC del frame que se esta procesando (para medir latencia).</summary>
         private static long _captureTicks;
+        private static long _poseSeq;
+        private static int _lastDepthSamples;
+        private static double _lastDepthMad;
         private static bool _faceEnabled = true;
         private static bool _snapshotDone;
         private static string _snapshotPath;
@@ -113,6 +116,26 @@ namespace Simtrack.Kinect
         private static string _logPath;
         private static string _frameDumpPath;
         private static int _freenectAngle;
+
+        // El angulo del motor se guarda entre sesiones (junto al log).
+        private static string AngleFilePath()
+        {
+            try
+            {
+                string dir = _logPath != null
+                    ? Path.GetDirectoryName(_logPath)
+                    : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Simtrack");
+
+                if (!Directory.Exists(dir))
+                    Directory.CreateDirectory(dir);
+
+                return Path.Combine(dir, "kinect_angle.txt");
+            }
+            catch
+            {
+                return null;
+            }
+        }
         private static bool _irMode;
         private static NativeIr _ir;
         private static System.Net.Sockets.UdpClient _control;
@@ -1077,6 +1100,42 @@ namespace Simtrack.Kinect
             catch
             {
             }
+
+            try
+            {
+                if (_freenect != null)
+                {
+                    _freenect.Dispose();
+                    _freenect = null;
+                }
+            }
+            catch
+            {
+            }
+
+            try
+            {
+                if (_control != null)
+                {
+                    _control.Close();
+                    _control = null;
+                }
+            }
+            catch
+            {
+            }
+
+            try
+            {
+                if (_previewListener != null)
+                {
+                    _previewListener.Stop();
+                    _previewListener = null;
+                }
+            }
+            catch
+            {
+            }
         }
 
         /// <summary>
@@ -1184,6 +1243,16 @@ namespace Simtrack.Kinect
                 {
                     _freenect.SetTilt(target);
                     _freenectAngle = target;
+
+                    try
+                    {
+                        string angleFile = AngleFilePath();
+                        if (angleFile != null)
+                            File.WriteAllText(angleFile, target.ToString(System.Globalization.CultureInfo.InvariantCulture));
+                    }
+                    catch
+                    {
+                    }
                 }
             }
             catch (Exception ex)
@@ -1233,6 +1302,23 @@ namespace Simtrack.Kinect
             }
 
             _freenect = freenect;
+
+            try
+            {
+                string angleFile = AngleFilePath();
+                if (angleFile != null && File.Exists(angleFile))
+                {
+                    int saved;
+                    if (int.TryParse(File.ReadAllText(angleFile).Trim(), out saved) && saved >= -27 && saved <= 27)
+                    {
+                        freenect.SetTilt(saved);
+                        _freenectAngle = saved;
+                    }
+                }
+            }
+            catch
+            {
+            }
 
             if (_forceIrVideo)
                 freenect.SetIrMode(true);
@@ -1502,6 +1588,8 @@ namespace Simtrack.Kinect
                     // La profundidad es mucho mas estable (sd 0,14 cm frente a
                     // 1,31 cm del tamano de cara), asi que manda ella sola.
                     bool depthOk = samplesUsed > 100 && mad < 40 && depthCm > 40 && depthCm < 200;
+                    _lastDepthSamples = samplesUsed;
+                    _lastDepthMad = mad;
                     double zcm = depthOk ? depthCm : zFace;
                     double xcm = (pose.LastCenterX - 320.0) * zcm / 533.0;
                     double ycm = (pose.LastCenterY - 240.0) * zcm / 533.0;
@@ -1622,7 +1710,8 @@ namespace Simtrack.Kinect
 
                 if ((DateTime.UtcNow - lastReport).TotalSeconds >= 1)
                 {
-                    Console.WriteLine(string.Format("freenect frames={0} poses={1} modo={2} err={3:F1}", frames, poses, isIr ? "IR" : "RGB", lastErr));
+                    string prof = _lastDepthSamples > 100 && _lastDepthMad < 40 ? "ok" : "inestable";
+                    Console.WriteLine(string.Format("freenect frames={0} poses={1} modo={2} err={3:F1} prof={4}", frames, poses, isIr ? "IR" : "RGB", lastErr, prof));
                     frames = 0;
                     poses = 0;
                     lastReport = DateTime.UtcNow;
@@ -2199,11 +2288,15 @@ namespace Simtrack.Kinect
 
             // 56 bytes: los 6 doubles de siempre + el instante de captura en ms
             // (ticks UTC / 10000), para poder medir la latencia de punta a punta.
-            var data = new byte[56];
+            // 64 bytes: 6 doubles (pose) + instante de captura (ms) + numero de
+            // secuencia, para detectar duplicados/orden en el receptor.
+            var data = new byte[64];
+            _poseSeq++;
             var values = new double[]
             {
                 x, y, z, outYaw, outPitch, outRoll,
-                _captureTicks > 0 ? _captureTicks / 10000.0 : 0.0
+                _captureTicks > 0 ? _captureTicks / 10000.0 : 0.0,
+                _poseSeq
             };
 
             for (var i = 0; i < values.Length; i++)

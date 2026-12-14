@@ -18,6 +18,11 @@ public sealed class KinectReceiver : IDisposable
     /// <summary>Paquete con marca de tiempo de captura al final (6 doubles + ms).</summary>
     public const int PacketSizeWithStamp = 56;
 
+    /// <summary>Paquete actual: 6 doubles + marca de tiempo + número de secuencia.</summary>
+    public const int PacketSizeWithSeq = 64;
+
+    private double _lastSeq;
+
     private readonly object _gate = new();
 
     private UdpClient? _client;
@@ -135,9 +140,9 @@ public sealed class KinectReceiver : IDisposable
         }
     }
 
-    private static HeadPose? TryParse(byte[] data)
+    private HeadPose? TryParse(byte[] data)
     {
-        bool conMarca = data.Length == PacketSizeWithStamp;
+        bool conMarca = data.Length == PacketSizeWithStamp || data.Length == PacketSizeWithSeq;
 
         if (data.Length != PacketSize && !conMarca)
             return null;
@@ -175,6 +180,21 @@ public sealed class KinectReceiver : IDisposable
                 {
                     captura = null;
                 }
+            }
+        }
+
+        // Numero de secuencia: se descartan duplicados y paquetes fuera de orden.
+        if (data.Length == PacketSizeWithSeq)
+        {
+            long seqBits = BinaryPrimitives.ReadInt64LittleEndian(data.AsSpan(56, 8));
+            double seq = BitConverter.Int64BitsToDouble(seqBits);
+
+            if (double.IsFinite(seq) && seq > 0)
+            {
+                if (seq <= _lastSeq && (_lastSeq - seq) < 1000.0)
+                    return null;
+
+                _lastSeq = seq;
             }
         }
 

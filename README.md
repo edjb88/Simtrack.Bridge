@@ -182,6 +182,19 @@ veces ni cerrar la app).
 
 ## Robustez
 
+- Paquete Kinect de 64 bytes (pose + timestamp + número de secuencia); el
+  receptor descarta duplicados y paquetes fuera de orden (también acepta los
+  formatos antiguos de 48 y 56 bytes).
+- *Reacquisition gate*: tras perder la cara (>300 ms) se exigen 3 detecciones
+  consecutivas antes de publicar.
+- Recentrado gradual (~250 ms) y recentrado automático si el host del Kinect se
+  reinicia por el watchdog.
+- El ángulo del motor del Kinect se guarda entre sesiones
+  (`kinect_angle.txt` junto al log).
+- El log del host indica `prof=ok|inestable` según la profundidad; sirve para
+  detectar el USB 3.0.
+
+
 - Cierre limpio del sensor al salir o al caer el proceso (evita el estado zombi
   que obliga a desenchufar el Kinect).
 - Reconexión automática si el sensor se desconecta (cable/USB).

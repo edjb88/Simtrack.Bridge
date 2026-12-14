@@ -488,6 +488,11 @@ public sealed class BridgeService : IDisposable
                 _kinectProcess.Dispose();
                 _kinectProcess = null;
                 TryStartKinectHost();
+
+                // El host nuevo arranca su propia referencia de rotacion: se
+                // recentra para no heredar el offset del host anterior.
+                _fusionKinect.Recenter();
+                Log("Kinect: recentrado automatico tras reiniciar el puente.");
             }
         }
         catch

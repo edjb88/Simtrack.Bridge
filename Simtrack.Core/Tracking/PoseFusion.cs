@@ -96,6 +96,12 @@ public sealed class PoseFusion
     // Velocidad de la pose ya suavizada (para la predicción corta de salida).
     private double _velYaw, _velPitch, _velRoll, _velX, _velY, _velZ;
 
+    // Recentrado gradual: al cambiar el offset se interpola en ~250 ms.
+    private PoseSample _recenterFrom = PoseSample.Zero;
+    private PoseSample _recenterTo = PoseSample.Zero;
+    private DateTime _recenterBlendStart = DateTime.MinValue;
+    private const double RecenterBlendSeconds = 0.25;
+
     // Recentrado promediado: el offset se calcula con ~0,5 s de muestras,
     // no con la muestra suelta del instante del clic (que puede estar en un
     // pico y dejar la vista torcida para siempre).
@@ -154,13 +160,14 @@ public sealed class PoseFusion
             lock (_gate)
             {
                 PoseSettings settings = Settings;
+                PoseSample offset = OffsetNow(DateTime.UtcNow);
 
-                double yaw = WrapAngle(_smoothed.Yaw - _recenterOffset.Yaw);
-                double pitch = WrapAngle(_smoothed.Pitch - _recenterOffset.Pitch);
-                double roll = WrapAngle(_smoothed.Roll - _recenterOffset.Roll);
-                double x = _smoothed.X - _recenterOffset.X;
-                double y = _smoothed.Y - _recenterOffset.Y;
-                double z = _smoothed.Z - _recenterOffset.Z;
+                double yaw = WrapAngle(_smoothed.Yaw - offset.Yaw);
+                double pitch = WrapAngle(_smoothed.Pitch - offset.Pitch);
+                double roll = WrapAngle(_smoothed.Roll - offset.Roll);
+                double x = _smoothed.X - offset.X;
+                double y = _smoothed.Y - offset.Y;
+                double z = _smoothed.Z - offset.Z;
 
                 yaw = ApplyCurve(yaw, settings.CurveYaw);
                 pitch = ApplyCurve(pitch, settings.CurvePitch);
@@ -184,6 +191,33 @@ public sealed class PoseFusion
                 };
             }
         }
+    }
+
+    /// <summary>Offset de recentrado interpolado suavemente durante el fundido.</summary>
+    private PoseSample OffsetNow(DateTime now)
+    {
+        if (_recenterBlendStart == DateTime.MinValue)
+            return _recenterOffset;
+
+        double t = (now - _recenterBlendStart).TotalSeconds / RecenterBlendSeconds;
+
+        if (t >= 1.0)
+        {
+            _recenterOffset = _recenterTo;
+            _recenterBlendStart = DateTime.MinValue;
+            return _recenterOffset;
+        }
+
+        if (t < 0.0) t = 0.0;
+        double s = t * t * (3.0 - 2.0 * t);
+
+        return new PoseSample(
+            WrapAngle(_recenterFrom.Yaw + WrapAngle(_recenterTo.Yaw - _recenterFrom.Yaw) * s),
+            WrapAngle(_recenterFrom.Pitch + WrapAngle(_recenterTo.Pitch - _recenterFrom.Pitch) * s),
+            WrapAngle(_recenterFrom.Roll + WrapAngle(_recenterTo.Roll - _recenterFrom.Roll) * s),
+            _recenterFrom.X + (_recenterTo.X - _recenterFrom.X) * s,
+            _recenterFrom.Y + (_recenterTo.Y - _recenterFrom.Y) * s,
+            _recenterFrom.Z + (_recenterTo.Z - _recenterFrom.Z) * s);
     }
 
     /// <summary>Pose de la fuente tal cual (radianes + cm), sin recentrado ni suavizado.</summary>
@@ -291,6 +325,9 @@ public sealed class PoseFusion
                 // toda la sesión (25 % de la posición inicial).
                 _smoothed = sample;
                 _recenterOffset = sample;
+                _recenterTo = sample;
+                _recenterFrom = sample;
+                _recenterBlendStart = DateTime.MinValue;
                 _baselineCaptured = true;
                 _recenterCount = 0;
                 _recenterStart = DateTime.MinValue;
@@ -341,9 +378,11 @@ public sealed class PoseFusion
                 if (enoughSamples || enoughTime)
                 {
                     double n = _recenterCount;
-                    _recenterOffset = new PoseSample(
+                    _recenterFrom = _recenterOffset;
+                    _recenterTo = new PoseSample(
                         _rYaw / n, _rPitch / n, _rRoll / n,
                         _rX / n, _rY / n, _rZ / n);
+                    _recenterBlendStart = now;
                     _recenterPending = false;
                 }
             }
