@@ -594,3 +594,77 @@ la tabla de condiciones pendiente (gafas, barba, gorra, contraluz, IR) ni al
 soak de >=4 h; no se han medido la latencia movimiento->pantalla en juego ni el
 clip reflectante fisico. Todas las conclusiones "equivalente" o "no mejora" se
 refieren a la sesion: ver las tablas de cada seccion.
+
+## 18. Evaluador multi-dataset (banco UPNA) y validacion de convencion
+
+**Decision de banco.** El banco de evaluacion pasa a ser **UPNA + Pandora +
+DAD-3DHeads** (Biwi queda como legacy: su enlace de descarga esta muerto, ver
+seccion 0). AFLW2000-3D, ICT-3DHP y SASE se descartan por descargas muertas.
+Pandora (~200 GB) se esta descargando por su cuenta; UPNA ya esta local.
+
+**Herramienta.** `tools/MultiEval/MultiEval.cs` + `tools/MultiEval/UpnaAdapter.cs`
+(se compila con `tools/Build-MultiEval.ps1`, net48/csc junto a `RgbHeadPose.cs`
+sin modificarlo). Diseno de **adaptadores**: un `IDatasetAdapter` por dataset
+(UPNA ya; Pandora y DAD-3DHeads anadiran el suyo) que entrega las secuencias y su
+GT; el motor (`EvaluateSequence`) es compartido y solo consume la API publica de
+`RgbHeadPose` (YuNet + LBF 68 + solvePnP, formulas de salida de produccion).
+Anadir un dataset = anadir un adaptador + una linea en el switch de `--dataset`.
+Metricas por eje: MAE, sesgo firmado y RMSE; % de deteccion global y por
+secuencia; CSV crudo por frame con `--out`. `--selftest` corre pruebas
+deterministas internas (wrap de angulos, acumuladores, parser de GT y conversion
+Mat->BGR) sin dataset ni camara: **21/21 OK**.
+
+**Adaptador UPNA.** Head Pose Database UPNA (Ariz et al., CVIU 148 (2016)
+201-210; CC BY-NC-SA 4.0), local en `Desktop\Head_Pose_Database_UPNA`:
+User_01..User_10 x 12 videos `user_NN_video_MM.mp4` (1280x720). GT 3D por frame
+en `*_groundtruth3D.txt` (300 filas): `Tx Ty Tz` (mm) y `Roll Yaw Pitch`
+(grados), **poses absolutas** (la variante `*_zeroed` son rotaciones relativas al
+primer frame y no se usa). Focal de `Camera_parameters.mat` (fx, fy a 1920x1080)
+escalada a la resolucion del video (x2/3 -> ~927,6 px). Frames en orden
+secuencial, instancia nueva de `RgbHeadPose` por secuencia (arranque en frio) y
+hint = centro de la ultima deteccion (como el host); si YuNet no carga se aborta
+la secuencia (sin caida a Haar).
+
+**Limitaciones del modelo de camara (del pipeline, no del evaluador).**
+`RgbHeadPose` asume centro optico en el centro de la imagen y distorsion 0. UPNA
+tiene pp=(658,381) y distorsion real en 720p; no son inyectables hoy. La
+traslacion del pipeline (x/y/z = tvec/10, escala del modelo generico de 6
+puntos) NO es comparable en mm con Tx/Ty/Tz: se registra cruda en el CSV como
+diagnostico, sin metrica de error de traslacion. El yaw del pipeline es la
+formula 2D; tambien se registra el yaw del PnP (`LastPnpYawDeg`) como diagnostico.
+
+**Validacion de convencion (baseline UPNA, 14-12-2026).** Mapeo por defecto
+"natural": pipeline yaw<->GT Yaw, pitch<->GT Pitch, roll<->GT Roll. Se midio
+sobre secuencias estaticas (User_01 video_01/02, GT de yaw ~0-5 grados) y sobre
+las de mayor rotacion del banco (User_10 video_05 yaw 69 grados, User_04
+video_12 roll 39 grados, User_09 video_11 pitch 32 grados; 300 frames cada una,
+deteccion 100 %):
+
+| Eje | MAE | Sesgo | RMSE |
+| --- | --- | --- | --- |
+| yaw 2D (salida) | 5,89 | -0,53 | 8,90 |
+| pitch (salida) | 5,54 | -0,29 | 6,65 |
+| roll (salida) | 2,38 | +0,22 | 2,71 |
+| yaw PnP (diagnostico) | 18,04 | +0,79 | 18,99 |
+
+(totales de las 3 secuencias dinamicas, 900 frames; grados)
+
+Lectura: con rotaciones de hasta +-35 grados el MAE queda en 2-7 grados por eje
+y el **sesgo global es ~0**, asi que la convencion natural es la correcta y **no
+hace falta un flag de sustitucion** (a diferencia del caso Biwi, donde se
+documento `--gt-mode`). Los sesgos por secuencia (~6 grados, p. ej. pitch +5,7 en
+User_10/video_05 y -6,4 en User_04/video_12) se cancelan entre videos: son del
+registro (posicion de la cabeza en cuadro + la aprox. pp=centro/distorsion 0),
+no de convencion ni de focal. Hallazgo: el GT Yaw coincide con el **yaw 2D** de
+la salida (MAE 5,9) y no con el yaw del PnP (MAE 18,0), coherente con que la
+salida de produccion use yaw 2D (seccion 16). Roll es el eje mas preciso (2,4).
+
+**Reproduce:**
+1. `powershell -File tools/Get-Deps.ps1` (modelos YuNet/Haar/LBF)
+2. `powershell -File tools/Build-MultiEval.ps1`
+3. `.\Simtrack.Kinect\bin\MultiEval.exe --selftest`
+4. `.\Simtrack.Kinect\bin\MultiEval.exe --dataset upna <raiz_UPNA> --sequences User_10/user_10_video_05 --out upna.csv`
+
+Pendiente: adaptadores de Pandora y DAD-3DHeads; ejecucion del banco completo
+(120 videos UPNA) para una cifra representativa (esta seccion usa una muestra
+acotada por secuencias).
