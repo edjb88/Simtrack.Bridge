@@ -428,6 +428,14 @@ public sealed class BridgeService : IDisposable
         }
     }
 
+    /// <summary>Reinicia el puente del Kinect (aplica cambios como la focal).</summary>
+    public void RestartKinectHost()
+    {
+        StopKinectHost();
+        Thread.Sleep(400);
+        TryStartKinectHost();
+    }
+
     /// <summary>Arranca el puente del Kinect si está junto al ejecutable.</summary>
     private void TryStartKinectHost()
     {
@@ -463,6 +471,10 @@ public sealed class BridgeService : IDisposable
 
             if (_kinectCamera == "rgb")
                 arguments += " --color";
+
+            double focal = _fusionKinect.Settings.FocalPx;
+            if (focal > 200 && focal < 2000)
+                arguments += " --focal=" + focal.ToString(System.Globalization.CultureInfo.InvariantCulture);
 
             _kinectProcess = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(exe, arguments)
             {
@@ -790,6 +802,7 @@ public sealed class BridgeService : IDisposable
         to.DeadzonePitchDeg = from.DeadzonePitchDeg;
         to.DeadzoneRollDeg = from.DeadzoneRollDeg;
         to.PredictionMs = from.PredictionMs;
+        to.FocalPx = from.FocalPx;
         to.ExternalPositionUnit = from.ExternalPositionUnit;
         to.ExternalAngleUnit = from.ExternalAngleUnit;
         to.KinectMode = from.KinectMode;

@@ -116,6 +116,7 @@ namespace Simtrack.Kinect
         private static string _logPath;
         private static string _frameDumpPath;
         private static int _freenectAngle;
+        private static double _focalPx = 533.0;
 
         // El angulo del motor se guarda entre sesiones (junto al log).
         private static string AngleFilePath()
@@ -255,6 +256,13 @@ namespace Simtrack.Kinect
                     if (arg.StartsWith("--mode="))
                         _mode = arg.Substring("--mode=".Length);
 
+                    if (arg.StartsWith("--focal="))
+                    {
+                        double f;
+                        if (double.TryParse(arg.Substring("--focal=".Length), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out f) && f > 200 && f < 2000)
+                            _focalPx = f;
+                    }
+
                     if (arg.StartsWith("--set-angle="))
                         _setAngle = int.Parse(arg.Substring("--set-angle=".Length));
                 }
@@ -341,6 +349,7 @@ namespace Simtrack.Kinect
                     try
                     {
                         _rgb = new RgbHeadPose(cascade, facemark, 640, 480);
+            _rgb.SetFocal(_focalPx);
                         Console.WriteLine("Head pose RGB: activado (Haar + LBF).");
                     }
                     catch (Exception ex)
@@ -436,6 +445,7 @@ namespace Simtrack.Kinect
             }
 
             var rgb = new RgbHeadPose(cascade, facemark, 640, 480);
+            rgb.SetFocal(_focalPx);
             var ir = new NativeIr();
             bool colorMode = false;
 
@@ -1285,6 +1295,7 @@ namespace Simtrack.Kinect
             }
 
             var pose = new RgbHeadPose(cascade, facemark, 640, 480);
+            pose.SetFocal(_focalPx);
 
             if (System.IO.File.Exists(yunetModel))
                 pose.EnableYuNet(yunetModel);
@@ -1305,14 +1316,26 @@ namespace Simtrack.Kinect
 
             try
             {
-                string angleFile = AngleFilePath();
-                if (angleFile != null && File.Exists(angleFile))
+                // Primero el angulo real del motor; si no se puede leer, el
+                // ultimo guardado en disco.
+                int current = (int)freenect.GetTilt();
+
+                if (current >= -27 && current <= 27)
                 {
-                    int saved;
-                    if (int.TryParse(File.ReadAllText(angleFile).Trim(), out saved) && saved >= -27 && saved <= 27)
+                    _freenectAngle = current;
+                    Console.WriteLine("Motor: angulo real " + current + " grados (compensado en la pose).");
+                }
+                else
+                {
+                    string angleFile = AngleFilePath();
+                    if (angleFile != null && File.Exists(angleFile))
                     {
-                        freenect.SetTilt(saved);
-                        _freenectAngle = saved;
+                        int saved;
+                        if (int.TryParse(File.ReadAllText(angleFile).Trim(), out saved) && saved >= -27 && saved <= 27)
+                        {
+                            freenect.SetTilt(saved);
+                            _freenectAngle = saved;
+                        }
                     }
                 }
             }
@@ -1591,8 +1614,8 @@ namespace Simtrack.Kinect
                     _lastDepthSamples = samplesUsed;
                     _lastDepthMad = mad;
                     double zcm = depthOk ? depthCm : zFace;
-                    double xcm = (pose.LastCenterX - 320.0) * zcm / 533.0;
-                    double ycm = (pose.LastCenterY - 240.0) * zcm / 533.0;
+                    double xcm = (pose.LastCenterX - 320.0) * zcm / _focalPx;
+                    double ycm = (pose.LastCenterY - 240.0) * zcm / _focalPx;
 
                     // Pitch: se usa el de solvePnP. El "pitch geometrico"
                     // (LastPitchGeo) nunca llega a calcularse y dejaba el eje
@@ -1605,6 +1628,9 @@ namespace Simtrack.Kinect
                             "{0:F0};{1:F1};{2:F1};{3:F1};{4:F0};{5}",
                             DateTime.UtcNow.Ticks / 10000.0, span, zFace, depthCm, mad, samplesUsed));
                     }
+
+                    // Compensar la inclinacion real del motor del Kinect.
+                    CompensateTilt(_freenectAngle, ref yaw, ref pitch, ref roll, ref xcm, ref ycm, ref zcm);
 
                     // Poses imposibles (PnP inestable): se descartan ANTES de
                     // filtrar, para que un frame malo no contamine el suavizado.
@@ -2255,6 +2281,53 @@ namespace Simtrack.Kinect
             }
 
             return count == 0 ? 0 : (int)(sum / count);
+        }
+
+        /// <summary>
+        /// Pasa la pose de la camara a la referencia de la pantalla cuando el
+        /// motor esta inclinado t grados (positivo = camara hacia arriba):
+        /// R_mundo = Rx(t) * R_camara y p_mundo = Rx(t) * p_camara.
+        /// </summary>
+        private static void CompensateTilt(double tiltDeg, ref double yaw, ref double pitch, ref double roll, ref double x, ref double y, ref double z)
+        {
+            if (Math.Abs(tiltDeg) < 0.01)
+                return;
+
+            double t = tiltDeg * Math.PI / 180.0;
+            double ct = Math.Cos(t), st = Math.Sin(t);
+            double cy = Math.Cos(yaw), sy = Math.Sin(yaw);
+            double cp = Math.Cos(pitch), sp = Math.Sin(pitch);
+            double cr = Math.Cos(roll), sr = Math.Sin(roll);
+
+            // R = Ry(yaw) Rx(pitch) Rz(roll)
+            double r00 = cy * cr + sy * sp * sr;
+            double r01 = -cy * sr + sy * sp * cr;
+            double r02 = sy * cp;
+            double r10 = cp * sr;
+            double r11 = cp * cr;
+            double r12 = -sp;
+            double r20 = -sy * cr + cy * sp * sr;
+            double r21 = sy * sr + cy * sp * cr;
+            double r22 = cy * cp;
+
+            // Rw = Rx(t) * R
+            double w00 = r00, w01 = r01, w02 = r02;
+            double w10 = ct * r10 - st * r20;
+            double w11 = ct * r11 - st * r21;
+            double w12 = ct * r12 - st * r22;
+            double w20 = st * r10 + ct * r20;
+            double w21 = st * r11 + ct * r21;
+            double w22 = st * r12 + ct * r22;
+
+            yaw = Math.Atan2(-w20, Math.Sqrt(w21 * w21 + w22 * w22));
+            pitch = Math.Atan2(w21, w22);
+            roll = Math.Atan2(w10, w00);
+
+            // p_mundo = Rx(t) * p_camara
+            double ny = ct * y - st * z;
+            double nz = st * y + ct * z;
+            y = ny;
+            z = nz;
         }
 
         private static void SendPoseAt(double x, double y, double z, double yaw, double pitch, double roll)

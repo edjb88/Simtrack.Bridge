@@ -49,6 +49,9 @@ public sealed class PoseSettings
     /// <summary>Predicción (extrapolación corta) aplicada a la salida, en milisegundos (0-120).</summary>
     public double PredictionMs { get; set; } = 0.0;
 
+    /// <summary>Focal efectiva (px) de la cámara del Kinect; 533 = valor por defecto.</summary>
+    public double FocalPx { get; set; } = 533.0;
+
     /// <summary>Unidades de posición del tracker externo (UDP 4247): "m" o "cm".</summary>
     public string ExternalPositionUnit { get; set; } = "m";
 

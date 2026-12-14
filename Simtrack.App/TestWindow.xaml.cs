@@ -58,6 +58,7 @@ public partial class TestWindow : Window
         DzPitchSlider.Value = Clamp(s.DeadzonePitchDeg, 0.0, 3.0);
         DzRollSlider.Value = Clamp(s.DeadzoneRollDeg, 0.0, 3.0);
         PredictionSlider.Value = Clamp(s.PredictionMs, 0.0, 120.0);
+        FocalSlider.Value = Clamp(s.FocalPx, 400.0, 800.0);
 
         LoadProfiles();
 
@@ -88,6 +89,7 @@ public partial class TestWindow : Window
         DzPitchText.Text = DzPitchSlider.Value.ToString("F2");
         DzRollText.Text = DzRollSlider.Value.ToString("F2");
         PredictionText.Text = PredictionSlider.Value.ToString("F0");
+        FocalText.Text = FocalSlider.Value.ToString("F0");
     }
 
     private void GainSlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
@@ -188,6 +190,24 @@ public partial class TestWindow : Window
 
         StatusText.Text = _bridge.LoadProfile(name);
         LoadFromSettings();
+    }
+
+    private void FocalSlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (_loading)
+            return;
+
+        _bridge.Settings.FocalPx = Math.Round(FocalSlider.Value, 0);
+        _bridge.ApplySettingsLive();
+        FocalText.Text = FocalSlider.Value.ToString("F0");
+        StatusText.Text = "Focal guardada; pulsa REINICIAR KINECT para aplicarla.";
+    }
+
+    private void RestartKinectButton_Click(object sender, RoutedEventArgs e)
+    {
+        _bridge.ApplySettings();
+        _bridge.RestartKinectHost();
+        StatusText.Text = "Kinect reiniciado con la focal nueva.";
     }
 
     private void ExternalUnit_Changed(object sender, SelectionChangedEventArgs e)

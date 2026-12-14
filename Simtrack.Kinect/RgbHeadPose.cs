@@ -65,6 +65,19 @@ namespace Simtrack.Kinect
             new Point3f(0f, 330f, 65f)         // 8 barbilla
         };
 
+        private double _focalPx = 533.0;
+
+        /// <summary>Focal efectiva (px) de la camara RGB. Ajustable desde el host (--focal=).</summary>
+        public void SetFocal(double focalPx)
+        {
+            if (!(focalPx > 200 && focalPx < 2000))
+                return;
+
+            _focalPx = focalPx;
+            _camera[0, 0] = focalPx;
+            _camera[1, 1] = focalPx;
+        }
+
         public RgbHeadPose(string cascadePath, string facemarkPath, int width, int height)
         {
             _width = width;
