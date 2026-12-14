@@ -108,8 +108,17 @@ function Get-Nuget([string]$Id, [string]$Version) {
         Invoke-WebRequest -Uri $url -OutFile $nupkg -UseBasicParsing
     }
 
-    if (-not (Test-Path $dir)) {
-        Expand-Archive -Path $nupkg -DestinationPath $dir -Force
+    # Directorio ausente o vacio (que deja un intento de extraccion fallido)
+    # obligan a extraer de nuevo; un .nupkg es un zip y ZipFile no rechaza la
+    # extension como hace Expand-Archive en Windows PowerShell 5.1.
+    $needsExtract = -not (Test-Path $dir)
+    if (-not $needsExtract) {
+        $needsExtract = -not (Get-ChildItem $dir -ErrorAction SilentlyContinue)
+    }
+
+    if ($needsExtract) {
+        Add-Type -AssemblyName System.IO.Compression.FileSystem
+        [System.IO.Compression.ZipFile]::ExtractToDirectory($nupkg, $dir)
     }
 
     return $dir
