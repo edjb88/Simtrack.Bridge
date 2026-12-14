@@ -23,7 +23,6 @@ namespace Simtrack.Kinect
         private readonly double[,] _camera;
         private readonly double[] _distortion;
 
-        public static bool Debug;
 
         public double LastCenterX { get; private set; }
         public double LastCenterY { get; private set; }
@@ -111,7 +110,6 @@ namespace Simtrack.Kinect
             try
             {
                 _yunet = FaceDetectorYN.Create(modelPath, string.Empty, new Size(YunetWidth, YunetHeight), 0.6f, 0.5f, 50);
-                Debug = Debug;
                 Console.WriteLine("YuNet: cargado.");
             }
             catch (Exception ex)
@@ -639,9 +637,6 @@ namespace Simtrack.Kinect
                     HaarDetectionTypes.ScaleImage,
                     new Size(26, 26));
             }
-
-            if (Debug)
-                Console.WriteLine("Haar caras: " + (faces == null ? 0 : faces.Length));
 
             if (faces == null || faces.Length == 0)
                 return false;

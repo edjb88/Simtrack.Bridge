@@ -35,7 +35,6 @@ public sealed class BridgeService : IDisposable
     private HeadPose? _externalPose;
     private DateTime _externalAt = DateTime.MinValue;
     private bool _externalLogged;
-    private string _kinectMode = "freenect";
     private string _kinectCamera = "ir";
     private bool _logCsv;
     private StreamWriter? _csv;
@@ -100,11 +99,6 @@ public sealed class BridgeService : IDisposable
         }
     }
     public bool ExternalFresh => _fusionExternal.HasFreshPose;
-
-    public bool KinectUsesSdk
-    {
-        get { return _kinectMode == "sdk"; }
-    }
 
     public bool HasKinectBridge => FindKinectHostExe() != null;
 
@@ -390,75 +384,6 @@ public sealed class BridgeService : IDisposable
         return candidates.FirstOrDefault(File.Exists);
     }
 
-    /// <summary>
-    /// Barrido del motor de inclinación: mueve el sensor y se queda con el
-    /// ángulo en el que detecta el esqueleto. Necesita el sensor para él solo,
-    /// así que para el puente y lo vuelve a arrancar al terminar.
-    /// </summary>
-    public (bool ok, string detail) CalibrateKinectMotors()
-    {
-        string? exe = FindKinectHostExe();
-
-        if (exe is null)
-            return (true, "Sin puente de Kinect instalado: se omite la calibración del motor.");
-
-        StopKinectHost();
-        Thread.Sleep(600);
-
-        string logPath = SimtrackPaths.LogPath("kinect-motor.log");
-
-        try
-        {
-            if (File.Exists(logPath))
-                File.Delete(logPath);
-        }
-        catch
-        {
-        }
-
-        try
-        {
-            var info = new System.Diagnostics.ProcessStartInfo(exe, "--motor-calibrate --log=\"" + logPath + "\"")
-            {
-                UseShellExecute = false,
-                CreateNoWindow = true
-            };
-
-            var process = System.Diagnostics.Process.Start(info);
-
-            bool finished = process?.WaitForExit(60000) ?? false;
-
-            if (!finished)
-            {
-                try { process?.Kill(); } catch { }
-                return (false, "El motor del Kinect no respondió a tiempo.");
-            }
-
-            string text = File.Exists(logPath) ? File.ReadAllText(logPath) : string.Empty;
-
-            Log("Kinect motor: " + text.Replace("\r", " ").Replace("\n", " | "));
-
-            int marker = text.IndexOf("MOTOR_OK", StringComparison.OrdinalIgnoreCase);
-
-            if (marker < 0)
-                return (false, "No se pudo completar el barrido del motor.");
-
-            string summary = text.Substring(marker).Split('\n')[0].Trim();
-
-            return summary.Contains("esqueletos=0")
-                ? (false, "El sensor barrió todas las inclinaciones y no te detectó. Colócate a 1,3-1,5 m y repite.")
-                : (true, summary);
-        }
-        catch (Exception ex)
-        {
-            return (false, "Error calibrando el motor: " + ex.Message);
-        }
-        finally
-        {
-            TryStartKinectHost();
-        }
-    }
-
     /// <summary>Reinicia el puente del Kinect (aplica cambios como la focal).</summary>
     public void RestartKinectHost()
     {
@@ -487,18 +412,10 @@ public sealed class BridgeService : IDisposable
             }
 
             string logPath = SimtrackPaths.LogPath("kinect.log");
-            // Con Face Tracking + head pose RGB (Haar + LBF) el puente
-            // necesita los flujos de color y profundidad.
+            // El puente siempre corre con libfreenect; necesita color/IR y
+            // profundidad.
             string arguments = "--quiet --log=" + (logPath.Contains(" ") ? "\"" + logPath + "\"" : logPath);
-
-            if (_kinectMode == "freenect")
-            {
-                arguments += " --freenect --preview";
-            }
-            else if (_kinectMode == "ir")
-            {
-                arguments += " --ir --preview";
-            }
+            arguments += " --preview";
 
             if (_kinectCamera == "rgb")
                 arguments += " --color";
@@ -787,21 +704,6 @@ public sealed class BridgeService : IDisposable
             CopySettings(template, _fusionKinect.Settings);
             CopySettings(template, _fusionExternal.Settings);
             ApplyExternalUnits();
-            _kinectMode = template.KinectMode ?? "freenect";
-
-            // Migracion: si hay libfreenect disponible, el driver ya no es el de
-            // Microsoft y el modo IR no funciona; se pasa a freenect.
-            if (_kinectMode == "ir")
-            {
-                string freenectDll = Path.Combine(AppContext.BaseDirectory, "freenect.dll");
-
-                if (File.Exists(freenectDll))
-                {
-                    _kinectMode = "freenect";
-                    template.KinectMode = "freenect";
-                    Log("Modo Kinect: freenect (driver libusbK detectado).");
-                }
-            }
             _kinectCamera = template.KinectCamera ?? "ir";
             _logCsv = template.LogCsv;
         }
@@ -837,7 +739,6 @@ public sealed class BridgeService : IDisposable
         to.FocalPx = from.FocalPx;
         to.ExternalPositionUnit = from.ExternalPositionUnit;
         to.ExternalAngleUnit = from.ExternalAngleUnit;
-        to.KinectMode = from.KinectMode;
         to.KinectCamera = from.KinectCamera;
         to.LogCsv = from.LogCsv;
     }

@@ -268,5 +268,13 @@ double Deg(double rad) => rad * 180.0 / Math.PI;
         && back.ExternalAngleUnit == "deg");
 }
 
+// Ajustes antiguos con KinectMode: se ignora el valor guardado sin romper la carga.
+{
+    PoseSettings loaded = JsonSerializer.Deserialize<PoseSettings>(
+        "{\"KinectMode\":\"ir\",\"RotationSmoothing\":0.2}")!;
+
+    Check("ajustes viejos: KinectMode ignorado", loaded.RotationSmoothing == 0.2);
+}
+
 Console.WriteLine(failures == 0 ? "\nTodos los tests OK." : $"\n{failures} test(s) fallando.");
 return failures == 0 ? 0 : 1;

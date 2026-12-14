@@ -10,12 +10,12 @@ Hecho = implementado y compilado; probado cuando se indica.
 | 1.1 Herramientas de diagnóstico sueltas en `Simtrack.Kinect/` | **Hecho**: 14 ficheros retirados; lo de usuario está en la ventana DIAGNÓSTICO. |
 | 1.2 Scripts obsoletos (`Publish-Beta`, `inspect_onnx`, `Allow-Firewall`, `Diagnose-Network`) | **Hecho**: retirados; el instalador ya no crea reglas de firewall ni iconos de diagnóstico. |
 | 1.3 Documentación | **Hecho**: README/PRUEBAS/CAMBIOS; `INFORME.md`, `PROBLEMAS.md` y `REFERENCIAS.md` pasan al historial de git. |
-| 1.4 Rutas legacy IR/SDK del host | Pendiente (siguiente PR: host sin SDK de Microsoft + instalador mínimo). |
+| 1.4 Rutas legacy IR/SDK del host | **Hecho**: host solo libfreenect; fuera `NativeIr.cs`, bucle SDK/IR, `KinectMode` (ignorado si viene en ajustes viejos) y referencias al SDK en build/deps/instalador. |
 | 1.5 `.gitignore` | **Hecho**: reducido a ~25 líneas. |
 | 1.6 Binarios NPClient | Parcial: `build.sh` documenta la regeneración; falta comparar exports en CI. |
-| 2.1–2.3 Instalador mínimo, payload con lista blanca, tamaño | Pendiente. |
-| 3.1 Host Kinect en CI | Pendiente (se desbloquea al quitar el SDK). |
-| 3.2 Host a .NET moderno | Pendiente (evaluar). |
+| 2.1–2.3 Instalador mínimo, payload con lista blanca, tamaño | **Hecho**: fuera Kinect Runtime; payload con lista blanca y comprobación que falla si sobra/falta algo; tamaño medido en la PR. |
+| 3.1 Host Kinect en CI | Pendiente (ya desbloqueado; siguiente PR). |
+| 3.2 Host a .NET moderno | Evaluado: se mantiene net48/csc (OpenCvSharp sin paquetes extra y System.Drawing ya presente); migrar exigiría NuGet de System.Drawing.Common y más cambios. |
 | 3.3 Release reproducible | Pendiente. |
 | 4.1 Telemetría por etapas y banco de regresión | Pendiente. |
 | 4.2 PnP unificado + gate de reproyección | Pendiente. |
@@ -66,7 +66,7 @@ está en el historial de lectura rápida:
 | 21 | UDP 4247 en 0.0.0.0 sin autenticacion | **Hecho**: solo 127.0.0.1. Probado con `Get-NetUDPEndpoint`. |
 | 22 | Poses no finitas/extremas | **Hecho**: validacion en receptores y `PoseFusion` (NaN se descarta, rangos se recortan) y clamp antes del `(float)` en `FreeTrackWriter`. |
 | 23 | Unidades del tracker externo poco claras | **Hecho**: ajustes explicitos `ExternalPositionUnit` (m/cm) y `ExternalAngleUnit` (rad/deg) en PROBAR; probado 0.10 m / 0.70 m / 20 grados. |
-| 40 | Clon limpio no compila | **Hecho**: `tools/Get-Deps.ps1` + pasos en README; el SDK de Kinect y freenect/libusb quedan documentados (no redistribuibles o a compilar). |
+| 40 | Clon limpio no compila | **Hecho**: `tools/Get-Deps.ps1` + pasos en README; freenect/libusb se compilan o copian (no redistribuibles). Sin SDK de Kinect. |
 | 41 | Sin licencia | **Hecho**: `LICENSE` MIT + lista de terceros. |
 
 ## A1 · tracking y pose
@@ -90,7 +90,7 @@ está en el historial de lectura rápida:
 | 15 | Sincronia RGB-profundidad | **Hecho**: no se mezclan si difieren >80 ms. |
 | 16 | RGB/IR no simultaneos | **No abordado** (limitacion del sensor/driver). |
 | 17 | YuNet en IR | **No abordado** (modelo RGB). |
-| 18 | Rutas SDK legacy | **No abordado** (se mantienen por compatibilidad). |
+| 18 | Rutas SDK legacy | **Hecho**: retiradas en la limpieza de host (1.4). |
 | 19 | Modelo facial generico | **No abordado** (medidas personales). |
 | 20 | Confianza por eje | **Hecho**: calidad global 0..1 + confianza por eje (paquete de 96 B); modula el suavizado por eje y se muestra en PROBAR. |
 

@@ -58,8 +58,6 @@ public sealed class PoseSettings
     /// <summary>Unidades de ángulo del tracker externo (UDP 4247): "rad" o "deg".</summary>
     public string ExternalAngleUnit { get; set; } = "rad";
 
-    public string KinectMode { get; set; } = "freenect";
-
     /// <summary>Camara del Kinect: "ir" (infrarrojos) o "rgb" (color).</summary>
     public string KinectCamera { get; set; } = "ir";
 

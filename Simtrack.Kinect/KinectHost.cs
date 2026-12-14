@@ -4,17 +4,14 @@ using System.Drawing.Imaging;
 using System.IO;
 using System.Net;
 using System.Net.Sockets;
-using Microsoft.Kinect;
-using Microsoft.Kinect.Toolkit.FaceTracking;
 
 namespace Simtrack.Kinect
 {
     /// <summary>
-    /// Puente Kinect v1 -> Simtrack Bridge.
+    /// Puente Kinect v1 -> Simtrack Bridge (solo libfreenect, driver libusbK).
     ///
-    /// Posicion: esqueleto (cm). Rotacion: Face Tracking SDK (yaw/pitch/roll),
-    /// con el hueso de la cabeza como respaldo.
-    /// Envia 48 bytes (6 double) por UDP 4246: X, Y, Z, Yaw, Pitch, Roll.
+    /// Envia la pose por UDP 4246 (paquete de 96 bytes: pose + marca de
+    /// captura + secuencia + calidad global y por eje).
     /// </summary>
 
     internal static class KinectHost
@@ -60,37 +57,10 @@ namespace Simtrack.Kinect
         private static readonly UdpClient Sender = new UdpClient();
         private static readonly IPEndPoint Target = new IPEndPoint(IPAddress.Loopback, PosePort);
 
-        private static KinectSensor _sensor;
-        private static FaceTracker _faceTracker;
 
-        private static readonly ColorImageFormat ColorFormat = ColorImageFormat.RgbResolution640x480Fps30;
-        private static readonly DepthImageFormat DepthFormat = DepthImageFormat.Resolution640x480Fps30;
 
-        private static byte[] _colorPixels;
-        private static short[] _depthPixels;
-        private static bool _haveColor;
-        private static bool _haveDepth;
 
-        private static Skeleton _skeleton;
-        private static readonly object Gate = new object();
 
-        private static long _frames;
-        private static long _poses;
-        private static long _faceFrames;
-        private static long _faceFailures;
-        private static long _positionOnly;
-        private static long _roiNull;
-        private static long _faceTries;
-        private static RgbHeadPose _rgb;
-        private static long _rgbFrames;
-        private static DateTime _lastRgbTry = DateTime.MinValue;
-        private static DateTime _lastRgbOk = DateTime.MinValue;
-        private static double _lastRgbYaw;
-        private static double _lastRgbPitch;
-        private static double _lastRgbRoll;
-        private static DateTime _lastReport = DateTime.UtcNow;
-        private static DateTime _lastPose = DateTime.MinValue;
-        private static DateTime _lastFaceOk = DateTime.MinValue;
 
         private static bool _verbose = true;
 
@@ -105,16 +75,10 @@ namespace Simtrack.Kinect
         private static string _lastFpsText = "";
         private static string _lastProfText = "";
         private static long _poseSeq;
+        private static long _poses;
+        private static DateTime _lastPose = DateTime.MinValue;
         private static int _lastDepthSamples;
         private static double _lastDepthMad;
-        private static bool _faceEnabled = true;
-        private static bool _snapshotDone;
-        private static string _snapshotPath;
-        private static int? _setAngle;
-        private static string _depthPath;
-        private static bool _depthDone;
-        private static long _depthFrames;
-        private static string _mode = "seated";
         private static string _logPath;
         private static string _rawLogPath;
         private static System.IO.StreamWriter _rawLog;
@@ -141,14 +105,8 @@ namespace Simtrack.Kinect
                 return null;
             }
         }
-        private static bool _irMode;
-        private static NativeIr _ir;
         private static System.Net.Sockets.UdpClient _control;
-        private static string _irSnapshotPath;
         private static bool _previewEnabled;
-        private static bool _colorDebugOnce = true;
-        private static bool _forceColor;
-        private static bool _freenectMode;
         private static bool _forceIrVideo;
         private static string _previewInfo = string.Empty;
         private static FreenectHost _freenect;
@@ -159,21 +117,11 @@ namespace Simtrack.Kinect
         private static readonly object _previewLock = new object();
         private static int _previewClients;
         private static readonly System.Threading.AutoResetEvent _previewSignal = new System.Threading.AutoResetEvent(false);
-        private static bool _motorCalibrate;
-        private static int _motorScore;
-        private static bool _motorCollect;
 
         private static double _baseYaw;
         private static double _basePitch;
         private static double _baseRoll;
         private static bool _hasRotationBase;
-        private static double _baseRotationYaw;
-        private static double _baseRotationPitch;
-        private static double _baseRotationRoll;
-        private static bool _hasBoneBase;
-        private static DateTime _lastRoiLog = DateTime.MinValue;
-        private static DateTime _lastSkeletonAt = DateTime.MinValue;
-        private static double[] _baseBoneMatrix;
 
         private static int Main(string[] args)
         {
@@ -187,12 +135,6 @@ namespace Simtrack.Kinect
 
                     if (arg == "--quiet")
                         _verbose = false;
-
-                    if (arg == "--ir")
-                        _irMode = true;
-
-                    if (arg == "--freenect")
-                        _freenectMode = true;
 
                     if (arg == "--depth")
                         FreenectHost.DepthEnabled = true;
@@ -233,26 +175,11 @@ namespace Simtrack.Kinect
                     if (arg == "--ir-video")
                         _forceIrVideo = true;
 
-                    if (arg.StartsWith("--ir-snapshot="))
-                        _irSnapshotPath = arg.Substring("--ir-snapshot=".Length);
-
                     if (arg == "--preview")
                         _previewEnabled = true;
 
                     if (arg.StartsWith("--preview-snapshot="))
                         _previewSnapshotPath = arg.Substring("--preview-snapshot=".Length);
-
-                    if (arg == "--motor-calibrate")
-                        _motorCalibrate = true;
-
-                    if (arg == "--no-face")
-                        _faceEnabled = false;
-
-                    if (arg.StartsWith("--snapshot="))
-                        _snapshotPath = arg.Substring("--snapshot=".Length);
-
-                    if (arg.StartsWith("--depth="))
-                        _depthPath = arg.Substring("--depth=".Length);
 
                     if (arg.StartsWith("--dump-frame="))
                         _frameDumpPath = arg.Substring("--dump-frame=".Length);
@@ -263,9 +190,6 @@ namespace Simtrack.Kinect
                     if (arg.StartsWith("--rawlog="))
                         _rawLogPath = arg.Substring("--rawlog=".Length);
 
-                    if (arg.StartsWith("--mode="))
-                        _mode = arg.Substring("--mode=".Length);
-
                     if (arg.StartsWith("--focal="))
                     {
                         double f;
@@ -273,8 +197,6 @@ namespace Simtrack.Kinect
                             _focalPx = f;
                     }
 
-                    if (arg.StartsWith("--set-angle="))
-                        _setAngle = int.Parse(arg.Substring("--set-angle=".Length));
                 }
             }
 
@@ -298,424 +220,9 @@ namespace Simtrack.Kinect
             AppDomain.CurrentDomain.ProcessExit += (s, e) => Shutdown();
             AppDomain.CurrentDomain.UnhandledException += (s, e) => Shutdown();
 
-            Console.WriteLine("Simtrack Kinect host v0.4 (SDK 1.8 + Face Tracking + IR nativo)");
+            Console.WriteLine("Simtrack Kinect host v0.5 (libfreenect)");
 
-            if (_freenectMode)
-                return RunFreenect();
-
-            if (_irMode)
-                return RunIr();
-
-            var sensors = KinectSensor.KinectSensors;
-
-            if (sensors == null || sensors.Count == 0)
-            {
-                Console.WriteLine("No hay ningun sensor Kinect conectado.");
-                return 1;
-            }
-
-            _sensor = sensors[0];
-            Console.WriteLine("Sensor: " + _sensor.UniqueKinectId);
-            Console.WriteLine("Estado inicial: " + _sensor.Status);
-
-            if (_setAngle.HasValue)
-                return SetElevation(_setAngle.Value);
-
-            if (_motorCalibrate)
-                return MotorCalibrate();
-
-            _sensor.SkeletonStream.TrackingMode = _mode == "standing"
-                ? SkeletonTrackingMode.Default
-                : SkeletonTrackingMode.Seated;
-
-            _sensor.SkeletonStream.Enable(new TransformSmoothParameters
-            {
-                Smoothing = 0.5f,
-                Correction = 0.5f,
-                Prediction = 0.5f,
-                JitterRadius = 0.05f,
-                MaxDeviationRadius = 0.04f
-            });
-
-            Console.WriteLine("TrackingMode=" + _sensor.SkeletonStream.TrackingMode);
-
-            StartControlServer();
-
-            _sensor.SkeletonFrameReady += OnSkeletonFrame;
-
-            if (_faceEnabled)
-            {
-                _sensor.ColorStream.Enable(ColorFormat);
-                _sensor.DepthStream.Enable(DepthFormat);
-
-                _sensor.ColorFrameReady += OnColorFrame;
-                _sensor.DepthFrameReady += OnDepthFrame;
-
-
-                string cascade = System.IO.Path.Combine(AppContext.BaseDirectory, "haarcascade_frontalface_default.xml");
-                string facemark = System.IO.Path.Combine(AppContext.BaseDirectory, "lbfmodel.yaml");
-
-                if (System.IO.File.Exists(cascade) && System.IO.File.Exists(facemark))
-                {
-                    try
-                    {
-                        _rgb = new RgbHeadPose(cascade, facemark, 640, 480);
-            _rgb.SetFocal(_focalPx);
-                        Console.WriteLine("Head pose RGB: activado (Haar + LBF).");
-                    }
-                    catch (Exception ex)
-                    {
-                        Console.WriteLine("Head pose RGB no disponible: " + ex.Message);
-                    }
-                }
-                else
-                {
-                    Console.WriteLine("Head pose RGB: faltan haarcascade_frontalface_default.xml o lbfmodel.yaml");
-                }
-            }
-
-            if (_snapshotPath != null && !_faceEnabled)
-            {
-                _sensor.ColorStream.Enable(ColorFormat);
-                _sensor.ColorFrameReady += OnColorFrame;
-            }
-
-            if (_depthPath != null && !_faceEnabled)
-            {
-                _sensor.DepthStream.Enable(DepthFormat);
-                _sensor.DepthFrameReady += OnDepthFrame;
-            }
-
-            _sensor.Start();
-            Console.WriteLine("Kinect iniciado. Enviando pose a 127.0.0.1:" + PosePort + ". Ctrl+C para salir.");
-
-            if (_faceEnabled)
-            {
-                try
-                {
-                    ColorCameraSettings camera = _sensor.ColorStream.CameraSettings;
-
-                    Console.WriteLine(string.Format(
-                        "Camara: ganancia {0:F1}-{1:F1}, exposicion {2:F0}-{3:F0}",
-                        camera.MinGain,
-                        camera.MaxGain,
-                        camera.MinExposureTime,
-                        camera.MaxExposureTime));
-
-                    camera.AutoExposure = false;
-                    camera.ExposureTime = camera.MaxExposureTime;
-                    camera.Gain = camera.MaxGain;
-                    camera.Brightness = camera.MaxBrightness;
-                    camera.Contrast = camera.MaxContrast;
-                    camera.Gamma = camera.MaxGamma;
-
-                    Console.WriteLine("Camara en manual: ganancia y exposicion al maximo (penumbra).");
-                }
-                catch (Exception ex)
-                {
-                    Console.WriteLine("No se pudo ajustar la camara: " + ex.Message);
-                }
-            }
-
-            if (_faceEnabled)
-            {
-                try
-                {
-                    System.Threading.Thread.Sleep(500);
-                    _faceTracker = new FaceTracker(_sensor);
-                    Console.WriteLine("Face Tracking: activado.");
-                }
-                catch (Exception ex)
-                {
-                    _faceTracker = null;
-                    Console.WriteLine("Face Tracking no disponible: " + ex.Message);
-                }
-            }
-
-            while (true)
-            {
-                System.Threading.Thread.Sleep(1000);
-                Report();
-            }
-        }
-
-        /// <summary>
-        /// Modo infrarrojos: usa la API nativa (Kinect10.dll) para leer el flujo
-        /// IR y calcula la pose con Haar + LBF. Funciona a oscuras.
-        /// </summary>
-        private static int RunIr()
-        {
-            string bin = AppContext.BaseDirectory;
-            string cascade = System.IO.Path.Combine(bin, "haarcascade_frontalface_default.xml");
-            string facemark = System.IO.Path.Combine(bin, "lbfmodel.yaml");
-
-            if (!System.IO.File.Exists(cascade) || !System.IO.File.Exists(facemark))
-            {
-                Console.WriteLine("Faltan los modelos Haar/LBF junto al ejecutable.");
-                return 4;
-            }
-
-            var rgb = new RgbHeadPose(cascade, facemark, 640, 480);
-            rgb.SetFocal(_focalPx);
-            var ir = new NativeIr();
-            bool colorMode = false;
-
-            try
-            {
-                // El modo color sigue en pruebas: solo se usa con --color.
-                if (!_forceColor)
-                    throw new InvalidOperationException("color desactivado; se usa IR");
-
-                ir.Open(true);
-
-                byte[] probe = ir.GetColorFrame(1500);
-
-                if (probe != null)
-                {
-                    long sum = 0;
-
-                    for (var i = 0; i + 3 < probe.Length; i += 4)
-                        sum += probe[i] + probe[i + 1] + probe[i + 2];
-
-                    double mean = sum / (double)(640 * 480 * 3);
-                    colorMode = mean > 18;
-                    Console.WriteLine("Camara: brillo RGB " + mean.ToString("F0") + " -> " + (colorMode ? "COLOR" : "IR"));
-                }
-
-                if (!colorMode)
-                {
-                    ir.Close();
-                    ir.Open(false);
-                }
-            }
-            catch (Exception ex)
-            {
-                Console.WriteLine("Camara color no disponible: " + ex.Message);
-
-                try
-                {
-                    ir = new NativeIr();
-                    ir.Open(false);
-                    colorMode = false;
-                }
-                catch (Exception ex2)
-                {
-                    Console.WriteLine("IR nativo no disponible: " + ex2.Message);
-                    return 5;
-                }
-            }
-
-            Console.WriteLine("IR nativo abierto (640x480). Enviando pose a 127.0.0.1:" + PosePort + ".");
-
-            _ir = ir;
-            StartControlServer();
-
-            if (_previewEnabled || _previewSnapshotPath != null)
-                StartPreviewServer();
-
-            var gray = new byte[640 * 480];
-            var raw = new byte[640 * 480 * 2];
-            var depthRaw = new byte[640 * 480 * 2];
-            var colorRaw = new byte[640 * 480 * 4];
-            var depthMean = new float[640 * 480];
-            var depthVar = new float[640 * 480];
-            var depthValid = new byte[640 * 480];
-            var depthInit = false;
-            var lastReport = DateTime.UtcNow;
-            long frames = 0;
-            long poses = 0;
-
-            // Ventana de trabajo: solo se analiza el recorte alrededor de la
-            // cabeza (4 veces menos pixeles que el fotograma completo).
-            var roiX = 0;
-            var roiY = 0;
-            var roiW = 400;
-            var roiH = 300;
-            var lastDetectedAt = DateTime.MinValue;
-            var lastFaceCx = 320.0;
-            var lastFaceCy = 240.0;
-            var lastFaceWidth = 140.0;
-            var lastGoodX = 0.0;
-            var lastGoodY = 0.0;
-            var lastGoodAt = DateTime.MinValue;
-            var lastPoseAt = DateTime.MinValue;
-            var lastPoseX = 0.0;
-            var lastPoseY = 0.0;
-            var lastPoseZ = 0.0;
-            var lastPoseYaw = 0.0;
-            var lastPosePitch = 0.0;
-            var lastPoseRoll = 0.0;
-            var lastGoodX_hold = 320.0;
-            var lastGoodY_hold = 240.0;
-
-            while (!_quitRequested)
-            {
-                byte[] frame = ir.GetFrame(100);
-
-                if (frame == null)
-                    continue;
-
-                frames++;
-
-                if (colorMode)
-                {
-                    // Camara RGB: BGRA -> gris para detectar la cara.
-                    using (var bgra = new OpenCvSharp.Mat(480, 640, OpenCvSharp.MatType.CV_8UC4))
-                    using (var grayMat = new OpenCvSharp.Mat())
-                    {
-                        System.Runtime.InteropServices.Marshal.Copy(frame, 0, bgra.Data, frame.Length);
-                        OpenCvSharp.Cv2.CvtColor(bgra, grayMat, OpenCvSharp.ColorConversionCodes.BGRA2GRAY);
-                        System.Runtime.InteropServices.Marshal.Copy(grayMat.Data, gray, 0, gray.Length);
-                    }
-                }
-                else
-                {
-                    Buffer.BlockCopy(frame, 0, raw, 0, Math.Min(frame.Length, raw.Length));
-                }
-
-                int min = int.MaxValue;
-                int max = 0;
-
-                for (var i = 0; i < gray.Length && !colorMode; i++)
-                {
-                    int value = raw[i * 2] | (raw[i * 2 + 1] << 8);
-
-                    if (value < min) min = value;
-                    if (value > max) max = value;
-                }
-
-                if (max > min)
-                {
-                    double scale = 255.0 / (max - min);
-
-                    for (var i = 0; i < gray.Length; i++)
-                    {
-                        int value = raw[i * 2] | (raw[i * 2 + 1] << 8);
-                        int normalized = (int)((value - min) * scale);
-
-                        if (normalized < 0) normalized = 0;
-                        if (normalized > 255) normalized = 255;
-
-                        gray[i] = (byte)normalized;
-                    }
-
-                    if (_irSnapshotPath != null)
-                    {
-                        try
-                        {
-                            SaveGrayPng(gray, 640, 480, _irSnapshotPath);
-                            Console.WriteLine("IR: guardado " + _irSnapshotPath);
-                        }
-                        catch (Exception ex)
-                        {
-                            Console.WriteLine("IR: no se pudo guardar el snapshot: " + ex.Message);
-                        }
-
-                        _irSnapshotPath = null;
-                    }
-
-                    double px = 0, py = 0, pz = 0, yaw = 0, pitch = 0, roll = 0;
-                    bool detected = false;
-
-                    // La profundidad localiza la cabeza con cualquier luz.
-                    int headX = 0, headY = 0, headW = 0, headH = 0, headMm = 0;
-                    bool depthOk = false;
-
-                    if (ir.HasDepth)
-                    {
-                        byte[] depthFrame = ir.GetDepthFrame(0);
-
-                        if (depthFrame != null)
-                            Buffer.BlockCopy(depthFrame, 0, depthRaw, 0, Math.Min(depthFrame.Length, depthRaw.Length));
-
-                        UpdateDepthNoise(depthRaw, depthMean, depthVar, depthValid, ref depthInit);
-                        depthOk = FindHeadBox(depthRaw, depthValid, out headX, out headY, out headW, out headH, out headMm);
-                    }
-
-                    try
-                    {
-                        if (depthOk)
-                        {
-                            detected = rgb.TryEstimateGrayRoi(gray, headX, headY, headW, headH,
-                                out px, out py, out pz, out yaw, out pitch, out roll);
-
-                            if (!detected)
-                            {
-                                // Segundo intento con la ventana un poco mas grande.
-                                int marginX = Math.Max(0, headX - headW / 4);
-                                int marginY = Math.Max(0, headY - headH / 4);
-                                int marginW = Math.Min(640 - marginX, headW + headW / 2);
-                                int marginH = Math.Min(480 - marginY, headH + headH / 2);
-
-                                detected = rgb.TryEstimateGrayRoi(gray, marginX, marginY, marginW, marginH,
-                                    out px, out py, out pz, out yaw, out pitch, out roll);
-                            }
-                        }
-
-                        if (!detected)
-                        {
-                            bool tracking = (DateTime.UtcNow - lastDetectedAt).TotalMilliseconds < 400;
-
-                            if (tracking)
-                            {
-                                detected = rgb.TryEstimateGrayRoi(gray, roiX, roiY, roiW, roiH,
-                                    out px, out py, out pz, out yaw, out pitch, out roll);
-                            }
-                            else
-                            {
-                                detected = rgb.TryEstimateGray(gray,
-                                    out px, out py, out pz, out yaw, out pitch, out roll);
-                            }
-                        }
-                    }
-                    catch (Exception)
-                    {
-                    }
-
-                    if (detected)
-                    {
-                        lastDetectedAt = DateTime.UtcNow;
-                        lastFaceCx = rgb.LastCenterX;
-                        lastFaceCy = rgb.LastCenterY;
-                        lastFaceWidth = rgb.LastFaceWidth;
-
-                        int window = (int)Math.Max(240, Math.Min(400, lastFaceWidth * 2.2));
-                        roiW = window;
-                        roiH = (int)(window * 0.75);
-                        roiX = (int)Math.Max(0, Math.Min(640 - roiW, lastFaceCx - roiW / 2.0));
-                        roiY = (int)Math.Max(0, Math.Min(480 - roiH, lastFaceCy - roiH / 2.0));
-
-                        poses++;
-
-                        // Con profundidad, la distancia es real; sin ella se
-                        // estima por el tamano de la cara (14 cm, focal 533).
-                        double zcm = depthOk && headMm > 400 && headMm < 4000
-                            ? headMm / 10.0
-                            : 533.0 * 14.0 / Math.Max(20.0, lastFaceWidth);
-
-                        double xcm = (lastFaceCx - 320.0) * zcm / 533.0;
-                        double ycm = (lastFaceCy - 240.0) * zcm / 533.0;
-
-                        if (detected)
-                        SendPoseAt(xcm, ycm, zcm, yaw, pitch, roll, true);
-                    }
-
-                    // Vista en vivo tambien sin deteccion: se manda la imagen sin
-                    // malla en vez de congelar la ultima con la malla vieja.
-                    if (PreviewWanted())
-                        ComposePreview(gray, colorMode ? frame : null, rgb, yaw, pitch, roll, detected);
-                }
-
-                if ((DateTime.UtcNow - lastReport).TotalSeconds >= 1)
-                {
-                    Console.WriteLine(string.Format("ir frames={0} poses={1}", frames, poses));
-                    frames = 0;
-                    poses = 0;
-                    lastReport = DateTime.UtcNow;
-                }
-            }
-
-            return 0;
+            return RunFreenect();
         }
 
         /// <summary>
@@ -1137,43 +644,6 @@ namespace Simtrack.Kinect
         {
             try
             {
-                if (_sensor != null)
-                {
-                    _sensor.Stop();
-                    _sensor.Dispose();
-                    _sensor = null;
-                }
-            }
-            catch
-            {
-            }
-
-            try
-            {
-                if (_faceTracker != null)
-                {
-                    _faceTracker.Dispose();
-                    _faceTracker = null;
-                }
-            }
-            catch
-            {
-            }
-
-            try
-            {
-                if (_ir != null)
-                {
-                    _ir.Close();
-                    _ir = null;
-                }
-            }
-            catch
-            {
-            }
-
-            try
-            {
                 if (_freenect != null)
                 {
                     _freenect.Dispose();
@@ -1282,18 +752,8 @@ namespace Simtrack.Kinect
 
             try
             {
-                if (_ir != null)
-                {
-                    current = _ir.GetAngle();
-                }
-                else if (_sensor != null)
-                {
-                    current = _sensor.ElevationAngle;
-                }
-                else if (_freenect != null)
-                {
+                if (_freenect != null)
                     current = (int)_freenect.GetTilt();
-                }
             }
             catch
             {
@@ -1306,11 +766,7 @@ namespace Simtrack.Kinect
 
             try
             {
-                if (_ir != null)
-                    _ir.SetAngle(target);
-                else if (_sensor != null)
-                    _sensor.ElevationAngle = target;
-                else if (_freenect != null)
+                if (_freenect != null)
                 {
                     _freenect.SetTilt(target);
                     _freenectAngle = target;
@@ -1432,7 +888,6 @@ namespace Simtrack.Kinect
             double lastX = 0, lastY = 0, lastZ = 150;
             double lastFaceCx = 0, lastFaceCy = 0;
             double lastErr = 0;
-            var hasFaceRef = false;
 
             Console.WriteLine("Freenect abierto (RGB/IR + profundidad). Enviando pose a 127.0.0.1:" + PosePort + ".");
 
@@ -1808,7 +1263,6 @@ namespace Simtrack.Kinect
                     lastZ = zcm;
                     lastFaceCx = pose.LastCenterX;
                     lastFaceCy = pose.LastCenterY;
-                    hasFaceRef = true;
                     pose.HintX = lastFaceCx;
                     pose.HintY = lastFaceCy;
 
@@ -1954,464 +1408,6 @@ namespace Simtrack.Kinect
 
             return mad < 90 ? "media" : "baja";
         }
-        private static void Report()
-        {
-            double seconds = (DateTime.UtcNow - _lastReport).TotalSeconds;
-
-            if (seconds <= 0)
-                return;
-
-            Console.WriteLine(string.Format(
-                "estado={0} poses={2} cara={3} fallos={4} rgb={9} ({5} Hz)",
-                _sensor == null ? "?" : _sensor.Status.ToString(),
-                _frames,
-                _poses,
-                _faceFrames,
-                _faceFailures,
-                (int)(_poses / seconds),
-                _positionOnly,
-                _roiNull,
-                _faceTries,
-                _rgbFrames));
-
-            _lastReport = DateTime.UtcNow;
-            _frames = 0;
-            _poses = 0;
-            _faceFrames = 0;
-            _faceFailures = 0;
-            _positionOnly = 0;
-            _roiNull = 0;
-            _faceTries = 0;
-            _rgbFrames = 0;
-        }
-
-        // MARK: esqueleto
-
-        private static void OnSkeletonFrame(object sender, SkeletonFrameReadyEventArgs e)
-        {
-            using (SkeletonFrame frame = e.OpenSkeletonFrame())
-            {
-                if (frame == null)
-                    return;
-
-                _frames++;
-
-                var skeletons = new Skeleton[frame.SkeletonArrayLength];
-                frame.CopySkeletonDataTo(skeletons);
-
-                Skeleton found = null;
-
-                foreach (Skeleton candidate in skeletons)
-                {
-                    if (candidate.TrackingState == SkeletonTrackingState.Tracked)
-                    {
-                        found = candidate;
-                        break;
-                    }
-
-                    if (candidate.TrackingState == SkeletonTrackingState.PositionOnly)
-                        _positionOnly++;
-                }
-
-                if (found == null)
-                    return;
-
-                if (_motorCollect)
-                    _motorScore++;
-
-                lock (Gate)
-                {
-                    _skeleton = found;
-                }
-
-                _lastSkeletonAt = DateTime.UtcNow;
-
-                Joint head = found.Joints[JointType.Head];
-
-                if (head.TrackingState == JointTrackingState.NotTracked)
-                    return;
-
-                // Sin cara (o si falla), se usa el hueso de la cabeza como respaldo.
-                if (_faceTracker == null || (DateTime.UtcNow - _lastFaceOk).TotalMilliseconds > 1000)
-                {
-                    double yaw;
-                    double pitch;
-                    double roll;
-                    BoneRotation(found, out yaw, out pitch, out roll);
-
-                    SendPose(head, yaw, pitch, roll);
-                }
-            }
-        }
-
-        // MARK: color / profundidad
-
-        private static void OnColorFrame(object sender, ColorImageFrameReadyEventArgs e)
-        {
-            using (ColorImageFrame frame = e.OpenColorImageFrame())
-            {
-                if (frame == null)
-                    return;
-
-                if (_colorPixels == null || _colorPixels.Length != frame.PixelDataLength)
-                    _colorPixels = new byte[frame.PixelDataLength];
-
-                frame.CopyPixelDataTo(_colorPixels);
-                _haveColor = true;
-
-                if (_rgb != null &&
-                    (DateTime.UtcNow - _lastSkeletonAt).TotalSeconds > 1.0 &&
-                    (DateTime.UtcNow - _lastRgbTry).TotalMilliseconds > 66)
-                {
-                    _lastRgbTry = DateTime.UtcNow;
-
-                    double rx = 0, ry = 0, rz = 0, rYaw = 0, rPitch = 0, rRoll = 0;
-
-                        bool detected = false;
-
-                        try
-                        {
-                            detected = _rgb.TryEstimate(_colorPixels, out rx, out ry, out rz, out rYaw, out rPitch, out rRoll);
-                        }
-                        catch (Exception)
-                        {
-                        }
-
-                        if (detected)
-                        {
-                            _rgbFrames++;
-                            _lastRgbOk = DateTime.UtcNow;
-                            _lastRgbYaw = rYaw;
-                            _lastRgbPitch = rPitch;
-                            _lastRgbRoll = rRoll;
-
-                            // Posicion a partir del centro de la cara y la
-                            // profundidad del Kinect (mas fiable que tvec).
-                            int px = (int)_rgb.LastCenterX;
-                            int py = (int)_rgb.LastCenterY;
-                            int depthMm = AverageDepth(px, py, 12);
-
-                            if (depthMm > 400 && depthMm < 4000)
-                            {
-                                double zcm = depthMm / 10.0;
-                                double xcm = (px - 320.0) * zcm / 533.0;
-                                double ycm = (py - 240.0) * zcm / 533.0;
-                                SendPoseAt(xcm, ycm, zcm, rYaw, rPitch, rRoll, true);
-                            }
-                            else
-                            {
-                                SendPoseAt(rx, ry, rz, rYaw, rPitch, rRoll, true);
-                            }
-                        }
-                        else if (_lastRgbOk != DateTime.MinValue &&
-                                 (DateTime.UtcNow - _lastRgbOk).TotalMilliseconds < 800)
-                        {
-                            // Sin deteccion en este frame: se mantiene la ultima
-                            // orientacion con la posicion actualizada por profundidad.
-                            int px = (int)_rgb.LastCenterX;
-                            int py = (int)_rgb.LastCenterY;
-                            int depthMm = AverageDepth(px, py, 12);
-
-                            if (depthMm > 400 && depthMm < 4000)
-                            {
-                                double zcm = depthMm / 10.0;
-                                double xcm = (px - 320.0) * zcm / 533.0;
-                                double ycm = (py - 240.0) * zcm / 533.0;
-                                SendPoseAt(xcm, ycm, zcm, _lastRgbYaw, _lastRgbPitch, _lastRgbRoll, true);
-                            }
-                        }
-                }
-
-                if (_snapshotPath != null && !_snapshotDone)
-                    SaveColor(frame, _colorPixels);
-
-            }
-        }
-
-        private static void OnDepthFrame(object sender, DepthImageFrameReadyEventArgs e)
-        {
-            using (DepthImageFrame frame = e.OpenDepthImageFrame())
-            {
-                if (frame == null)
-                    return;
-
-                _depthFrames++;
-
-                if (_depthPixels == null || _depthPixels.Length != frame.PixelDataLength)
-                    _depthPixels = new short[frame.PixelDataLength];
-
-                frame.CopyPixelDataTo(_depthPixels);
-                _haveDepth = true;
-
-                if (_facePathPending())
-                    SaveDepth(frame, _depthPixels);
-
-                if (_faceTracker != null)
-                    ProcessFace();
-            }
-        }
-
-        private static bool _facePathPending()
-        {
-            return _depthPath != null && !_depthDone;
-        }
-
-        // MARK: face tracking
-
-        private static void ProcessFace()
-        {
-            if (_faceTracker == null || !_haveColor || !_haveDepth)
-                return;
-
-            Skeleton skeleton;
-
-            lock (Gate)
-            {
-                skeleton = _skeleton;
-            }
-
-            // Un esqueleto viejo no vale: si hace mas de 1,5 s que no se ve,
-            // se pasa al modo de region de profundidad.
-            if (skeleton != null && (DateTime.UtcNow - _lastSkeletonAt).TotalSeconds > 1.5)
-                skeleton = null;
-
-            if (skeleton == null)
-            {
-                ProcessFaceByRegion();
-                return;
-            }
-
-            try
-            {
-                FaceTrackFrame frame = _faceTracker.Track(ColorFormat, _colorPixels, DepthFormat, _depthPixels, skeleton);
-
-                if (frame == null)
-                {
-                    _faceFailures++;
-                    return;
-                }
-
-                using (frame)
-                {
-                    if (!frame.TrackSuccessful)
-                    {
-                        _faceFailures++;
-                        return;
-                    }
-
-                    _faceFrames++;
-                    _lastFaceOk = DateTime.UtcNow;
-
-                    Vector3DF rotation = frame.Rotation;
-
-                    double pitch = rotation.X * 180.0 / Math.PI;
-                    double yaw = rotation.Y * 180.0 / Math.PI;
-                    double roll = rotation.Z * 180.0 / Math.PI;
-
-                    Joint head = skeleton.Joints[JointType.Head];
-                    SendPose(head, yaw, pitch, roll);
-                }
-            }
-            catch (Exception)
-            {
-                // El FaceTracker nativo puede lanzar si no soporta el sensor;
-                // se cuenta como fallo y se usa el respaldo del hueso.
-                _faceFailures++;
-                _lastFaceOk = DateTime.MinValue;
-            }
-        }
-
-        /// <summary>
-        /// Sin esqueleto (solo se ve del esternon para arriba) se localiza la
-        /// cabeza en la profundidad y se le pasa esa zona al FaceTracker.
-        /// </summary>
-        private static void ProcessFaceByRegion()
-        {
-            int width = 640;
-            int height = 480;
-
-            Rect? roi = ComputeHeadRegion(width, height);
-
-            if (roi == null)
-            {
-                _roiNull++;
-                return;
-            }
-
-            _faceTries++;
-
-            if ((DateTime.UtcNow - _lastRoiLog).TotalSeconds > 1.5)
-            {
-                _lastRoiLog = DateTime.UtcNow;
-                Console.WriteLine(string.Format("ROI cara x={0} y={1} w={2} h={3}", roi.Value.Left, roi.Value.Top, roi.Value.Width, roi.Value.Height));
-            }
-
-            try
-            {
-                FaceTrackFrame frame = _faceTracker.Track(ColorFormat, _colorPixels, DepthFormat, _depthPixels, roi.Value);
-
-                if (frame == null)
-                {
-                    _faceFailures++;
-                    return;
-                }
-
-                using (frame)
-                {
-                    if (!frame.TrackSuccessful)
-                    {
-                        _faceFailures++;
-                        return;
-                    }
-
-                    _faceFrames++;
-                    _lastFaceOk = DateTime.UtcNow;
-
-                    Vector3DF rotation = frame.Rotation;
-                    Vector3DF translation = frame.Translation;
-
-                    double pitch = rotation.X * 180.0 / Math.PI;
-                    double yaw = rotation.Y * 180.0 / Math.PI;
-                    double roll = rotation.Z * 180.0 / Math.PI;
-
-                    SendPoseAt(translation.X * 100.0, translation.Y * 100.0, translation.Z * 100.0, yaw, pitch, roll, true);
-                }
-            }
-            catch (Exception)
-            {
-                _faceFailures++;
-                _lastFaceOk = DateTime.MinValue;
-            }
-        }
-
-        private static Rect? ComputeHeadRegion(int width, int height)
-        {
-            short[] depth = _depthPixels;
-
-            if (depth == null || depth.Length < width * height)
-                return null;
-
-            int minX = width, maxX = -1, minY = height, maxY = -1;
-
-            for (var y = 0; y < height; y += 2)
-            {
-                for (var x = 0; x < width; x += 2)
-                {
-                    int millimeters = depth[y * width + x] >> 3;
-
-                    if (millimeters < 450 || millimeters > 2600)
-                        continue;
-
-                    if (x < minX) minX = x;
-                    if (x > maxX) maxX = x;
-                    if (y < minY) minY = y;
-                    if (y > maxY) maxY = y;
-                }
-            }
-
-            if (maxX < 0 || maxY < 0)
-                return null;
-
-            int bodyWidth = maxX - minX;
-            int bodyHeight = maxY - minY;
-
-            if (bodyHeight < 40 || bodyWidth < 40)
-                return null;
-
-            int centerX = (minX + maxX) / 2;
-            int headWidth = Math.Max(90, (int)(bodyWidth * 0.55));
-            int headHeight = Math.Max(70, (int)(bodyHeight * 0.45));
-
-            int x0 = Math.Max(0, centerX - headWidth / 2);
-            int y0 = Math.Max(0, minY - 15);
-
-            headWidth = Math.Min(headWidth, width - x0);
-            headHeight = Math.Min(headHeight, height - y0);
-
-            if (headWidth < 40 || headHeight < 40)
-                return null;
-
-            // Kinect usa Rect(izquierda, arriba, derecha, abajo).
-            return new Rect(x0, y0, x0 + headWidth, y0 + headHeight);
-        }
-        private static void BoneRotation(Skeleton skeleton, out double yaw, out double pitch, out double roll)
-        {
-            yaw = 0;
-            pitch = 0;
-            roll = 0;
-
-            BoneOrientationCollection orientations = skeleton.BoneOrientations;
-
-            if (orientations == null || orientations.Count == 0)
-                return;
-
-            Matrix4 rotation = orientations[JointType.Head].AbsoluteRotation.Matrix;
-
-            var current = new double[]
-            {
-                rotation.M11, rotation.M12, rotation.M13,
-                rotation.M21, rotation.M22, rotation.M23,
-                rotation.M31, rotation.M32, rotation.M33
-            };
-
-            if (_baseBoneMatrix == null)
-                _baseBoneMatrix = current;
-
-            var relative = new double[9];
-
-            for (var row = 0; row < 3; row++)
-            {
-                for (var col = 0; col < 3; col++)
-                {
-                    double sum = 0;
-
-                    for (var k = 0; k < 3; k++)
-                        sum += _baseBoneMatrix[k * 3 + row] * current[k * 3 + col];
-
-                    relative[row * 3 + col] = sum;
-                }
-            }
-
-            yaw = Math.Atan2(relative[3], relative[0]) * 180.0 / Math.PI;
-            pitch = Math.Asin(Clamp(-relative[6], -1, 1)) * 180.0 / Math.PI;
-            roll = Math.Atan2(relative[7], relative[8]) * 180.0 / Math.PI;
-        }
-
-        // MARK: envio
-
-        private static void SendPose(Joint head, double yaw, double pitch, double roll)
-        {
-            SendPoseAt(head.Position.X * 100.0, head.Position.Y * 100.0, head.Position.Z * 100.0, yaw, pitch, roll);
-        }
-
-        private static int AverageDepth(int px, int py, int radius)
-        {
-            if (_depthPixels == null)
-                return 0;
-
-            long sum = 0;
-            int count = 0;
-
-            for (int y = py - radius; y <= py + radius; y++)
-            {
-                for (int x = px - radius; x <= px + radius; x++)
-                {
-                    if (x < 0 || y < 0 || x >= 640 || y >= 480)
-                        continue;
-
-                    int mm = _depthPixels[y * 640 + x] >> 3;
-
-                    if (mm > 400 && mm < 4000)
-                    {
-                        sum += mm;
-                        count++;
-                    }
-                }
-            }
-
-            return count == 0 ? 0 : (int)(sum / count);
-        }
-
         /// <summary>
         /// Pasa la pose de la camara a la referencia de la pantalla cuando el
         /// motor esta inclinado t grados (positivo = camara hacia arriba):
@@ -2549,212 +1545,6 @@ namespace Simtrack.Kinect
             while (angle > 180) angle -= 360;
             while (angle < -180) angle += 360;
             return angle;
-        }
-
-        // MARK: utilidades
-
-        private static void SaveColor(ColorImageFrame frame, byte[] pixels)
-        {
-            try
-            {
-                int width = frame.Width;
-                int height = frame.Height;
-
-                using (var bitmap = new Bitmap(width, height, PixelFormat.Format32bppRgb))
-                {
-                    BitmapData data = bitmap.LockBits(new Rectangle(0, 0, width, height), ImageLockMode.WriteOnly, PixelFormat.Format32bppRgb);
-                    var line = new byte[width * 4];
-
-                    try
-                    {
-                        for (var y2 = 0; y2 < height; y2++)
-                        {
-                            Buffer.BlockCopy(pixels, y2 * width * 4, line, 0, width * 4);
-
-                            for (var x2 = 0; x2 < width; x2++)
-                            {
-                                byte r = line[x2 * 4];
-                                line[x2 * 4] = line[x2 * 4 + 2];
-                                line[x2 * 4 + 2] = r;
-                            }
-
-                            IntPtr destination = new IntPtr(data.Scan0.ToInt64() + (long)y2 * data.Stride);
-                            System.Runtime.InteropServices.Marshal.Copy(line, 0, destination, line.Length);
-                        }
-                    }
-                    finally
-                    {
-                        bitmap.UnlockBits(data);
-                    }
-
-                    bitmap.Save(_snapshotPath, ImageFormat.Png);
-                    _snapshotDone = true;
-                    Console.WriteLine("Snapshot guardado en " + _snapshotPath);
-                }
-            }
-            catch (Exception ex)
-            {
-                Console.WriteLine("No se pudo guardar la imagen: " + ex.Message);
-                _snapshotDone = true;
-            }
-        }
-
-        private static void SaveDepth(DepthImageFrame frame, short[] pixels)
-        {
-            try
-            {
-                int width = frame.Width;
-                int height = frame.Height;
-
-                using (var bitmap = new Bitmap(width, height, PixelFormat.Format24bppRgb))
-                {
-                    BitmapData data = bitmap.LockBits(new Rectangle(0, 0, width, height), ImageLockMode.WriteOnly, PixelFormat.Format24bppRgb);
-                    var line = new byte[width * 3];
-
-                    try
-                    {
-                        for (var y2 = 0; y2 < height; y2++)
-                        {
-                            for (var x2 = 0; x2 < width; x2++)
-                            {
-                                int millimeters = pixels[y2 * width + x2] >> 3;
-                                byte gray = 0;
-
-                                if (millimeters > 0)
-                                {
-                                    int value = 255 - (millimeters - 400) * 255 / 2600;
-                                    if (value < 0) value = 0;
-                                    if (value > 255) value = 255;
-                                    gray = (byte)value;
-                                }
-
-                                line[x2 * 3] = gray;
-                                line[x2 * 3 + 1] = gray;
-                                line[x2 * 3 + 2] = gray;
-                            }
-
-                            IntPtr destination = new IntPtr(data.Scan0.ToInt64() + (long)y2 * data.Stride);
-                            System.Runtime.InteropServices.Marshal.Copy(line, 0, destination, line.Length);
-                        }
-                    }
-                    finally
-                    {
-                        bitmap.UnlockBits(data);
-                    }
-
-                    bitmap.Save(_depthPath, ImageFormat.Png);
-                    _depthDone = true;
-                    Console.WriteLine("Profundidad guardada en " + _depthPath);
-                }
-            }
-            catch (Exception ex)
-            {
-                Console.WriteLine("No se pudo guardar la profundidad: " + ex.Message);
-                _depthDone = true;
-            }
-        }
-
-        private static int MotorCalibrate()
-        {
-            Console.WriteLine("Calibrando motor del Kinect (barrido de inclinacion)...");
-
-            _sensor.SkeletonStream.TrackingMode = SkeletonTrackingMode.Seated;
-            _sensor.SkeletonStream.Enable();
-
-            try
-            {
-                _sensor.Start();
-                System.Threading.Thread.Sleep(1800);
-            }
-            catch (Exception ex)
-            {
-                Console.WriteLine("No se pudo arrancar el sensor: " + ex.Message);
-                return 3;
-            }
-
-            int startAngle = 0;
-
-            try
-            {
-                startAngle = _sensor.ElevationAngle;
-            }
-            catch
-            {
-            }
-
-            int[] angles = { -25, -20, -15, -10, -5, 0, 5, 10, 15, 20 };
-            int bestAngle = startAngle;
-            int bestScore = -1;
-
-            foreach (int angle in angles)
-            {
-                try
-                {
-                    _sensor.ElevationAngle = angle;
-                }
-                catch (Exception ex)
-                {
-                    Console.WriteLine("Angulo " + angle + ": no se pudo mover (" + ex.Message + ")");
-                    continue;
-                }
-
-                System.Threading.Thread.Sleep(1100);
-
-                _motorScore = 0;
-                _motorCollect = true;
-                System.Threading.Thread.Sleep(1100);
-                _motorCollect = false;
-
-                Console.WriteLine("Angulo " + angle + ": esqueletos " + _motorScore);
-
-                if (_motorScore > bestScore)
-                {
-                    bestScore = _motorScore;
-                    bestAngle = angle;
-                }
-            }
-
-            try
-            {
-                // Si no ha visto a nadie, se deja el sensor como estaba.
-                _sensor.ElevationAngle = bestScore > 0 ? bestAngle : startAngle;
-                System.Threading.Thread.Sleep(900);
-            }
-            catch
-            {
-            }
-
-            Console.WriteLine("MOTOR_OK angulo=" + bestAngle + " esqueletos=" + bestScore);
-
-            try
-            {
-                _sensor.Stop();
-            }
-            catch
-            {
-            }
-
-            return bestScore > 0 ? 0 : 2;
-        }
-        private static int SetElevation(int degrees)
-        {
-            int target = Math.Max(-27, Math.Min(27, degrees));
-
-            try
-            {
-                _sensor.Start();
-                System.Threading.Thread.Sleep(1500);
-                _sensor.ElevationAngle = target;
-                System.Threading.Thread.Sleep(1200);
-                Console.WriteLine("Angulo de inclinacion: " + _sensor.ElevationAngle + " grados (pedido " + target + ").");
-                _sensor.Stop();
-                return 0;
-            }
-            catch (Exception ex)
-            {
-                Console.WriteLine("No se pudo ajustar el motor: " + ex.Message);
-                return 2;
-            }
         }
 
         private static double Clamp(double value, double min, double max)
