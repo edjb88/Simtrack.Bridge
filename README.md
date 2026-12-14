@@ -119,7 +119,11 @@ software del controlador" → Acción → Buscar cambios de hardware.
   >1 = más fino en movimientos pequeños) y **zona muerta** de giro por eje en
   grados.
 - Suavizado de rotación y posición, **predicción de salida** (0-120 ms, acotada
-  por velocidad) e inversión de los 6 ejes.
+  por velocidad), **confianza mínima** (0-100 %: por debajo se mantiene la última
+  pose) e inversión de los 6 ejes.
+- **Salida UDP opcional** (casilla "Enviar pose", puerto 4252): paquete de 48 B
+  con X/Y/Z en cm y yaw/pitch/roll en grados, a ~120 Hz; para OpenTrack u otras
+  apps. **Recentrado rápido**: solo giro, solo posición o total.
 - Unidades del tracker externo (UDP 4247): metros/cm y radianes/grados.
 - **Perfiles por juego**: se guardan como JSON en `%LocalAppData%\Simtrack\profiles`
   y se cargan con un clic.
@@ -361,6 +365,7 @@ libfreenect/libusb).
 ## Formato del tracker externo (4247)
 
 48 bytes = 6 `double` little-endian, el paquete de OpenTrack: X, Y, Z y
-Yaw/Pitch/Roll. Las unidades son ajustes explícitos (`ExternalPositionUnit`
+Yaw/Pitch/Roll. La **salida UDP** opcional (puerto 4252, desactivada por
+defecto) usa el mismo paquete, en cm y grados. Las unidades son ajustes explícitos (`ExternalPositionUnit`
 `m`/`cm`, `ExternalAngleUnit` `rad`/`deg`; por defecto metros y radianes) y el
 receptor escucha solo en 127.0.0.1.

@@ -21,7 +21,7 @@ Hecho = implementado y compilado; probado cuando se indica.
 | 4.2 PnP unificado + gate de reproyección | **Probado, sin cambio de salida**: PnP ponderado en paralelo + grabación de landmarks + `Compare-Pnp.ps1`; el ponderado sale peor (ruido yaw 8,61° vs 3,02° 2D; pitch/roll 2,06/2,21° vs 1,68/1,66°) y no sustituye la salida. Gate err>9 ya existía; añadido warm-start con reinicio frío tras >300 ms. |
 | 4.3 Filtrado por cuaterniones / filtros | **Hecho (parcial)**: filtro adaptativo en cuaterniones (slerp + One Euro) por defecto, con Euler disponible (`--rotfilter=euler`); medido (ruido equivalente, correlacion igual o mejor) y tests; faltan One Euro en landmarks, estabilidad en micro-movimientos y zona neutra/asimetrica. |
 | 4.4 Calibración con profundidad | **Hecho (parcial)**: focal automática con profundidad y malla (`--auto-focal`, persistida en `focal_auto.txt`, medido ~501-515 px), tilt del motor corregido (grados + convención; con tests), aviso de distancia 80-150 cm en PROBAR y DIAGNÓSTICO; faltan pivote, offset de cámara y calibración neutral persistente. |
-| 4.5 Salida y continuidad | Parcial: predicción y calidad en PROBAR; falta salida UDP OpenTrack, umbral de confianza como slider y quick views. |
+| 4.5 Salida y continuidad | **Hecho (parcial)**: salida UDP 48 B opcional (~111 Hz medida), umbral de confianza como slider (`MinQuality`, mantiene la última pose), continuidad por descarte y recentrado rápido por grupo (giro/posición) con tests; faltan vistas guardadas tipo Snap View y hotkeys. |
 | 4.6 Clip reflectante pasivo con IR | Pendiente (primero el experimento de blobs). |
 | 4.7 Modelo de landmarks ONNX | Pendiente (tras 4.1). |
 | 4.8 Robustez de sesión larga (soak test) | Pendiente. |

@@ -59,6 +59,13 @@ public sealed class BridgeService : IDisposable
     private DateTime _poseRateWindowStart = DateTime.UtcNow;
     private PoseSample _lastEmittedPose;
 
+    // Salida UDP opcional (paquete de 48 B, cm y grados), 4.5.
+    private UdpPoseSender? _udpOutput;
+    private string? _udpOutputHost;
+    private int _udpOutputPort;
+    private DateTime _lastUdpOutput = DateTime.MinValue;
+    private bool _udpOutputErrorLogged;
+
 
     public BridgeService()
     {
@@ -372,14 +379,29 @@ public sealed class BridgeService : IDisposable
         Log("Motor de salida detenido.");
     }
 
-    public void Recenter(string origin = "Windows")
+    public void Recenter(string origin = "Windows", bool position = true, bool rotation = true)
     {
-        _fusionKinect.Recenter();
-        _fusionExternal.Recenter();
+        // Recentrado completo o rapido por grupo (posicion / giro).
+        if (position && rotation)
+        {
+            _fusionKinect.Recenter();
+            _fusionExternal.Recenter();
+        }
+        else if (position)
+        {
+            _fusionKinect.RecenterPosition();
+            _fusionExternal.RecenterPosition();
+        }
+        else if (rotation)
+        {
+            _fusionKinect.RecenterRotation();
+            _fusionExternal.RecenterRotation();
+        }
 
         PoseSample pose = ActiveFusion.CurrentPose;
-        CommandReceived?.Invoke($"Recentrado desde {origin} · {DateTime.Now:HH:mm:ss}");
-        Log($"Recentrado ({origin}): " +
+        string what = position && rotation ? "" : position ? " (posición)" : " (giro)";
+        CommandReceived?.Invoke($"Recentrado{what} desde {origin} · {DateTime.Now:HH:mm:ss}");
+        Log($"Recentrado{what} ({origin}): " +
             $"X {pose.X:F1} cm, Y {pose.Y:F1} cm, Z {pose.Z:F1} cm, " +
             $"Yaw {pose.Yaw * 180 / Math.PI:F1}°, " +
             $"Pitch {pose.Pitch * 180 / Math.PI:F1}°, " +
@@ -634,6 +656,7 @@ public sealed class BridgeService : IDisposable
 
                 _writer.Write(pose, ActiveFusion.RawPose);
                 _lastEmittedPose = pose;
+                SendUdpOutput(pose);
 
                 // Latencia de punta a punta: captura del frame -> memoria de FreeTrack.
                 if (pose.CaptureAt is DateTime capturaPose)
@@ -756,6 +779,48 @@ public sealed class BridgeService : IDisposable
         }
     }
 
+    private void SendUdpOutput(PoseSample pose)
+    {
+        PoseSettings s = Settings;
+
+        if (!s.UdpOutputEnabled)
+            return;
+
+        DateTime now = DateTime.UtcNow;
+
+        // El bucle escribe a ~220 Hz; la salida UDP se limita a ~120 Hz.
+        if ((now - _lastUdpOutput).TotalMilliseconds < 8.0)
+            return;
+
+        _lastUdpOutput = now;
+
+        try
+        {
+            if (_udpOutput is null || _udpOutputHost != s.UdpOutputHost || _udpOutputPort != s.UdpOutputPort)
+            {
+                _udpOutput?.Dispose();
+                _udpOutput = new UdpPoseSender(s.UdpOutputHost, s.UdpOutputPort);
+                _udpOutputHost = s.UdpOutputHost;
+                _udpOutputPort = s.UdpOutputPort;
+                _udpOutputErrorLogged = false;
+            }
+
+            _udpOutput.Send(pose.X, pose.Y, pose.Z,
+                pose.Yaw * 180.0 / Math.PI, pose.Pitch * 180.0 / Math.PI, pose.Roll * 180.0 / Math.PI);
+        }
+        catch (Exception ex)
+        {
+            if (!_udpOutputErrorLogged)
+            {
+                _udpOutputErrorLogged = true;
+                Log("Salida UDP: " + ex.Message);
+            }
+
+            _udpOutput?.Dispose();
+            _udpOutput = null;
+        }
+    }
+
     private static void CopySettings(PoseSettings from, PoseSettings to)
     {
         to.InvertX = from.InvertX;
@@ -781,6 +846,10 @@ public sealed class BridgeService : IDisposable
         to.PredictionMs = from.PredictionMs;
         to.FocalPx = from.FocalPx;
         to.FocalAuto = from.FocalAuto;
+        to.MinQuality = from.MinQuality;
+        to.UdpOutputEnabled = from.UdpOutputEnabled;
+        to.UdpOutputHost = from.UdpOutputHost;
+        to.UdpOutputPort = from.UdpOutputPort;
         to.ExternalPositionUnit = from.ExternalPositionUnit;
         to.ExternalAngleUnit = from.ExternalAngleUnit;
         to.KinectCamera = from.KinectCamera;
@@ -894,6 +963,8 @@ private void OpenCsv()
     {
         Stop();
         StopKinectHost();
+        _udpOutput?.Dispose();
+        _udpOutput = null;
         _telemetry.Dispose();
         _kinect.Dispose();
         _external.Dispose();
