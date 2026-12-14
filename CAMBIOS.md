@@ -14,7 +14,7 @@ Hecho = implementado y compilado; probado cuando se indica.
 | 1.5 `.gitignore` | **Hecho**: reducido a ~25 líneas. |
 | 1.6 Binarios NPClient | Parcial: `build.sh` documenta la regeneración; falta comparar exports en CI. |
 | 2.1–2.3 Instalador mínimo, payload con lista blanca, tamaño | **Hecho**: fuera Kinect Runtime; payload con lista blanca y comprobación que falla si sobra/falta algo; tamaño medido en la PR. |
-| 3.1 Host Kinect en CI | Pendiente (ya desbloqueado; siguiente PR). |
+| 3.1 Host Kinect en CI | **Hecho**: job `host` en `build.yml` (Get-Deps + Build-Kinect, sin SDK). |
 | 3.2 Host a .NET moderno | Evaluado: se mantiene net48/csc (OpenCvSharp sin paquetes extra y System.Drawing ya presente); migrar exigiría NuGet de System.Drawing.Common y más cambios. |
 | 3.3 Release reproducible | Pendiente. |
 | 4.1 Telemetría por etapas y banco de regresión | Pendiente. |

@@ -247,9 +247,9 @@ El puente NPClient (DLL de 64 y 32 bits) se compila con MSYS2: ver
 `tools\NPClientShim\build.sh`; las DLL ya compiladas van en `Simtrack.App\TrackIR`.
 
 `Simtrack.Kinect\Simtrack.Kinect.csproj` permite abrir/compilar el host desde
-Visual Studio con `deps\lib` poblado; no entra en la solución ni en la CI
-porque es .NET Framework 4.8 (csc) con `freenect.dll`/`libusb` no
-redistribuidos. Tests: `dotnet run --project Simtrack.Tests`.
+Visual Studio con `deps\lib` poblado; no entra en la solución, pero la CI
+compila el host con `Build-Kinect.ps1` en el job `host` (sin `freenect.dll`/
+`libusb`, que no se descargan). Tests: `dotnet run --project Simtrack.Tests`.
 
 
 ## Calidad y frecuencia real

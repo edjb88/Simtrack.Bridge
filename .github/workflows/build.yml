@@ -18,6 +18,21 @@ jobs:
       - name: Run tests
         run: dotnet run --project Simtrack.Tests/Simtrack.Tests.csproj -c Release --no-build
 
+  # El host del Kinect (.NET Framework 4.8, csc) no necesita SDK de Microsoft:
+  # se descargan OpenCV/modelos/System.* y se compila con Build-Kinect.ps1.
+  # freenect.dll y libusb-1.0.dll no se pueden descargar aqui; el script avisa
+  # y la compilacion sirve igualmente como chequeo.
+  host:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Dependencias del host
+        shell: pwsh
+        run: ./tools/Get-Deps.ps1
+      - name: Compilar host
+        shell: pwsh
+        run: ./tools/Build-Kinect.ps1
+
   # Cada arquitectura en su propio entorno MSYS2: el gcc de 32 bits
   # (MINGW32) no se puede invocar desde el shell UCRT64, que era lo que
   # hacia fallar este job desde que se creo.
