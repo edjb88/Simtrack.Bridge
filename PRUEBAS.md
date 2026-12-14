@@ -274,3 +274,50 @@ modelo anade 28 MB, su licencia de datos no es clara y sustituir LBF obligaria
 a validar IR, donde sale peor. **No se adopta**: se mantiene LBF (compartido
 RGB/IR, ~2 ms). Queda `--dump-frames` y el script para repetir la evaluacion con
 otros modelos (p. ej. PFLD 68, 112x112) o con verdad de referencia.
+
+## 11. Robustez de sesion larga (4.8)
+
+**Cambios.**
+
+- **Watchdog**: si el proceso del host se cierra se reinicia (ya existia, cada 5 s
+  con recentrado). Ahora tambien se reinicia si sigue vivo pero deja de mandar
+  telemetria (que llega cada segundo aunque no haya cara) durante mas de 10 s;
+  espera minima de 60 s entre reinicios y recentrado despues. Solo actua si
+  alguna vez se recibio telemetria (no molesta a hosts antiguos).
+- **Rotacion de registros**: `kinect.log` pasa a `kinect.log.old` al superar
+  2 MB (comprobacion cada 30 s; `--log-max` lo cambia); `latency.log` rota a
+  1 MB en cada append; `poses.csv` rota a 10 MB tambien en caliente (cada 500
+  filas), no solo al arrancar.
+- **Script**: `tools/Test-Soak.ps1 -Minutes N` arranca la app, muestrea cada
+  15 s memoria de trabajo/privada, handles, CPU y PID del host (para contar
+  reinicios) y los tamanos de los ficheros; deja un CSV y un resumen.
+
+**Pruebas puntuales** (host y app publicados con los cambios):
+
+| Prueba | Resultado |
+| --- | --- |
+| Rotacion `kinect.log` | host con `--log-max=3000`, 40 s: `kinect.log.old` 8095 B y log nuevo 2075 B |
+| Rotacion `latency.log` | prefijado a 1,1 MB: rotado en el primer append (nuevo 117 B) |
+| Rotacion `poses.csv` | prefijado a 9,95 MB: en caliente paso a `poses.csv.old` (10.497.320 B) y nuevo con cabecera de 22 columnas |
+| Watchdog por cierre | host matado: nuevo PID en menos de 10 s (24960 -> 26464), app viva |
+| Watchdog por cuelgue | host suspendido (`NtSuspendProcess`): nuevo PID a los ~25-30 s (26464 -> 21032), app viva y telemetria reanudada |
+
+**Soak de 9,8 min** (40 muestras, app + host publicados, RGB, cara presente):
+
+| Metrica | Inicio | 1 min | Fin | Minimo | Maximo |
+| --- | --- | --- | --- | --- | --- |
+| App working set (MB) | 170,6 | 206,7 | 211,3 | 170,6 | 214,2 |
+| App privada (MB) | 108,4 | 142,6 | 146,5 | 108,4 | 149,1 |
+| App handles | 1012 | 1011 | 981 | 978 | 1014 |
+| Host working set (MB) | 98,7 | 103,1 | 105,2 | 98,7 | 106,7 |
+| Host privada (MB) | 159,8 | 164,1 | 169,2 | 159,6 | 170,7 |
+| Host handles | 470 | 474 | 474 | 470 | 479 |
+
+Reinicios del host: **0**. Tras el calentamiento (1 min) la memoria sube ~4-5 MB
+en 9 min y los handles quedan planos (ruido de GC). Crecimiento de ficheros:
+`poses.csv` ~16 MB/h (rota cada ~40 min), `kinect.log` ~0,9 MB/h (rota cada
+~2 h) y `latency.log` ~18 KB/h; con la rotacion ninguna sesion llena el disco.
+
+Nota: la app se calienta en el primer minuto (JIT + modelos + UI); la comparacion
+util es de 1 min al final. El host consume ~1,7 nucleos (OpenCV/LBF + preview)
+y la app ~17 s de CPU en 10 min.

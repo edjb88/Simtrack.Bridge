@@ -24,7 +24,7 @@ Hecho = implementado y compilado; probado cuando se indica.
 | 4.5 Salida y continuidad | **Hecho (parcial)**: salida UDP 48 B opcional (~111 Hz medida), umbral de confianza como slider (`MinQuality`, mantiene la última pose), continuidad por descarte y recentrado rápido por grupo (giro/posición) con tests; faltan vistas guardadas tipo Snap View y hotkeys. |
 | 4.6 Clip reflectante pasivo con IR | **Experimento instrumentado**: detector de blobs IR (`--ir-markers`) + `--markerlog` + `Analyze-Markers.ps1` + `--ir-video` fijo + dump IR; baseline sin clip (811 frames: 48 % con >=1 destello pequeno, 0,2 % con >=4) y protocolo; falta la prueba con clip fisico y, si procede, estimar la pose con los marcadores. |
 | 4.7 Modelo de landmarks ONNX | **Evaluado, no adoptado**: modelo de 68 puntos de yinguobing (28 MB) frente a LBF; OCV DNN 4.9 lo ejecuta, pero el ruido no mejora (peor en IR), los puntos difieren ~20 % y la licencia y el tamano no compensan. Se mantiene LBF; quedan `--dump-frames` (host) y `tools/Evaluate-OnnxLandmarks.py` para futuras pruebas. |
-| 4.8 Robustez de sesión larga (soak test) | Pendiente. |
+| 4.8 Robustez de sesión larga (soak test) | **Hecho**: logs con rotación (`kinect.log` 2 MB, `latency.log` 1 MB, `poses.csv` 10 MB también en caliente), watchdog reinicia el host si se cierra o deja de mandar telemetría (>10 s, espera 60 s, recentrado), y `tools/Test-Soak.ps1` para medir memoria/handles/rotaciones; mediciones en PRUEBAS. |
 | 5.1 Asistente de primer arranque | Parcial: DIAGNÓSTICO en el primer arranque; wizard de driver/colocación/prueba pendiente. |
 | 5.2 Dos niveles de ajustes y presets | Pendiente. |
 

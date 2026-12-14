@@ -118,6 +118,9 @@ namespace Simtrack.Kinect
         private static int _dumpMax = 120;
         private static int _dumpCount;
         private static int _dumpFrameCounter;
+        private static long _logMaxBytes = 2 * 1024 * 1024;
+        private static System.IO.StreamWriter _logWriter;
+        private static DateTime _logLastCheck = DateTime.MinValue;
         private static string _markerLogPath;
         private static System.IO.StreamWriter _markerLog;
         private static readonly IrMarker[] _markerBuffer = new IrMarker[8];
@@ -205,6 +208,46 @@ namespace Simtrack.Kinect
             {
                 _dumpFramesDir = null;
                 Console.WriteLine("Dump de frames: " + ex.Message);
+            }
+        }
+
+        /// <summary>
+        /// Rota el log del host (2 MB por defecto, --log-max) para que una sesion
+        /// larga no llene el disco. Comprueba como mucho cada 30 s.
+        /// </summary>
+        private static void MaybeRotateLog()
+        {
+            if (_logPath == null || _logWriter == null || _logMaxBytes <= 0)
+                return;
+
+            DateTime now = DateTime.UtcNow;
+
+            if ((now - _logLastCheck).TotalSeconds < 30)
+                return;
+
+            _logLastCheck = now;
+
+            try
+            {
+                if (!File.Exists(_logPath) || new FileInfo(_logPath).Length < _logMaxBytes)
+                    return;
+
+                _logWriter.Flush();
+                _logWriter.Dispose();
+
+                string old = _logPath + ".old";
+                if (File.Exists(old))
+                    File.Delete(old);
+                File.Move(_logPath, old);
+
+                var logStream = new FileStream(_logPath, FileMode.Create, FileAccess.Write, FileShare.ReadWrite);
+                var writer = new StreamWriter(logStream, System.Text.Encoding.UTF8);
+                writer.AutoFlush = true;
+                Console.SetOut(writer);
+                _logWriter = writer;
+            }
+            catch
+            {
             }
         }
 
@@ -309,6 +352,9 @@ namespace Simtrack.Kinect
                     if (arg.StartsWith("--dump-max="))
                         int.TryParse(arg.Substring("--dump-max=".Length), out _dumpMax);
 
+                    if (arg.StartsWith("--log-max="))
+                        long.TryParse(arg.Substring("--log-max=".Length), out _logMaxBytes);
+
                     if (arg.StartsWith("--markerlog="))
                     {
                         _markerLogPath = arg.Substring("--markerlog=".Length);
@@ -348,6 +394,7 @@ namespace Simtrack.Kinect
                     var writer = new StreamWriter(logStream, System.Text.Encoding.UTF8);
                     writer.AutoFlush = true;
                     Console.SetOut(writer);
+                    _logWriter = writer;
                 }
                 catch
                 {
@@ -1690,6 +1737,7 @@ namespace Simtrack.Kinect
 
                 if ((DateTime.UtcNow - lastReport).TotalSeconds >= 1)
                 {
+                    MaybeRotateLog();
                     string prof = _lastDepthSamples > 100 && _lastDepthMad < 40 ? "ok" : "inestable";
                     _lastFpsText = poses.ToString();
                     _lastProfText = prof;

@@ -171,6 +171,10 @@ veces ni cerrar la app).
   (loopback); se ve en PROBAR y en `kinect.log`. `poses.csv` añade las poses
   `fused_*` y `emitted_*` junto a la cruda. Detalles y banco de regresión
   (`Simtrack.Replay`) en [PRUEBAS.md](PRUEBAS.md).
+- **Sesión larga (4.8)**: `kinect.log` rota a 2 MB (`--log-max`), `latency.log` a
+  1 MB y `poses.csv` a 10 MB (también en caliente). El watchdog reinicia el
+  puente si se cierra o deja de mandar telemetría más de 10 s (recentrando
+  después); `tools/Test-Soak.ps1` mide memoria, handles y rotaciones.
 - **Calibración con profundidad (4.4)**: PROBAR muestra distancia y focal; la
   focal se autocalibra con la profundidad y la malla (`--auto-focal`, casilla
   "Focal automática") y se guarda en `focal_auto.txt`; aviso si la cara está
@@ -321,6 +325,7 @@ mientras el puente está en marcha.
 | `tools/Compare-Filters.ps1` | Compara el filtro Euler con el de cuaterniones en un rawlog |
 | `tools/Analyze-Markers.ps1` | Resume un `--markerlog` del experimento de marcadores IR |
 | `tools/Evaluate-OnnxLandmarks.py` | Evalúa un modelo ONNX de 68 landmarks frente a LBF sobre frames de `--dump-frames` (desarrollo; requiere onnxruntime) |
+| `tools/Test-Soak.ps1` | Sesión larga: arranca la app y muestrea memoria/handles/CPU, reinicios del host y rotación de logs |
 | `tools/Analyze-Poses.ps1` | Métricas offline de `poses.csv` (tasa, temblor, intervalos entre poses) |
 | `tools/NPClientShim/` | Fuente y notas de compilación de las DLL NPClient |
 
