@@ -12,7 +12,7 @@
 | **Microsoft Kinect SDK v1.8** | SDK + Developer Toolkit | Rutas antiguas (`--sdk`, `--ir`) y ensamblados `Microsoft.Kinect.dll`, `Microsoft.Kinect.Toolkit.FaceTracking.dll` |
 | **NaturalPoint TrackIR SDK** | interfaz NPClient | Protocolo de la DLL `NPClient64.dll` / `NPClient.dll` que implementa nuestro puente `tools/NPClientShim` |
 | **FreeTrack 2.0** | memoria compartida `FT_SharedMem` / `FT_Mutext` | Salida para juegos con soporte FreeTrack (108 bytes) |
-| App Simtrack (iPhone/ARKit + Windows) | proyecto previo del autor | Base del repo (`Simtrack.App`, `BridgeService`, etc.); la parte iPhone se ha retirado |
+| App Simtrack (Windows) | proyecto previo del autor | Base del repo (`Simtrack.App`, `BridgeService`, etc.) |
 
 ## Proyectos open source relacionados (útiles para calibrar)
 

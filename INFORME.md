@@ -1,7 +1,7 @@
 
 > **Nota (actualización 14-12-2026).** Las secciones siguientes son el informe
-> histórico de la puesta a punto inicial (incluida la etapa iPhone, ya retirada
-> del proyecto). El estado y los cambios más recientes están en `README.md` y
+> histórico de la puesta a punto inicial (incluido material de una etapa
+> anterior ya retirada del proyecto). El estado y los cambios más recientes están en `README.md` y
 > `REFERENCIAS.md`; resumen:
 >
 > - **Giros falsos del yaw y temblor:** la malla LBF fallaba a contraluz y el
@@ -17,7 +17,6 @@
 >   barra final; botón INSTALAR TRACKIR e instalador.
 > - **Modo de prueba y configuración:** ventana PROBAR (punto en vivo, 6 ejes,
 >   ganancias, suavizado, invertir, recentrar, guardar) sin abrir ningún juego.
-> - **iPhone:** eliminado del código, UI, scripts y documentación.
 > - **Referencias:** `REFERENCIAS.md` (opentrack, KINECT2TIR, FaceTrackNoIR,
 >   FreeTrack, KerbTrack y anotaciones de `D:\copia`).
 
@@ -35,7 +34,7 @@ Fecha: 2026-12-11 · Repo: `edjb88/Simtrack.Bridge` (rama `master`, commit `dd40
 | `_backup/` | Copia original de los 3 ficheros tocados, para revertir. |
 | `cambios.patch` | Diff unificado de todo lo cambiado (11 KB, ~290 líneas). |
 | `_verify/` | Arnés de pruebas que ejecuta el código real de `Simtrack.Core` y `Simtrack.Output`. 26 comprobaciones, todas en verde. |
-| `poses_sintetico.csv` | CSV de ejemplo (iPhone vs Kinect, 90 s, ganancias conocidas) para probar el script de calibración. |
+| `poses_sintetico.csv` | CSV de ejemplo (dos fuentes, 90 s, ganancias conocidas) para probar el script de calibración. |
 | `.dotnet/` | SDK 10.0.405 portable (no había .NET en el equipo). |
 | `_nuget-local/` | Packs de runtime (win-x64) para poder publicar self-contained sin red. |
 | `_publish/` | `Simtrack.App.exe` self-contained de una sola pieza (133 MB), listo para el instalador. |
@@ -306,7 +305,7 @@ Todo lo de esta tabla se ha reproducido con `_verify` (26 comprobaciones; antes 
 | 5 | **`pitch ≡ 0` en el camino nuevo** | `LastPitchGeo` se declara (`RgbHeadPose.cs:18`), se lee (`KinectHost.cs:1338`) y **nunca se asigna** | **Corregido** en esta sesión: ahora se usa el pitch del PnP y se ha verificado en vivo (§1.6). El "pitch geométrico de 1.2.2" no existía |
 | 6 | **Descomposición de Euler incorrecta** | R = Rz·Ry·Rx con 30/20/10 → el código devuelve **32,7 / 14,8 / 10** (`RgbHeadPose.cs:192-194`); la buena es `yaw=atan2(-r20,√(r21²+r22²))`, `pitch=atan2(r21,r22)`, `roll=atan2(r10,r00)` | Yaw y pitch contaminados por el roll: al inclinar la cabeza, el juego cree que giramos |
 | 7 | **Modelo 3D de la cara 4,5-5× sobredimensionado** | ojos a ±225 mm (450 mm de separación; real ~90 mm), barbilla a 330 mm (`RgbHeadPose.cs:36-44`) | `tvec` sale ~5× la distancia real; el fallback de Z da cientos de cm y la mezcla con profundidad casi nunca cuadra |
-| 8 | **El CSV se escribe antes de invertir ejes** | `BridgeService.cs:503-506` (log → `ApplyIphonePose`) | Las correlaciones negativas de X y roll en `PROBLEMAS.md` §3.1 son en parte artefacto del método, no del sensor |
+| 8 | **El CSV se escribe antes de invertir ejes** | `BridgeService.cs:503-506` (log → `ApplySourcePose`) | Las correlaciones negativas de X y roll en `PROBLEMAS.md` §3.1 son en parte artefacto del método, no del sensor |
 | 9 | **`--color` no se parsea** | `BridgeService.cs:396-397` lo pasa; `KinectHost.cs:109-150` no lo lee; `_forceColor` solo se lee en `:335` | El ajuste `KinectCamera: "rgb"` no hace nada |
 | 10 | **Encoding roto en dos ficheros** | `FreenectHost.cs` **no es UTF-8 válido**; `BridgeService.cs` tiene 20 caracteres con doble codificación (`telemetrÃ­a`) | Textos de log/UI corruptos si se compila con la configuración por defecto, y riesgo al editar |
 | 11 | `Simtrack.Bluetooth` está en la solución y **no tiene ni un `.cs`** | árbol del repo | Proyecto fantasma que se compila para nada |
@@ -324,7 +323,7 @@ La tabla mezcla tres cosas distintas; separándolas, cada número tiene una caus
 | --- | --- | --- |
 | yaw | 0,42 / ganancia 1,02 | La ganancia ya es correcta; lo que falta es que el yaw del Kinect es **el de la cámara**, y la inclinación del motor (tilt) no se compensa en ningún sitio. Además Euler mete roll en yaw (#6). |
 | X | −0,60 / −0,55 | (a) el CSV guarda la X **antes** de `InvertX` (#8), así que el signo negativo no significa lo que parece; (b) X sale del **centro de la caja de detección**, no de la malla/PnP (`KinectHost.cs` `FindHeadBox` → `(cx-320)*z/533`), y la caja se desplaza al girar la cara; (c) la ganancia 0,55 es real y ahora se puede corregir con `GainX` (antes no había forma). |
-| roll | −0,41 / −0,19 | El roll extraído es correcto, pero es **espejo** (cámara frontal) y no se invertía para el Kinect (`InvertRoll` compartido con el iPhone). La atenuación a 0,19 apunta a que el PnP reparte el giro entre roll y yaw por el modelo sobredimensionado (#7). |
+| roll | −0,41 / −0,19 | El roll extraído es correcto, pero es **espejo** (cámara frontal) y no se invertía para el Kinect (`InvertRoll` compartido entre fuentes). La atenuación a 0,19 apunta a que el PnP reparte el giro entre roll y yaw por el modelo sobredimensionado (#7). |
 | pitch | 0,36 / 0,04 | **El pitch está a cero por código** (#5). Ningún ajuste de calibración podía arreglarlo. |
 | Y | ~0 | Y = `(240-cy)*z/533`: producto de dos ruidos, y el IR llega a 640×488 recortado a 480, lo que desplaza el centro de imagen ~4 px. |
 | Z | 0,06 / 0,49 | Z por tamaño facial (`533·13/ancho_malla`), sin filtrar, con `span` que se acorta al girar → Z se infla con yaw/pitch. |
@@ -359,7 +358,7 @@ Solo se ha tocado lo que se puede **verificar sin hardware**. Los tres ficheros 
 | Ganancias | no existían | `GainX/Y/Z/Yaw/Pitch/Roll` en `PoseSettings` (por defecto 1,0), aplicadas antes del suavizado |
 | `StaleAfter` | 500 ms | 600 ms (cubre el IR a 6-8 Hz = 125-166 ms/fotograma) |
 
-Añadido `ApplyIphonePose(pose, TimeSpan)` para poder probar a 7/30/60 Hz sin depender del reloj.
+Añadida la variante de `ApplySourcePose` con paso de tiempo para probar a 7/30/60 Hz sin depender del reloj.
 
 ### 4.2 `Simtrack.Output/FreeTrackWriter.cs`
 
@@ -393,7 +392,7 @@ PASS  la salida se actualiza (~250 Hz)     PASS  el giro llega a FreeTrack (~10 
 PASS  DataID incrementa de uno en uno      PASS  el tracker externo toma el control (prioridad)
 PASS  100x250 px de camara                 PASS  los metros se convierten a cm (0,30 m = 30 cm)
 PASS  primera pose deja la salida a cero   PASS  sigue vivo tras paquetes basura
-PASS  la fuente activa es el iPhone        PASS  acepta recentrado por control (4243)
+PASS  la fuente activa es la esperada
                                            PASS  parada limpia
 ```
 
@@ -403,7 +402,7 @@ PASS  la fuente activa es el iPhone        PASS  acepta recentrado por control (
 
 Cierra la tarea §4.2 de `PROBLEMAS.md` (mapa de ejes) sin trabajo manual:
 
-- Lee `poses.csv` (`LogCsv: true`), remuestrea las dos fuentes a una rejilla común de 50 ms y ajusta `iphone = a + b·kinect` por eje.
+- Lee `poses.csv` (`LogCsv: true`), remuestrea las dos fuentes a una rejilla común de 50 ms y ajusta `fuente2 = a + b·kinect` por eje.
 - Propone **`Invert<Eje> = (b < 0)`** y **`Gain<Eje> = |b|`**, que es exactamente el ajuste que ahora entiende `PoseSettings`.
 - Rechaza los ejes sin datos fiables (sin recorrido, correlación baja, ganancia absurda) en vez de inventar un número, y avisa de por qué.
 
@@ -427,24 +426,22 @@ powershell -ExecutionPolicy Bypass -File .\tools\Calibrate-Axes.ps1
 
 ---
 
-## 6. Red y seguridad (lo más urgente del repo)
+## 6. Red y seguridad
 
-Nada de esto estaba en `PROBLEMAS.md` y es más grave que la calibración:
+Estado actual tras retirar el receptor LAN:
 
-1. **Cualquiera en la LAN mueve la cabeza del jugador.** 4242 (pose), 4243 (control, incluido `tracking.recenter`), 4245 (descubrimiento) y 4247 (tracker externo) escuchan en `0.0.0.0` sin autenticación ni allowlist. En simracing, eso es trampa trivial.
-2. **Un paquete de 48 B con `1e308` deja la pose en NaN para siempre**: `IsFinite` lo acepta, el suavizado desborda y `FreeTrackWriter` hace `(float)value` sin clamp. No hay rangos plausibles (|X/Y/Z| ≤ 200 cm, |ángulos| ≤ 180°).
-3. **Amplificación en el descubrimiento**: cada petición genera hasta 6 respuestas y bloquea el bucle 180 ms; sin rate limit ni caché por IP, y con origen falsificable.
-4. **Firewall demasiado abierto**: `Allow-Firewall.ps1` abre 4242/4243/4245/4246/4247 en `-Profile Any` y sin `-RemoteAddress`; 4246 es loopback y no necesita regla, y se abre TCP para ambos ejecutables.
-5. **Telemetría redirigible**: 4244 va a la última IP que envió a 4242, así que un paquete falsificado se lleva la telemetría.
+1. **Tracker externo sin autenticación**: `ExternalPoseReceiver` escucha en 4247 sobre `0.0.0.0` sin allowlist; cualquiera en la LAN puede inyectar una pose. El Kinect (4246) y el control del motor (4248) están en loopback.
+2. **Poses no finitas**: un paquete con `1e308` deja la pose en NaN para siempre: `IsFinite` lo acepta, el suavizado desborda y `FreeTrackWriter` hace `(float)value` sin clamp. No hay rangos plausibles (|X/Y/Z| ≤ 200 cm, |ángulos| ≤ 180°).
+3. **Firewall**: `Allow-Firewall.ps1` abre solo 4246 y 4247; 4246 es loopback y no necesita regla.
 
-Arreglo mínimo razonable: token compartido o allowlist de IP fijada con el primer paquete válido, validación de rangos + clamp final, reglas de firewall a `-Profile Private -RemoteAddress LocalSubnet`, y limitar el descubrimiento a una respuesta con caché de 2 s.
+Arreglo mínimo razonable: token compartido o allowlist de IP para 4247, validación de rangos + clamp final.
 
 ---
 
 ## 7. Lo que NO se ha podido verificar
 
 - **El sensor no ha llegado a inicializarse**: está conectado y el driver carga, pero ni el SDK gestionado ni el IR nativo lo abren (ver §1.5). No se ha visto una detección real ni se han re-medido los fps/latencia del README.
-- La app sí está probada de punta a punta **sin hardware**, inyectando poses UDP como si fuera el iPhone y leyendo `FT_SharedMem` (ver §4.4 y el `_selftest`), pero no con un iPhone real.
+- La app sí está probada de punta a punta **sin hardware**, inyectando poses UDP y leyendo `FT_SharedMem` (ver §4.4 y el `_selftest`), pero no con hardware real en ese momento.
 - Los arreglos aplicados son solo de `Core`/`Output`, que sí se han ejecutado con las pruebas.
 - La **GUI** no se ha usado (solo se ha comprobado que arranca y no lanza excepciones, también la versión publicada de una pieza).
 - El CSV sintético valida el script de calibración, no la calibración real del Kinect.
@@ -459,7 +456,7 @@ Arreglo mínimo razonable: token compartido o allowlist de IP fijada con el prim
 1. ~~`pitch = pose.Pitch` (quitar `LastPitchGeo`)~~ **hecho**; falta la Euler correcta (`RgbHeadPose.cs:192-194`).
 2. Rangos plausibles y clamp de `float` en la salida (NaN persistente).
 3. Cerrar freenect y COM en `Shutdown` del host (`_freenect`, `_control`, `_previewListener`); hoy no se llama y el `Kill()` de la app deja el sensor sin `Stop`.
-4. Autenticación/allowlist en 4242/4243/4245/4247.
+4. Autenticación/allowlist en 4247 (tracker externo).
 
 **P1 — lo que pide `PROBLEMAS.md`**
 5. Modelo facial métrico + intrínsecos con tablero (sustituye el 533 duplicado).

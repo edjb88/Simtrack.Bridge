@@ -103,7 +103,7 @@ Comparación de ejes, 86 s de rotación
 | Eje | Correlación | Ganancia | Estado |
 | --- | --- | --- | --- |
 | yaw | 0,42 | 1,02 | correcto (1° real = 1° medido, 0 ms de lag) |
-| X | -0,60 | -0,55 | invertido (convención ARKit/Kinect) |
+| X | -0,60 | -0,55 | invertido (convención de la fuente) |
 | roll | -0,41 | -0,19 | invertido |
 | pitch | 0,36 | 0,04 | corregido con pitch geométrico; **falta validar** |
 | Y | ~0 | — | sin relación clara |
