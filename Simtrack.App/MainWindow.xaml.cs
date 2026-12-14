@@ -144,9 +144,9 @@ public partial class MainWindow : Window
             _bridge.Start();
             ToggleButton.Content = "DETENER";
 
-            // Primer arranque: abrir el diagnóstico para guiar la puesta en marcha.
-            if (_bridge.IsFirstRun)
-                new DiagnosticsWindow(_bridge) { Owner = this }.Show();
+            // Primer arranque: asistente guiado (sensor, colocación, prueba, TrackIR).
+            if (FirstRunWindow.IsPending())
+                new FirstRunWindow(_bridge) { Owner = this }.Show();
         }
         catch (Exception ex)
         {
