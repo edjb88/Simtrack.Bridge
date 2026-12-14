@@ -51,6 +51,16 @@ public partial class TestWindow : Window
         InvertYCheck.IsChecked = s.InvertY;
         InvertZCheck.IsChecked = s.InvertZ;
 
+        CurveYawSlider.Value = Clamp(s.CurveYaw, 0.3, 3.0);
+        CurvePitchSlider.Value = Clamp(s.CurvePitch, 0.3, 3.0);
+        CurveRollSlider.Value = Clamp(s.CurveRoll, 0.3, 3.0);
+        DzYawSlider.Value = Clamp(s.DeadzoneYawDeg, 0.0, 3.0);
+        DzPitchSlider.Value = Clamp(s.DeadzonePitchDeg, 0.0, 3.0);
+        DzRollSlider.Value = Clamp(s.DeadzoneRollDeg, 0.0, 3.0);
+        PredictionSlider.Value = Clamp(s.PredictionMs, 0.0, 120.0);
+
+        LoadProfiles();
+
         ExternalPosCombo.SelectedIndex = string.Equals(s.ExternalPositionUnit, "cm", StringComparison.OrdinalIgnoreCase) ? 1 : 0;
         ExternalAngCombo.SelectedIndex = string.Equals(s.ExternalAngleUnit, "deg", StringComparison.OrdinalIgnoreCase) ? 1 : 0;
 
@@ -71,6 +81,13 @@ public partial class TestWindow : Window
         GainRollText.Text = GainRollSlider.Value.ToString("F2");
         RotationSmoothingText.Text = RotationSmoothingSlider.Value.ToString("F2");
         PositionSmoothingText.Text = PositionSmoothingSlider.Value.ToString("F2");
+        CurveYawText.Text = CurveYawSlider.Value.ToString("F2");
+        CurvePitchText.Text = CurvePitchSlider.Value.ToString("F2");
+        CurveRollText.Text = CurveRollSlider.Value.ToString("F2");
+        DzYawText.Text = DzYawSlider.Value.ToString("F2");
+        DzPitchText.Text = DzPitchSlider.Value.ToString("F2");
+        DzRollText.Text = DzRollSlider.Value.ToString("F2");
+        PredictionText.Text = PredictionSlider.Value.ToString("F0");
     }
 
     private void GainSlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
@@ -122,6 +139,57 @@ public partial class TestWindow : Window
         StatusText.Text = "Inversiones aplicadas (pulsa GUARDAR para conservarlas).";
     }
 
+    private void TuningSlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (_loading)
+            return;
+
+        PoseSettings s = _bridge.Settings;
+
+        s.CurveYaw = Math.Round(CurveYawSlider.Value, 2);
+        s.CurvePitch = Math.Round(CurvePitchSlider.Value, 2);
+        s.CurveRoll = Math.Round(CurveRollSlider.Value, 2);
+        s.DeadzoneYawDeg = Math.Round(DzYawSlider.Value, 2);
+        s.DeadzonePitchDeg = Math.Round(DzPitchSlider.Value, 2);
+        s.DeadzoneRollDeg = Math.Round(DzRollSlider.Value, 2);
+        s.PredictionMs = Math.Round(PredictionSlider.Value, 0);
+
+        _bridge.ApplySettingsLive();
+        UpdateLabels();
+        StatusText.Text = "Curvas/zona muerta/predicción aplicadas (pulsa GUARDAR para conservarlas).";
+    }
+
+    private void LoadProfiles()
+    {
+        ProfilesCombo.ItemsSource = _bridge.ListProfiles();
+    }
+
+    private void SaveProfileButton_Click(object sender, RoutedEventArgs e)
+    {
+        string name = ProfileNameBox.Text;
+
+        if (string.IsNullOrWhiteSpace(name) && ProfilesCombo.SelectedItem is string selected)
+            name = selected;
+
+        StatusText.Text = _bridge.SaveProfile(name);
+        LoadProfiles();
+
+        if (ProfilesCombo.Items.Count > 0 && string.IsNullOrEmpty(ProfileNameBox.Text))
+            ProfilesCombo.SelectedItem = name;
+    }
+
+    private void LoadProfileButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (ProfilesCombo.SelectedItem is not string name)
+        {
+            StatusText.Text = "Elige un perfil de la lista.";
+            return;
+        }
+
+        StatusText.Text = _bridge.LoadProfile(name);
+        LoadFromSettings();
+    }
+
     private void ExternalUnit_Changed(object sender, SelectionChangedEventArgs e)
     {
         if (_loading)
@@ -153,6 +221,9 @@ public partial class TestWindow : Window
         s.InvertX = true;
         s.InvertY = s.InvertZ = false;
         s.InvertYaw = s.InvertPitch = s.InvertRoll = false;
+        s.CurveYaw = s.CurvePitch = s.CurveRoll = 1.0;
+        s.DeadzoneYawDeg = s.DeadzonePitchDeg = s.DeadzoneRollDeg = 0.0;
+        s.PredictionMs = 0.0;
 
         _bridge.ApplySettings();
         LoadFromSettings();

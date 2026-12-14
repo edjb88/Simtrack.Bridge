@@ -149,6 +149,19 @@ software del controlador" → Acción → Buscar cambios de hardware.
   deja de entregar fotogramas**. Es decir, el sensor no soporta near mode y
   el FaceTracker en rango cercano no es posible con este hardware.
 
+## Ajuste fino sin juego (ventana PROBAR)
+
+- Ganancias por eje (yaw/pitch/roll), **curvas de respuesta** (exponente 0,3-3;
+  >1 = más fino en movimientos pequeños) y **zona muerta** de giro por eje en
+  grados.
+- Suavizado de rotación y posición, **predicción de salida** (0-120 ms, acotada
+  por velocidad) e inversión de los 6 ejes.
+- Unidades del tracker externo (UDP 4247): metros/cm y radianes/grados.
+- **Perfiles por juego**: se guardan como JSON en `%LocalAppData%\Simtrack\profiles`
+  y se cargan con un clic.
+- **F12** recentra desde cualquier ventana. El registro de TrackIR se puede
+  restaurar desde AJUSTES.
+
 ## Registro CSV para comparar fuentes
 
 Con `"LogCsv": true` en `simtrack.settings.json`, el puente escribe

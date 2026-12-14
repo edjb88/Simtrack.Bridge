@@ -36,6 +36,19 @@ public sealed class PoseSettings
     /// <summary>Suavizado exponencial aplicado a la posición (misma convención que el de rotación).</summary>
     public double PositionSmoothing { get; set; } = 0.25;
 
+    /// <summary>Curva de respuesta por eje de rotación (1 = lineal; >1 más fino en lo pequeño).</summary>
+    public double CurveYaw { get; set; } = 1.0;
+    public double CurvePitch { get; set; } = 1.0;
+    public double CurveRoll { get; set; } = 1.0;
+
+    /// <summary>Zona muerta de giro en grados por eje (0 = sin zona muerta).</summary>
+    public double DeadzoneYawDeg { get; set; } = 0.0;
+    public double DeadzonePitchDeg { get; set; } = 0.0;
+    public double DeadzoneRollDeg { get; set; } = 0.0;
+
+    /// <summary>Predicción (extrapolación corta) aplicada a la salida, en milisegundos (0-120).</summary>
+    public double PredictionMs { get; set; } = 0.0;
+
     /// <summary>Unidades de posición del tracker externo (UDP 4247): "m" o "cm".</summary>
     public string ExternalPositionUnit { get; set; } = "m";
 
@@ -79,6 +92,9 @@ public sealed class PoseFusion
     private PoseSample _smoothed = PoseSample.Zero;
     private PoseSample _recenterOffset = PoseSample.Zero;
     private bool _baselineCaptured;
+
+    // Velocidad de la pose ya suavizada (para la predicción corta de salida).
+    private double _velYaw, _velPitch, _velRoll, _velX, _velY, _velZ;
 
     // Recentrado promediado: el offset se calcula con ~0,5 s de muestras,
     // no con la muestra suelta del instante del clic (que puede estar en un
@@ -137,13 +153,32 @@ public sealed class PoseFusion
         {
             lock (_gate)
             {
-                return new PoseSample(
-                    WrapAngle(_smoothed.Yaw - _recenterOffset.Yaw),
-                    WrapAngle(_smoothed.Pitch - _recenterOffset.Pitch),
-                    WrapAngle(_smoothed.Roll - _recenterOffset.Roll),
-                    _smoothed.X - _recenterOffset.X,
-                    _smoothed.Y - _recenterOffset.Y,
-                    _smoothed.Z - _recenterOffset.Z)
+                PoseSettings settings = Settings;
+
+                double yaw = WrapAngle(_smoothed.Yaw - _recenterOffset.Yaw);
+                double pitch = WrapAngle(_smoothed.Pitch - _recenterOffset.Pitch);
+                double roll = WrapAngle(_smoothed.Roll - _recenterOffset.Roll);
+                double x = _smoothed.X - _recenterOffset.X;
+                double y = _smoothed.Y - _recenterOffset.Y;
+                double z = _smoothed.Z - _recenterOffset.Z;
+
+                yaw = ApplyCurve(yaw, settings.CurveYaw);
+                pitch = ApplyCurve(pitch, settings.CurvePitch);
+                roll = ApplyCurve(roll, settings.CurveRoll);
+
+                double pred = Math.Clamp(settings.PredictionMs, 0.0, 120.0) / 1000.0;
+
+                if (pred > 0.0)
+                {
+                    yaw = WrapAngle(yaw + Math.Clamp(_velYaw, -12.0, 12.0) * pred);
+                    pitch = WrapAngle(pitch + Math.Clamp(_velPitch, -12.0, 12.0) * pred);
+                    roll = WrapAngle(roll + Math.Clamp(_velRoll, -12.0, 12.0) * pred);
+                    x += Math.Clamp(_velX, -300.0, 300.0) * pred;
+                    y += Math.Clamp(_velY, -300.0, 300.0) * pred;
+                    z += Math.Clamp(_velZ, -300.0, 300.0) * pred;
+                }
+
+                return new PoseSample(yaw, pitch, roll, x, y, z)
                 {
                     CaptureAt = _lastCaptureAt
                 };
@@ -214,6 +249,28 @@ public sealed class PoseFusion
 
         lock (_gate)
         {
+            // Zona muerta por eje de rotación: un cambio menor que el umbral no
+            // se publica (se mantiene la muestra cruda anterior en ese eje).
+            if (_hasPreviousSample)
+            {
+                double dzYaw = Math.Max(0.0, settings.DeadzoneYawDeg) * degToRad;
+                double dzPitch = Math.Max(0.0, settings.DeadzonePitchDeg) * degToRad;
+                double dzRoll = Math.Max(0.0, settings.DeadzoneRollDeg) * degToRad;
+
+                sample = new PoseSample(
+                    dzYaw > 0.0 && Math.Abs(WrapAngle(sample.Yaw - _raw.Yaw)) < dzYaw ? _raw.Yaw : sample.Yaw,
+                    dzPitch > 0.0 && Math.Abs(WrapAngle(sample.Pitch - _raw.Pitch)) < dzPitch ? _raw.Pitch : sample.Pitch,
+                    dzRoll > 0.0 && Math.Abs(WrapAngle(sample.Roll - _raw.Roll)) < dzRoll ? _raw.Roll : sample.Roll,
+                    sample.X, sample.Y, sample.Z);
+            }
+
+            double oldYaw = _smoothed.Yaw;
+            double oldPitch = _smoothed.Pitch;
+            double oldRoll = _smoothed.Roll;
+            double oldX = _smoothed.X;
+            double oldY = _smoothed.Y;
+            double oldZ = _smoothed.Z;
+
             _raw = sample;
 
             double rotationAlpha = Math.Clamp(settings.RotationSmoothing, 0.0, 0.95);
@@ -247,6 +304,18 @@ public sealed class PoseFusion
                     _smoothed.X + (sample.X - _smoothed.X) * positionWeight,
                     _smoothed.Y + (sample.Y - _smoothed.Y) * positionWeight,
                     _smoothed.Z + (sample.Z - _smoothed.Z) * positionWeight);
+            }
+
+            // Velocidad de la pose suavizada (rad/s y cm/s), acotada.
+            {
+                double vdt = dt > 0.0005 ? dt : 0.0005;
+
+                _velYaw = Math.Clamp(WrapAngle(_smoothed.Yaw - oldYaw) / vdt, -12.0, 12.0);
+                _velPitch = Math.Clamp(WrapAngle(_smoothed.Pitch - oldPitch) / vdt, -12.0, 12.0);
+                _velRoll = Math.Clamp(WrapAngle(_smoothed.Roll - oldRoll) / vdt, -12.0, 12.0);
+                _velX = Math.Clamp((_smoothed.X - oldX) / vdt, -300.0, 300.0);
+                _velY = Math.Clamp((_smoothed.Y - oldY) / vdt, -300.0, 300.0);
+                _velZ = Math.Clamp((_smoothed.Z - oldZ) / vdt, -300.0, 300.0);
             }
 
             // Primer arranque: el offset inicial tambien se promedia.
@@ -330,6 +399,19 @@ public sealed class PoseFusion
     private static double SmoothAngle(double previous, double next, double weight)
     {
         return previous + WrapAngle(next - previous) * weight;
+    }
+
+    /// <summary>Curva de respuesta de un ángulo: signo * (|a|/π)^curva * π.</summary>
+    private static double ApplyCurve(double angle, double curve)
+    {
+        if (!double.IsFinite(curve) || curve <= 0.0 || Math.Abs(curve - 1.0) < 0.001)
+            return angle;
+
+        double n = angle / Math.PI;
+        double s = n < 0.0 ? -1.0 : 1.0;
+        double a = Math.Pow(Math.Abs(n), curve);
+        if (a > 1.0) a = 1.0;
+        return s * a * Math.PI;
     }
 
     /// <summary>Envuelve un ángulo a (-π, π].</summary>

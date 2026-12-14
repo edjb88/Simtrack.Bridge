@@ -130,6 +130,94 @@ public sealed class BridgeService : IDisposable
         SaveSettingsToDisk();
     }
 
+    /// <summary>Carpeta de perfiles (un JSON por perfil/juego).</summary>
+    public string ProfilesDirectory
+    {
+        get
+        {
+            string dir = Path.Combine(SimtrackPaths.DataDirectory, "profiles");
+            try { Directory.CreateDirectory(dir); } catch { }
+            return dir;
+        }
+    }
+
+    public string[] ListProfiles()
+    {
+        try
+        {
+            return Directory.GetFiles(ProfilesDirectory, "*.json")
+                .Select(Path.GetFileNameWithoutExtension)
+                .Where(n => !string.IsNullOrWhiteSpace(n))
+                .Select(n => n!)
+                .OrderBy(n => n)
+                .ToArray();
+        }
+        catch
+        {
+            return Array.Empty<string>();
+        }
+    }
+
+    private static string SanitizeProfileName(string name)
+    {
+        var sb = new System.Text.StringBuilder();
+
+        foreach (char c in name)
+        {
+            if (char.IsLetterOrDigit(c) || c == '-' || c == '_' || c == ' ')
+                sb.Append(c);
+        }
+
+        return sb.ToString().Trim();
+    }
+
+    public string SaveProfile(string name)
+    {
+        try
+        {
+            string safe = SanitizeProfileName(name ?? string.Empty);
+
+            if (safe.Length == 0)
+                return "Escribe un nombre para el perfil.";
+
+            string path = Path.Combine(ProfilesDirectory, safe + ".json");
+            File.WriteAllText(path, JsonSerializer.Serialize(_fusionKinect.Settings, new JsonSerializerOptions { WriteIndented = true }));
+            Log("Perfil guardado: " + safe);
+            return "Perfil guardado: " + safe;
+        }
+        catch (Exception ex)
+        {
+            return "Error guardando perfil: " + ex.Message;
+        }
+    }
+
+    public string LoadProfile(string name)
+    {
+        try
+        {
+            string safe = SanitizeProfileName(name ?? string.Empty);
+            string path = Path.Combine(ProfilesDirectory, safe + ".json");
+
+            if (!File.Exists(path))
+                return "No existe el perfil " + safe;
+
+            PoseSettings? loaded = JsonSerializer.Deserialize<PoseSettings>(File.ReadAllText(path));
+
+            if (loaded is null)
+                return "Perfil vacio o invalido.";
+
+            CopySettings(loaded, _fusionKinect.Settings);
+            ApplySettingsLive();
+            SaveSettingsToDisk();
+            Log("Perfil cargado: " + safe);
+            return "Perfil cargado: " + safe;
+        }
+        catch (Exception ex)
+        {
+            return "Error cargando perfil: " + ex.Message;
+        }
+    }
+
     /// <summary>Reaplica en vivo sin escribir el archivo (sliders del modo prueba).</summary>
     public void ApplySettingsLive()
     {
@@ -690,6 +778,13 @@ public sealed class BridgeService : IDisposable
         to.GainRoll = from.GainRoll;
         to.RotationSmoothing = from.RotationSmoothing;
         to.PositionSmoothing = from.PositionSmoothing;
+        to.CurveYaw = from.CurveYaw;
+        to.CurvePitch = from.CurvePitch;
+        to.CurveRoll = from.CurveRoll;
+        to.DeadzoneYawDeg = from.DeadzoneYawDeg;
+        to.DeadzonePitchDeg = from.DeadzonePitchDeg;
+        to.DeadzoneRollDeg = from.DeadzoneRollDeg;
+        to.PredictionMs = from.PredictionMs;
         to.ExternalPositionUnit = from.ExternalPositionUnit;
         to.ExternalAngleUnit = from.ExternalAngleUnit;
         to.KinectMode = from.KinectMode;
@@ -702,6 +797,21 @@ private void OpenCsv()
         try
         {
             string path = SimtrackPaths.LogPath("poses.csv");
+
+            // Rotacion: si el CSV pasa de 10 MB se guarda como poses.csv.old.
+            try
+            {
+                if (File.Exists(path) && new FileInfo(path).Length > 10 * 1024 * 1024)
+                {
+                    string old = path + ".old";
+                    if (File.Exists(old)) File.Delete(old);
+                    File.Move(path, old);
+                }
+            }
+            catch
+            {
+            }
+
             bool exists = File.Exists(path);
             _csv = new StreamWriter(path, true) { AutoFlush = true };
 

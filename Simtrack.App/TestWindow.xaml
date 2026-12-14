@@ -154,6 +154,90 @@
                         <CheckBox x:Name="InvertZCheck" Content="Z" Click="InvertCheck_Click"/>
                     </WrapPanel>
 
+                    <TextBlock Text="PERFILES POR JUEGO" FontSize="12" FontWeight="Bold" Foreground="#91A0B5" Margin="0,12,0,0"/>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBox x:Name="ProfileNameBox" VerticalContentAlignment="Center" Padding="6,4" Margin="0,0,8,0"/>
+                        <Button Grid.Column="1" Content="GUARDAR" Padding="12,7" Click="SaveProfileButton_Click"/>
+                    </Grid>
+                    <Grid Margin="0,8,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <ComboBox x:Name="ProfilesCombo" VerticalContentAlignment="Center"/>
+                        <Button Grid.Column="1" Content="CARGAR" Padding="12,7" Margin="8,0,0,0" Click="LoadProfileButton_Click"/>
+                    </Grid>
+
+                    <TextBlock Text="CURVA DE RESPUESTA (1 = lineal)" FontSize="12" FontWeight="Bold" Foreground="#91A0B5" Margin="0,12,0,0"/>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="56"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="Yaw" VerticalAlignment="Center" Width="46" FontSize="11"/>
+                        <Slider x:Name="CurveYawSlider" Minimum="0.3" Maximum="3.0" SmallChange="0.05" LargeChange="0.05" ValueChanged="TuningSlider_ValueChanged" Margin="48,0,8,0"/>
+                        <TextBlock x:Name="CurveYawText" Grid.Column="1" VerticalAlignment="Center" Text="1.0"/>
+                    </Grid>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="56"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="Pitch" VerticalAlignment="Center" Width="46" FontSize="11"/>
+                        <Slider x:Name="CurvePitchSlider" Minimum="0.3" Maximum="3.0" SmallChange="0.05" LargeChange="0.05" ValueChanged="TuningSlider_ValueChanged" Margin="48,0,8,0"/>
+                        <TextBlock x:Name="CurvePitchText" Grid.Column="1" VerticalAlignment="Center" Text="1.0"/>
+                    </Grid>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="56"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="Roll" VerticalAlignment="Center" Width="46" FontSize="11"/>
+                        <Slider x:Name="CurveRollSlider" Minimum="0.3" Maximum="3.0" SmallChange="0.05" LargeChange="0.05" ValueChanged="TuningSlider_ValueChanged" Margin="48,0,8,0"/>
+                        <TextBlock x:Name="CurveRollText" Grid.Column="1" VerticalAlignment="Center" Text="1.0"/>
+                    </Grid>
+                    <TextBlock Text="ZONA MUERTA DE GIRO (grados)" FontSize="12" FontWeight="Bold" Foreground="#91A0B5" Margin="0,12,0,0"/>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="56"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="Yaw" VerticalAlignment="Center" Width="46" FontSize="11"/>
+                        <Slider x:Name="DzYawSlider" Minimum="0" Maximum="3" SmallChange="0.05" LargeChange="0.05" ValueChanged="TuningSlider_ValueChanged" Margin="48,0,8,0"/>
+                        <TextBlock x:Name="DzYawText" Grid.Column="1" VerticalAlignment="Center" Text="1.0"/>
+                    </Grid>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="56"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="Pitch" VerticalAlignment="Center" Width="46" FontSize="11"/>
+                        <Slider x:Name="DzPitchSlider" Minimum="0" Maximum="3" SmallChange="0.05" LargeChange="0.05" ValueChanged="TuningSlider_ValueChanged" Margin="48,0,8,0"/>
+                        <TextBlock x:Name="DzPitchText" Grid.Column="1" VerticalAlignment="Center" Text="1.0"/>
+                    </Grid>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="56"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="Roll" VerticalAlignment="Center" Width="46" FontSize="11"/>
+                        <Slider x:Name="DzRollSlider" Minimum="0" Maximum="3" SmallChange="0.05" LargeChange="0.05" ValueChanged="TuningSlider_ValueChanged" Margin="48,0,8,0"/>
+                        <TextBlock x:Name="DzRollText" Grid.Column="1" VerticalAlignment="Center" Text="1.0"/>
+                    </Grid>
+                    <TextBlock Text="PREDICCIÓN DE SALIDA (ms)" FontSize="12" FontWeight="Bold" Foreground="#91A0B5" Margin="0,12,0,0"/>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="56"/>
+                        </Grid.ColumnDefinitions>
+                        <Slider x:Name="PredictionSlider" Minimum="0" Maximum="120" SmallChange="5" LargeChange="10" ValueChanged="TuningSlider_ValueChanged"/>
+                        <TextBlock x:Name="PredictionText" Grid.Column="1" VerticalAlignment="Center" Text="0"/>
+                    </Grid>
+
                     <TextBlock Text="TRACKER EXTERNO (UDP 4247, solo local)" FontSize="12" FontWeight="Bold" Foreground="#91A0B5" Margin="0,14,0,8"/>
                     <StackPanel Orientation="Horizontal">
                         <TextBlock Text="Posición:" VerticalAlignment="Center" Margin="0,0,6,0" FontSize="12"/>

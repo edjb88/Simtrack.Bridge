@@ -1254,6 +1254,7 @@ namespace Simtrack.Kinect
             var darkSince = DateTime.MinValue;
             var brightSince = DateTime.MinValue;
             var lastPoseAt = DateTime.MinValue;
+            int reacquireFrames = 0;
             double lastYaw = 0, lastPitch = 0, lastRoll = 0;
             double lastX = 0, lastY = 0, lastZ = 150;
             double lastFaceCx = 0, lastFaceCy = 0;
@@ -1439,6 +1440,30 @@ namespace Simtrack.Kinect
                     {
                         brightSince = DateTime.MinValue;
                     }
+                }
+
+                // Reacquisition gate: tras una perdida de deteccion (>300 ms) no
+                // se publica nada hasta tener 3 detecciones consecutivas. Asi la
+                // pose no salta de golpe al recuperar la cara.
+                if (detected)
+                {
+                    bool wasLost = lastPoseAt == DateTime.MinValue || (DateTime.UtcNow - lastPoseAt).TotalMilliseconds > 300.0;
+
+                    if (wasLost)
+                    {
+                        reacquireFrames++;
+
+                        if (reacquireFrames < 3)
+                            detected = false;
+                    }
+                    else
+                    {
+                        reacquireFrames = 0;
+                    }
+                }
+                else
+                {
+                    reacquireFrames = 0;
                 }
 
                 if (detected)
