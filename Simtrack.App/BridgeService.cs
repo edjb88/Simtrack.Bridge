@@ -49,6 +49,9 @@ public sealed class BridgeService : IDisposable
     private bool _kinectConnectedLogged;
     private System.Diagnostics.Process? _kinectProcess;
     private DateTime _lastKinectWatchdog = DateTime.MinValue;
+    private DateTime _kinectProcessStartAt = DateTime.MinValue;
+    private DateTime _lastKinectStallRestart = DateTime.MinValue;
+    private int _csvRowsSinceCheck;
 
     // Telemetria (4.1): host por UDP 4251 y metricas propias de la app.
     private readonly TelemetryReceiver _telemetry = new();
@@ -479,6 +482,7 @@ public sealed class BridgeService : IDisposable
                 UseShellExecute = false,
                 CreateNoWindow = true
             });
+            _kinectProcessStartAt = DateTime.UtcNow;
 
             Log("Kinect: puente iniciado.");
         }
@@ -501,6 +505,25 @@ public sealed class BridgeService : IDisposable
 
                 // El host nuevo arranca su propia referencia de rotacion: se
                 // recentra para no heredar el offset del host anterior.
+                _fusionKinect.Recenter();
+                Log("Kinect: recentrado automatico tras reiniciar el puente.");
+                return;
+            }
+
+            // El proceso sigue vivo pero puede estar colgado (USB, libfreenect,
+            // suspender el equipo...). La telemetria llega cada segundo aunque no
+            // haya cara; si deja de llegar, se reinicia el puente (con espera).
+            if (_kinectProcess != null && !_kinectProcess.HasExited && _telemetry.PacketsReceived > 0
+                && (DateTime.UtcNow - _kinectProcessStartAt).TotalSeconds > 15.0
+                && _telemetry.LastAt != DateTime.MinValue
+                && (DateTime.UtcNow - _telemetry.LastAt).TotalSeconds > 10.0
+                && (DateTime.UtcNow - _lastKinectStallRestart).TotalSeconds > 60.0)
+            {
+                _lastKinectStallRestart = DateTime.UtcNow;
+                Log("Kinect: el puente no responde (sin telemetria mas de 10 s); reiniciando.");
+                StopKinectHost();
+                Thread.Sleep(400);
+                TryStartKinectHost();
                 _fusionKinect.Recenter();
                 Log("Kinect: recentrado automatico tras reiniciar el puente.");
             }
@@ -678,8 +701,19 @@ public sealed class BridgeService : IDisposable
                         // Se deja tambien en disco para poder analizarlo sin la UI.
                         try
                         {
+                            string latencyPath = SimtrackPaths.LogPath("latency.log");
+
+                            // Rotacion: a 1 MB pasa a latency.log.old.
+                            if (File.Exists(latencyPath) && new FileInfo(latencyPath).Length > 1024 * 1024)
+                            {
+                                string latencyOld = latencyPath + ".old";
+                                if (File.Exists(latencyOld))
+                                    File.Delete(latencyOld);
+                                File.Move(latencyPath, latencyOld);
+                            }
+
                             File.AppendAllText(
-                                SimtrackPaths.LogPath("latency.log"),
+                                latencyPath,
                                 string.Format(System.Globalization.CultureInfo.InvariantCulture,
                                     "{0:HH:mm:ss};{1:F1};{2}\r\n", DateTime.UtcNow, media, _writeLatencyCount));
                         }
@@ -922,6 +956,27 @@ private void OpenCsv()
                     double.IsNaN(pose.LatencyMs) ? "" : pose.LatencyMs.ToString("F1", System.Globalization.CultureInfo.InvariantCulture));
 
                 _csv.WriteLine(row + ";" + CsvPose(fused) + ";" + CsvPose(emitted));
+
+                // Rotacion en caliente: el CSV abierto tambien pasa a .old a 10 MB.
+                if (++_csvRowsSinceCheck >= 500)
+                {
+                    _csvRowsSinceCheck = 0;
+
+                    if (_csv.BaseStream.Length > 10L * 1024 * 1024)
+                    {
+                        _csv.Dispose();
+                        _csv = null;
+
+                        string path = SimtrackPaths.LogPath("poses.csv");
+                        string old = path + ".old";
+
+                        if (File.Exists(old))
+                            File.Delete(old);
+                        File.Move(path, old);
+
+                        OpenCsv();
+                    }
+                }
             }
             catch
             {
