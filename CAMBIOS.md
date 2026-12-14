@@ -16,17 +16,43 @@ Hecho = implementado y compilado; probado cuando se indica.
 | 2.1–2.3 Instalador mínimo, payload con lista blanca, tamaño | **Hecho**: fuera Kinect Runtime; payload con lista blanca y comprobación que falla si sobra/falta algo; tamaño medido en la PR. |
 | 3.1 Host Kinect en CI | **Hecho**: job `host` en `build.yml` (Get-Deps + Build-Kinect, sin SDK). |
 | 3.2 Host a .NET moderno | Evaluado: se mantiene net48/csc (OpenCvSharp sin paquetes extra y System.Drawing ya presente); migrar exigiría NuGet de System.Drawing.Common y más cambios. |
-| 3.3 Release reproducible | **Hecho (parcial)**: `release.yml` con `workflow_dispatch` (app + tests + shim, borrador opcional con DLL NPClient); el instalador sigue generándose en local porque freenect/libusb no son descargables. |
+| 3.3 Release reproducible | **Hecho**: `release.yml` (`workflow_dispatch` y push de tags `v*`) con app+tests, host, shim 64/32 (comparando exports NPClient), job `installer` (Inno Setup + freenect/libusb vendorizados, deja `SHA256SUMS.txt`) y `draft-release` (DLLs + instalador + SHA256SUMS + notas con SHA256). **v1.3.1 publicada** con instalador generado en CI (sha256 `3066966b…`); el aviso de versión de la app detecta v1.3.1 desde 1.3.0 (API `/releases/latest` = v1.3.1 y test de `UpdateCheck`). |
 | 4.1 Telemetría por etapas y banco de regresión | **Hecho**: host con tiempos por etapa + rechazos por motivo + p50/p95 por UDP 4251 y en `kinect.log`; PROBAR los muestra; CSV con cruda/filtrada/emitida; `Simtrack.Replay` y lectores en Core con tests. |
 | 4.2 PnP unificado + gate de reproyección | **Probado, sin cambio de salida**: PnP ponderado en paralelo + grabación de landmarks + `Compare-Pnp.ps1`; el ponderado sale peor (ruido yaw 8,61° vs 3,02° 2D; pitch/roll 2,06/2,21° vs 1,68/1,66°) y no sustituye la salida. Gate err>9 ya existía; añadido warm-start con reinicio frío tras >300 ms. |
-| 4.3 Filtrado por cuaterniones / filtros | **Hecho (parcial)**: filtro adaptativo en cuaterniones (slerp + One Euro) por defecto, con Euler disponible (`--rotfilter=euler`); medido (ruido equivalente, correlacion igual o mejor) y tests; faltan One Euro en landmarks, estabilidad en micro-movimientos y zona neutra/asimetrica. |
+| 4.3 Filtrado por cuaterniones / filtros | **Hecho (parcial)**: filtro adaptativo en cuaterniones por defecto (Euler con `--rotfilter=euler`), medido; **zona neutra suave** (smoothstep + meseta) en PoseFusion (auditoría 2, con test); faltan One Euro en landmarks antes del PnP, estabilidad en micro-movimientos separada del suavizado y curvas asimétricas. |
 | 4.4 Calibración con profundidad | **Hecho (parcial)**: focal automática con profundidad y malla (`--auto-focal`, persistida en `focal_auto.txt` con su dispersión; `--eye-cm=`; telemetría `focalerr=` y PROBAR "focal X ± Y"; medido ~502 px, sd entre lotes ~11 px), tilt del motor corregido, aviso de distancia 80-150 cm; faltan pivote, offset de cámara, calibración neutral persistente y medir la distancia entre ojos en calibración guiada. |
-| 4.5 Salida y continuidad | **Hecho (parcial)**: salida UDP 48 B opcional (~111 Hz medida), umbral de confianza como slider (`MinQuality`, mantiene la última pose), continuidad por descarte y recentrado rápido por grupo (giro/posición) con tests; faltan vistas guardadas tipo Snap View y hotkeys. |
+| 4.5 Salida y continuidad | **Hecho (parcial)**: salida UDP 48 B opcional (~111 Hz medida; aviso si el destino no es local), umbral de confianza como slider (`MinQuality`, mantiene la última pose), continuidad por descarte y recentrado rápido por grupo; faltan vistas guardadas tipo Snap View con hotkey, recentrar mantener-soltar con overlay, verificar la salida UDP contra OpenTrack real e interpolar/medir la latencia percibida. |
 | 4.6 Clip reflectante pasivo con IR | **Experimento instrumentado**: detector de blobs IR (`--ir-markers`) + `--markerlog` + `Analyze-Markers.ps1` + `--ir-video` fijo + dump IR; baseline sin clip (811 frames: 48 % con >=1 destello pequeno, 0,2 % con >=4) y protocolo; falta la prueba con clip fisico y, si procede, estimar la pose con los marcadores. |
 | 4.7 Modelo de landmarks ONNX | **Evaluado, no adoptado**: modelo de 68 puntos de yinguobing (28 MB) frente a LBF; OCV DNN 4.9 lo ejecuta, pero el ruido no mejora (peor en IR), los puntos difieren ~20 % y la licencia y el tamano no compensan. Se mantiene LBF; quedan `--dump-frames` (host) y `tools/Evaluate-OnnxLandmarks.py` para futuras pruebas. |
 | 4.8 Robustez de sesión larga (soak test) | **Hecho**: logs con rotación (`kinect.log` 2 MB, `latency.log` 1 MB, `poses.csv` 10 MB también en caliente), watchdog reinicia el host si se cierra o deja de mandar telemetría (>10 s, espera 60 s, recentrado), y `tools/Test-Soak.ps1` para medir memoria/handles/rotaciones; mediciones en PRUEBAS. |
 | 5.1 Asistente de primer arranque | **Hecho**: asistente de 5 pasos (sensor/Zadig, colocación con distancia, prueba de ejes con inversiones y recentrado, TrackIR y resumen) con estado en vivo; se abre al crear los ajustes por primera vez (`wizard.pending`) y se relanza desde AJUSTES → ABRIR ASISTENTE; verificado con UI Automation. |
-| 5.2 Dos niveles de ajustes y presets | **Hecho**: PROBAR con nivel basico (presets, ganancias, suavizado, invertir, perfiles) y avanzado colapsable (focal, curvas, zona muerta, prediccion, confianza minima, tracker externo, UDP) recordado en `AdvancedMode`; `PresetLibrary` con Suave/Equilibrado/Ágil/Simracing y tests; verificado con UI Automation. |
+| 5.2 Dos niveles de ajustes y presets | **Hecho (parcial)**: PROBAR con nivel basico y avanzado colapsable recordado en `AdvancedMode`; `PresetLibrary` con Suave/Equilibrado/Ágil/Simracing y tests (valores de partida, no medidos); faltan exportar/importar presets como fichero y hotkeys asignables a volante/stick. |
+
+## Pendientes tras la auditoria 2 (2026-12-14)
+
+Hecho en esta pasada: exports NPClient en CI, freenect/libusb vendorizados con
+licencias, instalador en CI, release v1.3.1 publicada (instalador + SHA256SUMS +
+notas), version nueva detectable por la app, dispersion de la focal (`--eye-cm`,
+`focalerr`, PROBAR), datos crudos en `docs/mediciones/`, analisis del sesgo de
+yaw PnP y limpieza de ramas `mejoras/*` mergeadas.
+
+Pendiente (no se ha medido ni cambiado el tracking):
+- Hardware: protocolo del clip reflectante fisico (§9 de PRUEBAS), tabla de
+  condiciones (gafas, barba, gorra, contraluz, IR), soak >=4 h (el último fue
+  9,8 min), latencia movimiento->pantalla con camara lenta.
+- 4.3: One Euro sobre landmarks antes del PnP (banco con `--landmarklog`),
+  control de estabilidad en micro-movimientos, curvas asimetricas.
+- 4.4: pivote de cabeza, offset de camara, calibracion neutral multipframe
+  persistente y medir la distancia entre ojos en calibracion guiada (hoy 8,9 cm
+  por defecto, `--eye-cm=`).
+- 4.5: Quick Views guardadas con hotkey, recentrar mantener-soltar con overlay,
+  verificacion contra OpenTrack real.
+- 5.2: exportar/importar presets como fichero y hotkeys asignables.
+- 9: banco con verdad de referencia para pitch/roll PnP (ver PRUEBAS §16).
+- 10: ROI con seguimiento para YuNet (la preview ya no se compone sin cliente).
+- 11: gate de reproyeccion automatico en la salida (hoy gate err>9 en el host y
+  `MinQuality` en la app) con medicion antes/despues.
+- Firma del instalador (SmartScreen) si se consigue certificado.
 
 ## Rescatado de los documentos retirados
 

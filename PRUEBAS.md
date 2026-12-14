@@ -320,7 +320,11 @@ en 9 min y los handles quedan planos (ruido de GC). Crecimiento de ficheros:
 
 Nota: la app se calienta en el primer minuto (JIT + modelos + UI); la comparacion
 util es de 1 min al final. El host consume ~1,7 nucleos (OpenCV/LBF + preview)
-y la app ~17 s de CPU en 10 min.
+y la app ~17 s de CPU en 10 min. La vista de camara no se compone si no hay
+cliente TCP ni snapshot (`PreviewWanted()`): el host recibe `--preview` de la
+app siempre, pero en el soak no habia cliente conectado (no se abrio VER CAMARA),
+asi que la composicion y el JPEG no estaban gastando CPU; los ~1,7 nucleos son
+sobre todo YuNet + LBF + profundidad.
 
 ## 12. Asistente de primer arranque (5.1)
 
@@ -386,6 +390,9 @@ cambian inversiones, focal, unidades, salida UDP ni perfiles.
 | Agil | 0,04 / 0,10 | 1 / 1 / 1 | 1 / 1 / 1 | 0 | 0 | 0 |
 | Simracing | 0,12 / 0,20 | 1,15 / 1 / 1 | 1,5 / 1,2 / 1,2 | 0,15 | 8 ms | 0,15 |
 
+**Nota:** los valores de los presets son puntos de partida elegidos a mano, no
+estan medidos ni optimizados; no se presentan como ajustes ideales.
+
 **Comprobacion.** Tests: **95/95 OK** (8 nuevos: valores de cada preset, que no
 tocan inversiones/focal/salida y los cuatro nombres). Con la app publicada y UI
 Automation: el bloque avanzado no esta al abrir; al marcar la casilla aparecen
@@ -418,10 +425,17 @@ shim, installer) adjunta al borrador `NPClient.dll`, `NPClient64.dll`, el
 instalador y `SHA256SUMS.txt`, y reescribe las notas con `RELEASE_NOTES.md` y el
 SHA256 del instalador. Tambien se dispara al empujar un tag `v*`.
 
-**Verificacion.** Run de CI del PR (shim 64/32 con comparacion de exports) y
-ejecucion del workflow `release` sobre el tag `v1.3.1` (job installer + borrador
-actualizado); el resultado queda en las notas de la release y en el historial
-del workflow.
+**Verificacion.** CI del PR #20: shim 64/32 en verde con la comparacion (13
+exports `NP_*` identicos en ambas DLL; los dos primeros intentos fallaron por el
+formato de extraccion y porque el MSYS2 minimo no trae `diffutils`, y se
+comparo con bash/`grep`). Workflow `release` disparado por el push del tag
+`v1.3.1` (run 49337761607): app, shim 64/32, `installer` y `draft-release` en
+verde; el borrador se actualizo con el instalador generado en CI
+(108.936.268 B, SHA256
+`3066966b4efeca294ec60223b1c5a65f7ff5238e480f09903b4b94a8d890ea1e`),
+`SHA256SUMS.txt`, las DLL NPClient y las notas con el hash. Release **v1.3.1
+publicada** el 2026-12-14; `GET /releases/latest` devuelve `tag_name=v1.3.1` y
+`UpdateCheck.IsNewer("v1.3.1", 1.3.0)` es cierto (test) frente a 1.3.1 (falso).
 
 ## 15. Incertidumbre de la focal automatica (4.4)
 
@@ -439,3 +453,41 @@ del workflow.
   final. La distancia entre ojos no se mide aun en la calibracion guiada: se
   asume 8,9 cm y se puede cambiar con `--eye-cm=` (pendiente de un paso con
   regla/referencia).
+
+## 16. Sesgo del yaw de PnP frente al yaw 2D (auditoria 2, punto 9)
+
+Datos: `docs/mediciones/pnp_ab.csv` + `landmarks.csv`, 1280 frames emparejados
+por marca de tiempo (+-25 ms), una sesion de ~45 s con giros de +-15 grados y
+ladeos. El yaw PnP es la estimacion del solvePnP de 6 puntos (no se usa en la
+salida; la salida usa yaw 2D) y se compara con el yaw 2D de la malla.
+
+- `yaw2D - pnpYaw`: media 2,6 grados, sd 26,2 grados (min -43,6, max 42,1); media
+  de |diferencia| 25,96 grados y 99 % de frames con |diferencia| > 15 grados.
+- `pnpYaw = 3,80 * yaw2D + 6,00` con sd residual 18,5 grados; sd(yaw2D) 6,66 y
+  sd(pnpYaw) 31,31 con corr(yaw2D, pnpYaw) 0,807. No es un sesgo constante de
+  26 grados: es un yaw con ~3,8x la escala del 2D y mucho mas ruido.
+  `corr(yaw2D - pnpYaw, roll)` = 0,965; el yaw 2D se correlaciona -0,77 con el
+  roll PnP en esta sesion (la cabeza se ladeaba al girar), asi que parte de esa
+  correlacion es de la propia sesion y no se puede separar del todo con estos
+  datos.
+- Frente a proxies 2D de la malla: `pnpPitch` vs angulo nariz/ojos: corr 0,877,
+  pendiente 0,98, sd residual 1,8 grados (residuo sin correlacion con yaw);
+  `pnpRoll` vs angulo de la linea de ojos: corr 0,917, pendiente 1,87, sd
+  residual 3,1 grados (residuo correlacionado -0,34 con yaw).
+
+Lectura: se mantiene el yaw 2D para la salida (ya era asi); el sesgo no se
+arregla con un offset sino con mas puntos o un modelo/focal mejor calibrados.
+El pitch PnP acompana bien al proxy 2D; el roll PnP sale ~1,9x el angulo 2D de
+los ojos, pero sin verdad de referencia no hay base para cambiarlo. Queda
+pendiente un banco con verdad de referencia (patron fisico o reconstruccion 3D)
+para decidir sobre pitch/roll. No se cambia el tracking por este analisis.
+
+## 17. Datos crudos y reproducibilidad
+
+Las mediciones de este documento (secciones 5-16) tienen sus ficheros crudos de
+sesion en `docs/mediciones/` con un README que mapea cada CSV a su seccion.
+Son datos de una sesion concreta (misma maquina, 2026-12-14) y no sustituyen a
+la tabla de condiciones pendiente (gafas, barba, gorra, contraluz, IR) ni al
+soak de >=4 h; no se han medido la latencia movimiento->pantalla en juego ni el
+clip reflectante fisico. Todas las conclusiones "equivalente" o "no mejora" se
+refieren a la sesion: ver las tablas de cada seccion.
