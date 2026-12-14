@@ -33,6 +33,12 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
 
+        // Version visible = la del ensamblado (la misma que usa el instalador).
+        Version version = System.Reflection.Assembly.GetExecutingAssembly().GetName().Version ?? new Version(1, 3, 1);
+        string versionLabel = $"{version.Major}.{version.Minor}.{version.Build}";
+        Title = $"Simtrack Bridge {versionLabel}";
+        VersionText.Text = $"Windows Tracking Engine · v{versionLabel}";
+
         LogList.ItemsSource = _log;
 
         _bridge.LogReceived += OnBridgeLog;

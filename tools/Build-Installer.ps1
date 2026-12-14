@@ -110,12 +110,15 @@ Instalacion
 
 Puesta en marcha
   1. Conecta el Kinect (corriente primero, despues USB).
-  2. Abre Simtrack Bridge.
-  3. Arranca el simulador DESPUES de la app.
-  4. El puente usa libfreenect (RGB + profundidad, y pasa solo a infrarrojos
-     cuando falta luz). Requiere el driver libusbK instalado en "Xbox NUI
-     Camera" con Zadig (ver README).
-  5. Calibracion y prueba guiadas: boton PROBAR (sin juego) y AJUSTES.
+  2. Instala el driver libusbK en "Xbox NUI Camera" con Zadig (ver README).
+  3. Abre Simtrack Bridge: la primera vez se abre el ASISTENTE (sensor,
+     colocacion, prueba de ejes, TrackIR y resumen). Se relanza desde
+     AJUSTES -> ABRIR ASISTENTE.
+  4. Arranca el simulador DESPUES de la app.
+  5. El puente usa libfreenect (RGB + profundidad, y pasa solo a infrarrojos
+     cuando falta luz).
+  6. Prueba sin juego: boton PROBAR; ajuste fino: PRESETS y, si hace falta,
+     "Mostrar ajustes avanzados".
 
 Ajustes
   Los ajustes (ejes invertidos, ganancias, suavizado, curvas, perfiles) se guardan en
@@ -125,8 +128,10 @@ Ajustes
   Registros de diagnostico: %LocalAppData%\Simtrack\kinect.log
 
 Red
-  - Puertos: 4246 (Kinect), 4247 (tracker externo tipo OpenTrack), ambos en
-    loopback; no hace falta abrir nada en el firewall.
+  - Puertos (todos en loopback 127.0.0.1, no hace falta abrir nada):
+    4246 Kinect -> app, 4247 tracker externo tipo OpenTrack -> app,
+    4248 motor, 4251 telemetria del host, 4252 salida UDP opcional
+    (48 B, X/Y/Z en cm y yaw/pitch/roll en grados).
   - Diagnostico: boton DIAGNOSTICO de la app (semaforos y rutas).
 "@
 Set-Content -Path (Join-Path $payload 'LEEME.txt') -Value $leeme -Encoding UTF8
