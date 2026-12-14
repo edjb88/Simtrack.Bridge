@@ -678,6 +678,13 @@ namespace Simtrack.Kinect
 
             LastPoints = mapped;
 
+            if (mapped.Length >= 68)
+            {
+                LastMeshCenterX = (mapped[36].X + mapped[45].X + mapped[48].X + mapped[54].X) / 4.0;
+                LastMeshCenterY = (mapped[36].Y + mapped[45].Y + mapped[48].Y + mapped[54].Y) / 4.0;
+                HasMeshCenter = true;
+            }
+
             var imagePoints = new Point2f[6];
             imagePoints[0] = mapped[30];
             imagePoints[1] = mapped[36];

@@ -153,6 +153,7 @@ namespace Simtrack.Kinect
         private static string _previewSnapshotPath;
         private static System.Net.Sockets.TcpListener _previewListener;
         private static byte[] _previewJpeg;
+        private static long _previewJpegVersion;
         private static readonly object _previewLock = new object();
         private static bool _motorCalibrate;
         private static int _motorScore;
@@ -834,11 +835,11 @@ namespace Simtrack.Kinect
         /// <summary>Dibuja la malla de 68 puntos y guarda el JPEG para la app.</summary>
         private static readonly bool DebugPreview = Environment.GetEnvironmentVariable("SIMTRACK_PREVIEW_DEBUG") == "1";
 
-        private static void ComposePreview(byte[] gray, byte[] colorRaw, RgbHeadPose pose, double yaw, double pitch, double roll)
+        private static void ComposePreview(byte[] gray, byte[] colorRaw, RgbHeadPose pose, double yaw, double pitch, double roll, bool drawMesh = true)
         {
             OpenCvSharp.Point2f[] points = pose.LastPoints;
 
-            if (points == null || points.Length < 68)
+            if (drawMesh && (points == null || points.Length < 68))
                 return;
 
             using (var grayMat = new OpenCvSharp.Mat(480, 640, OpenCvSharp.MatType.CV_8UC1))
@@ -912,21 +913,37 @@ namespace Simtrack.Kinect
                     }
                 }
 
-                if (DebugPreview) Console.WriteLine("preview: rect " + pose.LastFaceRect);
-                OpenCvSharp.Cv2.Rectangle(color, pose.LastFaceRect, new OpenCvSharp.Scalar(0, 255, 0), 1);
+                if (drawMesh)
+                {
+                    if (DebugPreview) Console.WriteLine("preview: rect " + pose.LastFaceRect);
+                    OpenCvSharp.Cv2.Rectangle(color, pose.LastFaceRect, new OpenCvSharp.Scalar(0, 255, 0), 1);
 
-                DrawChain(color, points, 0, 17, false);
-                DrawChain(color, points, 17, 22, false);
-                DrawChain(color, points, 22, 27, false);
-                DrawChain(color, points, 27, 31, false);
-                DrawChain(color, points, 30, 36, false);
-                DrawChain(color, points, 36, 42, true);
-                DrawChain(color, points, 42, 48, true);
-                DrawChain(color, points, 48, 60, true);
-                DrawChain(color, points, 60, 68, true);
+                    DrawChain(color, points, 0, 17, false);
+                    DrawChain(color, points, 17, 22, false);
+                    DrawChain(color, points, 22, 27, false);
+                    DrawChain(color, points, 27, 31, false);
+                    DrawChain(color, points, 30, 36, false);
+                    DrawChain(color, points, 36, 42, true);
+                    DrawChain(color, points, 42, 48, true);
+                    DrawChain(color, points, 48, 60, true);
+                    DrawChain(color, points, 60, 68, true);
 
-                for (var i = 0; i < 68; i++)
-                    OpenCvSharp.Cv2.Circle(color, new OpenCvSharp.Point((int)points[i].X, (int)points[i].Y), 1, new OpenCvSharp.Scalar(0, 255, 255), -1);
+                    for (var i = 0; i < 68; i++)
+                        OpenCvSharp.Cv2.Circle(color, new OpenCvSharp.Point((int)points[i].X, (int)points[i].Y), 2, new OpenCvSharp.Scalar(0, 255, 255), -1);
+                }
+                else
+                {
+                    // Sin deteccion en este frame: no se dibuja una malla vieja
+                    // (pareceria que la cara no se sigue y engana).
+                    OpenCvSharp.Cv2.PutText(
+                        color,
+                        "buscando cara...",
+                        new OpenCvSharp.Point(10, 68),
+                        OpenCvSharp.HersheyFonts.HersheySimplex,
+                        0.55,
+                        new OpenCvSharp.Scalar(0, 200, 255),
+                        1);
+                }
 
                 OpenCvSharp.Cv2.PutText(
                     color,
@@ -952,6 +969,7 @@ namespace Simtrack.Kinect
                 lock (_previewLock)
                 {
                     _previewJpeg = jpeg;
+                    _previewJpegVersion++;
                 }
 
                 if (_previewSnapshotPath != null)
@@ -1027,23 +1045,34 @@ namespace Simtrack.Kinect
                 using (client)
                 using (System.Net.Sockets.NetworkStream stream = client.GetStream())
                 {
+                    long sentVersion = -1;
+
                     while (true)
                     {
-                        byte[] jpeg = null;
+                        byte[] jpeg;
+                        long version;
 
                         lock (_previewLock)
                         {
                             jpeg = _previewJpeg;
+                            version = _previewJpegVersion;
                         }
 
-                        if (jpeg != null)
+                        if (jpeg != null && version != sentVersion)
                         {
                             byte[] length = BitConverter.GetBytes(jpeg.Length);
                             stream.Write(length, 0, 4);
                             stream.Write(jpeg, 0, jpeg.Length);
-                        }
+                            sentVersion = version;
 
-                        System.Threading.Thread.Sleep(80);
+                            // ~33 ms entre frames: sigue a la camara (30 fps) sin
+                            // inundar la ventana de preview.
+                            System.Threading.Thread.Sleep(20);
+                        }
+                        else
+                        {
+                            System.Threading.Thread.Sleep(5);
+                        }
                     }
                 }
             }
@@ -1757,12 +1786,6 @@ namespace Simtrack.Kinect
 
                     if (detected)
                         SendPoseAt(xcm, ycm, zcm, yaw, pitch, roll, true, qualityNow);
-                    if (_previewEnabled || _previewSnapshotPath != null)
-                    {
-                        // ComposePreview trabaja con 640x480; el IR llega a 640x488.
-                        System.Buffer.BlockCopy(gray, 0, previewGray, 0, 640 * 480);
-                        ComposePreview(previewGray, isIr ? null : bgra, pose, yaw, pitch, roll);
-                    }
                 }
                 else if (lastPoseAt != DateTime.MinValue &&
                          (DateTime.UtcNow - lastPoseAt).TotalMilliseconds < 600)
@@ -1772,6 +1795,16 @@ namespace Simtrack.Kinect
                     double zcm = depthMm > 400 ? depthMm / 10.0 : lastZ;
 
                     SendPoseAt(lastX, lastY, zcm, lastYaw, lastPitch, lastRoll, true, lastQuality);
+                }
+
+                // La vista de camara se compone en CADA frame nuevo (haya cara o
+                // no): si no hay deteccion se manda la imagen sin malla, en vez
+                // de congelar la ultima con la malla vieja.
+                if (_previewEnabled || _previewSnapshotPath != null)
+                {
+                    // ComposePreview trabaja con 640x480; el IR llega a 640x488.
+                    System.Buffer.BlockCopy(gray, 0, previewGray, 0, 640 * 480);
+                    ComposePreview(previewGray, isIr ? null : bgra, pose, yaw, pitch, roll, detected);
                 }
 
                 if ((DateTime.UtcNow - lastReport).TotalSeconds >= 1)

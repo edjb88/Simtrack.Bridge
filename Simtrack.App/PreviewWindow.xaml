@@ -16,7 +16,7 @@
         </Grid.RowDefinitions>
 
         <TextBlock Grid.Row="0"
-                   Text="VISTA DEL SENSOR (INFRARROJOS + MALLA FACIAL)"
+                   Text="VISTA DEL SENSOR + MALLA FACIAL"
                    FontSize="14"
                    FontWeight="Bold"
                    Foreground="#39D98A"
