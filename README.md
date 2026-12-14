@@ -22,8 +22,7 @@
   predicción, perfiles y hotkey F12. Cada pose lleva calidad y confianza por eje
   (paquete de 96 B).
 - **Instalador 1.3.1** (la versión sale del `.csproj` de la app) con
-  `freenect.dll`, `libusb-1.0.dll`, YuNet, OpenCV, modelos Haar/LBF y el runtime
-  de Kinect opcional.
+  `freenect.dll`, `libusb-1.0.dll`, YuNet, OpenCV y modelos Haar/LBF.
 
 ## Capturas
 
@@ -70,90 +69,43 @@ incluye **todo**:
 - los modelos **Haar** y **LBF** de la cara,
 - el puente **NPClient / TrackIR** (`TrackIR\NPClient64.dll` para 64 bits y
   `NPClient.dll` para 32 bits),
-- el **Kinect Runtime v1.8 oficial** (drivers + runtime) como componente
-  opcional, para no tener que instalar el SDK a parte.
 
 El instalador copia a `Program Files`, crea accesos directos, registra el
 desinstalador y ofrece lanzar la app. No crea reglas de firewall: los receptores
 internos escuchan en loopback.
 
-## Modos del Kinect
-
-`simtrack.settings.json` (en `%LocalAppData%\Simtrack\`) admite:
-
-```json
-{
-  "KinectMode": "freenect"
-}
-```
-
-| Modo | Que hace |
-| --- | --- |
-| `"freenect"` (por defecto) | Captura con **libfreenect**: color o infrarrojos (conmuta solo por luz) y **profundidad en mm** a la vez. Detecta con **YuNet** en color y Haar+LBF en IR. |
-| `"ir"` | Modo antiguo: flujo **infrarrojo** por la API nativa de `Kinect10.dll` (requiere el driver de Microsoft, incompatible con libusbK). Haar + 68 puntos LBF y `solvePnP`. |
-| `"sdk"` | SDK gestionado (esqueleto + color). Solo tiene sentido si el sensor engancha el esqueleto, cosa que en el Kinect de Xbox con vista de pecho hacia arriba no ocurre. |
-
-Detalles del modo IR:
-
-- Ventana de seguimiento **320x240** que persigue la cabeza (4x menos pixeles);
-  si se pierde 12 fotogramas, hace una pasada a cuadro completo para
-  reengancharla.
-- Contraste local con **CLAHE**.
-- La posicion sale de la profundidad del Kinect en modo SDK y, en modo IR, del
-  tamano de la cara (ancho ~14 cm) mas el centro de la cara; la rotacion sale
-  de `solvePnP`.
-- Rendimiento medido en este PC: **~9-10 Hz** con la ventana de 320x240.
-
-### Como se accede al IR sin el SDK
-
-`Microsoft.Kinect.dll` 1.8.0.0 instalada en este equipo **no expone
-`InfraredFrame`**, asi que el puente habla directamente con `Kinect10.dll`
-(`INuiSensor`):
-
-1. `NuiCreateSensorByIndex` + vtable de `INuiSensor` (ver `NativeIr.cs`).
-2. `NuiInitialize(0x2)` y `NuiImageStreamOpen(5 /*COLOR_INFRARED*/, 2 /*640x480*/)`.
-3. `NuiImageStreamGetNextFrame` y `INuiFrameTexture::LockRect` (slot **5** de la
-   vtable, comprobado en el desarrollo) para leer los 640x480 a 16 bits.
-
-Diagnóstico para el usuario: botón **DIAGNÓSTICO** de la app (semáforos de
-sensor, driver, detección, profundidad, salida y registro TrackIR).
-
 ## Modo libfreenect (RGB + profundidad simultáneos)
 
 Con el driver **libusbK** instalado en la cámara (Zadig), el puente puede usar
-`libfreenect` en lugar del SDK de Microsoft:
+`libfreenect` (sin SDK de Microsoft):
 
-- **RGB 640x480 a ~30 fps + mapa de profundidad en mm a la vez** (el SDK no
-  permite IR y color juntos; libfreenect sí permite color y profundidad).
+- **RGB/IR 640x480 a ~30 fps + mapa de profundidad en mm a la vez**.
 - Detección con **YuNet** (red neuronal) sobre la imagen de color: detecta en
   todas las pruebas ~30 poses/s reales (Kinect v1 RGB a 30 fps; la salida a ~220 Hz repite/predice), con la malla de 68 puntos
   de LBF encima.
 - La Z sale del mapa de profundidad (mm reales).
-- Ajuste: `"KinectMode": "freenect"` (modo por defecto desde 1.1.0). Valores antiguos
-  `"ir"` se migran solos si `freenect.dll` está junto al ejecutable.
+- Paso a infrarrojos automático cuando falta luz (brillo medio < 18).
 - Motor: `freenect_set_tilt_degs` desde AJUSTES → CÁMARA.
+- No hace falta el Kinect SDK de Microsoft: el modo `ir`/`sdk` anterior se
+  retiró; si un `simtrack.settings.json` antiguo trae `KinectMode`, se ignora.
 
 Requisitos: driver **libusbK** en "Xbox NUI Camera" (y opcionalmente "Xbox NUI
 Motor") mediante Zadig. Eso **desactiva el SDK de Microsoft**; para volver:
 Administrador de dispositivos → desinstalar el dispositivo marcando "Eliminar
 software del controlador" → Acción → Buscar cambios de hardware.
 
-## Cámara de color (RGB) y near mode
+## Cámara e infrarrojos
 
-- La API nativa devuelve **el mismo handle** para color e IR: sólo uno puede
-  estar abierto a la vez. Ajuste `"KinectCamera": "rgb"` en
-  `simtrack.settings.json` para usar la cámara RGB (~24-29 fps medidos, detección
-  sin el preprocesado de IR); por defecto `"ir"`.
-- **Near mode**: `NuiImageStreamSetImageFrameFlags(stream, ...)` acepta la
-  bandera (S_OK) incluso en el sensor de Xbox, pero **el flujo de profundidad
-  deja de entregar fotogramas**. Es decir, el sensor no soporta near mode y
-  el FaceTracker en rango cercano no es posible con este hardware.
+- El host arranca en RGB y cambia solo a infrarrojos cuando el brillo baja; el
+  flujo de profundidad va aparte.
+- **Near mode no existe** en el sensor de Xbox: la bandera se acepta pero el
+  flujo de profundidad deja de entregar fotogramas. No se usa.
 
 ## Calibración
 
 - **AJUSTES → INICIAR CALIBRACIÓN**: sigue los movimientos guiados (yaw, pitch y
   roll); la app ajusta ganancias e inversiones y guarda los ajustes al terminar.
-  Con libfreenect se salta la fase de motor del SDK.
+  La calibración es solo de ejes (yaw, pitch, roll): no mueve el motor.
 - **Recentrar**: botón RECENTRAR o **F12** desde cualquier ventana. El offset se
   promedia ~0,5 s y se aplica con un fundido de 250 ms.
 - **Ajuste fino** (abajo, en PROBAR): ganancias, curvas, zona muerta, predicción,
@@ -271,7 +223,7 @@ la app escribe tambien esa memoria a ~220 Hz.
   "PredictionMs": 0.0, "FocalPx": 533.0,
   "RotationSmoothing": 0.15, "PositionSmoothing": 0.25,
   "ExternalPositionUnit": "m", "ExternalAngleUnit": "rad",
-  "KinectMode": "freenect", "KinectCamera": "ir", "LogCsv": true
+  "KinectCamera": "ir", "LogCsv": true
 }
 ```
 
@@ -279,13 +231,11 @@ la app escribe tambien esa memoria a ~220 Hz.
 
 Requisitos:
 - .NET SDK 10 para la app.
-- Kinect SDK v1.8 + Developer Toolkit solo para compilar el puente (los ensamblados
-  `Microsoft.Kinect*.dll` y `FaceTrack*.dll` son de Microsoft y no se redistribuyen).
 - `freenect.dll` y `libusb-1.0.dll` en `Simtrack.Kinect\deps\lib` (compiladas desde
   OpenKinect/libfreenect; se pueden copiar de una instalacion que ya funcione).
 
 ```powershell
-# 1. dependencias del puente (OpenCV, modelos, System.*, y copia del SDK si existe)
+# 1. dependencias del puente (OpenCV, modelos, System.*)
 powershell -ExecutionPolicy Bypass -File .\tools\Get-Deps.ps1
 # 2. app
 dotnet build .\Simtrack.Bridge.slnx
@@ -298,8 +248,8 @@ El puente NPClient (DLL de 64 y 32 bits) se compila con MSYS2: ver
 
 `Simtrack.Kinect\Simtrack.Kinect.csproj` permite abrir/compilar el host desde
 Visual Studio con `deps\lib` poblado; no entra en la solución ni en la CI
-porque necesita los ensamblados propietarios del SDK de Kinect, que no se
-redistribuyen. Tests: `dotnet run --project Simtrack.Tests`.
+porque es .NET Framework 4.8 (csc) con `freenect.dll`/`libusb` no
+redistribuidos. Tests: `dotnet run --project Simtrack.Tests`.
 
 
 ## Calidad y frecuencia real
@@ -374,7 +324,7 @@ mientras el puente está en marcha.
 ## Licencia
 
 MIT; ver `LICENSE` (incluye la lista de terceros: OpenCvSharp/OpenCV, YuNet, LBF,
-libfreenect/libusb y el SDK de Kinect).
+libfreenect/libusb).
 
 ## Estructura
 
@@ -385,7 +335,7 @@ libfreenect/libusb y el SDK de Kinect).
 | `Simtrack.Core` | Modelos y `PoseFusion` (recentrado, suavizado, grados→radianes) |
 | `Simtrack.Output` | `FTTypes` y `FreeTrackWriter` (memoria compartida 108 B) |
 | `Simtrack.Tests` | Tests mínimos sin framework (`dotnet run --project Simtrack.Tests`); corren en la CI |
-| `Simtrack.Kinect` | `KinectHost` (bucle freenect, motor, One Euro, gate, calidad, tilt, secuencia), `FreenectHost` (libfreenect + frames/edad), `RgbHeadPose` (YuNet + LBF + CLAHE + yaw 2D + PnP), `NativeIr` (legacy) |
+| `Simtrack.Kinect` | `KinectHost` (bucle freenect, motor, One Euro, gate, calidad, tilt, secuencia), `FreenectHost` (libfreenect + frames/edad), `RgbHeadPose` (YuNet + LBF + CLAHE + yaw 2D + PnP) |
 
 ## Formato del tracker externo (4247)
 

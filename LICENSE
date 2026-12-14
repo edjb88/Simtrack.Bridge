@@ -28,7 +28,5 @@ Terceros (no redistribuidos en este repositorio salvo donde se indica):
 - YuNet (modelo de opencv_zoo, MIT): detección de cara.
 - LBF (kurnianggoro/GSOC2017): malla facial de 68 puntos.
 - libfreenect (Apache-2.0 / GPL-2.0) y libusb (LGPL-2.1): acceso al Kinect.
-- Microsoft Kinect SDK v1.8 / Developer Toolkit: ensamblados de Microsoft, no
-  redistribuibles; se obtienen de su instalador oficial.
 - TrackIR / NPClient: este repositorio incluye una implementación propia de la
   interfaz pública; "TrackIR" y "NaturalPoint" son marcas de sus propietarios.

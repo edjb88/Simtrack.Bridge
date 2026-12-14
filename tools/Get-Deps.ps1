@@ -9,12 +9,11 @@
 #   - haarcascade_frontalface_default.xml (OpenCV)
 #   - lbfmodel.yaml (LBF, kurnianggoro/GSOC2017)
 #
-# No descarga (por licencias/instalacion):
-#   - Microsoft.Kinect.dll, Microsoft.Kinect.Toolkit.FaceTracking.dll y las DLL
-#     FaceTrack*: vienen del Kinect SDK v1.8 + Developer Toolkit (instalador oficial).
-#     Si el SDK esta instalado, este script las copia automaticamente.
+# No descarga:
 #   - freenect.dll y libusb-1.0.dll: se compilan desde OpenKinect/libfreenect
 #     (o se copian de una instalacion que ya funcione; ver README).
+#
+# No hace falta el Kinect SDK de Microsoft.
 #
 # Si un fichero ya existe no se toca. Para rehacerlo: borra deps\lib y repite.
 
@@ -100,27 +99,7 @@ foreach ($s in $sys) {
     }
 }
 
-Write-Host '4. Kinect SDK (si esta instalado)' -ForegroundColor Cyan
-
-$sdk = 'C:\Program Files\Microsoft SDKs\Kinect\v1.8'
-$toolkit = 'C:\Program Files\Microsoft SDKs\Kinect\Developer Toolkit v1.8.0'
-
-$copyMap = @(
-    @{ Src = (Join-Path $sdk 'Assemblies\Microsoft.Kinect.dll'); Name = 'Microsoft.Kinect.dll' },
-    @{ Src = (Join-Path $toolkit 'bin\Microsoft.Kinect.Toolkit.FaceTracking.dll'); Name = 'Microsoft.Kinect.Toolkit.FaceTracking.dll' },
-    @{ Src = (Join-Path $toolkit 'Redist\amd64\FaceTrackLib.dll'); Name = 'FaceTrackLib.dll' },
-    @{ Src = (Join-Path $toolkit 'Redist\amd64\FaceTrackData.dll'); Name = 'FaceTrackData.dll' }
-)
-
-foreach ($c in $copyMap) {
-    if (Test-Path $c.Src) {
-        Copy-Item $c.Src (Join-Path $Destination $c.Name) -Force
-        Write-Host "  copiado $($c.Name)"
-    }
-    else {
-        Write-Host "  falta $($c.Name): instala el Kinect SDK v1.8 + Developer Toolkit" -ForegroundColor Yellow
-    }
-}
+Write-Host '4. netstandard para csc' -ForegroundColor Cyan
 
 # netstandard.dll: el host lo necesita junto al exe al compilar con csc (Framework 4.8)
 $netstandard = Join-Path $Destination 'netstandard.dll'

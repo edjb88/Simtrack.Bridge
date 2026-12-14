@@ -2,17 +2,15 @@
 #
 #   powershell -ExecutionPolicy Bypass -File .\tools\Build-Installer.ps1
 #
-# Incluye la app (self-contained), el puente del Kinect con OpenCvSharp,
-# los modelos Haar/LBF y, si esta disponible, el Kinect Runtime oficial v1.8
-# para no tener que instalar el SDK a parte.
+# Incluye la app (self-contained), el puente del Kinect con OpenCvSharp y
+# los modelos YuNet/Haar/LBF. No incluye el Kinect SDK ni el Runtime.
 #
 # Resultado: dist\SimtrackBridge-<version>-Setup.exe
 
 param(
     [string]$Version = '',
     [string]$Runtime = 'win-x64',
-    [string]$Iscc = '',
-    [switch]$SkipKinectRuntime
+    [string]$Iscc = ''
 )
 
 $ErrorActionPreference = 'Stop'
@@ -20,7 +18,6 @@ $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
 $dist = Join-Path $root 'dist'
 $payload = Join-Path $dist 'payload'
-$prereqSource = 'C:\Program Files\Microsoft SDKs\Kinect\v1.8\Redist\KinectRuntime-v1.8-Setup.exe'
 
 if (-not $Iscc) {
     $candidates = @(
@@ -68,22 +65,30 @@ dotnet publish (Join-Path $root 'Simtrack.App\Simtrack.App.csproj') `
 Write-Host 'Copiando el puente del Kinect (helper, OpenCV, modelos)' -ForegroundColor Cyan
 $kinectBin = Join-Path $root 'Simtrack.Kinect\bin'
 
-foreach ($file in Get-ChildItem $kinectBin -File) {
-    if ($file.Extension -eq '.pdb') { continue }
-    Copy-Item $file.FullName $payload -Force
-}
+# Lista blanca: solo lo que el host necesita para arrancar.
+$hostFiles = @(
+    'Simtrack.KinectHost.exe',
+    'OpenCvSharp.dll',
+    'OpenCvSharpExtern.dll',
+    'freenect.dll',
+    'libusb-1.0.dll',
+    'face_detection_yunet_2023mar.onnx',
+    'lbfmodel.yaml',
+    'haarcascade_frontalface_default.xml',
+    'System.Buffers.dll',
+    'System.Memory.dll',
+    'System.Numerics.Vectors.dll',
+    'System.Runtime.CompilerServices.Unsafe.dll'
+)
 
-$kinectManaged = 'C:\Program Files\Microsoft SDKs\Kinect\v1.8\Assemblies\Microsoft.Kinect.dll'
+foreach ($name in $hostFiles) {
+    $origin = Join-Path $kinectBin $name
 
-if (Test-Path $kinectManaged) {
-    Copy-Item $kinectManaged $payload -Force
-}
+    if (-not (Test-Path $origin)) {
+        throw "Falta $name en $kinectBin (ejecuta tools\Get-Deps.ps1 y tools\Build-Kinect.ps1)."
+    }
 
-if (-not $SkipKinectRuntime -and (Test-Path $prereqSource)) {
-    Write-Host 'Incluyendo Kinect Runtime v1.8 (drivers + runtime oficial)' -ForegroundColor Cyan
-    New-Item -ItemType Directory -Force -Path (Join-Path $payload 'prereq') | Out-Null
-    Copy-Item $prereqSource (Join-Path $payload 'prereq\KinectRuntime-v1.8-Setup.exe') -Force
-    $hasKinectRuntime = $true
+    Copy-Item $origin $payload -Force
 }
 
 $leeme = @"
@@ -113,7 +118,7 @@ Puesta en marcha
   5. Calibracion y prueba guiadas: boton PROBAR (sin juego) y AJUSTES.
 
 Ajustes
-  Los ajustes (ejes invertidos, ganancias, suavizado, KinectMode) se guardan en
+  Los ajustes (ejes invertidos, ganancias, suavizado, curvas, perfiles) se guardan en
   %LocalAppData%\Simtrack\simtrack.settings.json.
   LogCsv: true escribe %LocalAppData%\Simtrack\poses.csv con las poses crudas
   para analizarlas.
@@ -126,23 +131,40 @@ Red
 "@
 Set-Content -Path (Join-Path $payload 'LEEME.txt') -Value $leeme -Encoding UTF8
 
+# Comprobacion del payload: falla si sobra o falta cualquier fichero.
+$expected = @(
+    'Simtrack.App.exe',
+    'Simtrack.KinectHost.exe',
+    'OpenCvSharp.dll',
+    'OpenCvSharpExtern.dll',
+    'freenect.dll',
+    'libusb-1.0.dll',
+    'face_detection_yunet_2023mar.onnx',
+    'lbfmodel.yaml',
+    'haarcascade_frontalface_default.xml',
+    'System.Buffers.dll',
+    'System.Memory.dll',
+    'System.Numerics.Vectors.dll',
+    'System.Runtime.CompilerServices.Unsafe.dll',
+    'LEEME.txt',
+    'TrackIR\NPClient.dll',
+    'TrackIR\NPClient64.dll',
+    'TrackIR\npclient_shim.ini'
+)
+
+$actual = @(Get-ChildItem $payload -Recurse -File | ForEach-Object { $_.FullName.Substring($payload.Length + 1) })
+$extra = @($actual | Where-Object { $expected -notcontains $_ })
+$missing = @($expected | Where-Object { $actual -notcontains $_ })
+
+Write-Host ("Payload: {0} ficheros" -f $actual.Count) -ForegroundColor Cyan
+foreach ($item in $actual) { Write-Host ("  " + $item) }
+
+if ($extra.Count -gt 0 -or $missing.Count -gt 0) {
+    throw ("Payload incorrecto. Sobran: [" + ($extra -join ', ') + "] Faltan: [" + ($missing -join ', ') + "]")
+}
+
 Write-Host 'Generando el script de Inno Setup' -ForegroundColor Cyan
 $issPath = Join-Path $dist 'installer.iss'
-
-$runKinect = ''
-
-if ($hasKinectRuntime) {
-    $runKinect = @'
-Filename: "{app}\prereq\KinectRuntime-v1.8-Setup.exe"; Parameters: "/quiet /norestart"; StatusMsg: "Instalando Kinect Runtime v1.8 (puede tardar un par de minutos)..."; Flags: runhidden waituntilterminated; Tasks: kinectruntime
-
-'@
-}
-
-$kinectTask = ''
-
-if ($hasKinectRuntime) {
-    $kinectTask = 'Name: "kinectruntime"; Description: "Instalar Kinect Runtime v1.8 (drivers y runtime oficial, necesario para el Kinect)"; GroupDescription: "Componentes adicionales:"'
-}
 
 $iss = @"
 [Setup]
@@ -169,7 +191,6 @@ UninstallDisplayName=Simtrack Bridge
 
 [Tasks]
 Name: "desktopicon"; Description: "Crear un acceso directo en el escritorio"; GroupDescription: "Accesos directos:"; Flags: checkedonce
-$kinectTask
 
 [Files]
 Source: "$payload\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
@@ -185,7 +206,6 @@ Name: "{group}\Leeme"; Filename: "{app}\LEEME.txt"
 Name: "{autodesktop}\Simtrack Bridge"; Filename: "{app}\Simtrack.App.exe"; Tasks: desktopicon
 
 [Run]
-$runKinect
 Filename: "{app}\Simtrack.App.exe"; Description: "Iniciar Simtrack Bridge"; Flags: nowait postinstall skipifsilent
 
 [Code]
@@ -203,8 +223,6 @@ begin
   if CurStep = ssInstall then
     KillRunningApps;
 end;
-[UninstallDelete]
-Type: filesandordirs; Name: "{app}\prereq"
 "@
 
 Set-Content -Path $issPath -Value $iss -Encoding UTF8
