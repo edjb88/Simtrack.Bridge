@@ -78,11 +78,8 @@ public sealed class PoseSettings
 ///   4. suavizar para quitar el temblor del tracking facial.
 ///
 /// El suavizado es exponencial con constante de tiempo FIJA: el factor por
-/// muestra se calcula a partir del tiempo transcurrido, así que a 60 Hz
-/// y a 7 Hz (Kinect en infrarrojos) la latencia percibida es la misma.
-///
-/// La fusión real con la IMU de los auriculares (filtro complementario) se
-/// añadirá en <see cref="ApplyImu"/> cuando exista la fuente Sony.
+/// muestra se calcula a partir del tiempo transcurrido, así que a 30 Hz (RGB)
+/// o ~10 Hz (IR) la latencia percibida es la misma.
 /// </summary>
 public sealed class PoseFusion
 {

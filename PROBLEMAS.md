@@ -1,6 +1,10 @@
 # Problemas, limitaciones y cosas por hacer
 
-Documento vivo. Recoge lo que **no funciona**, lo que **no es posible con este
+> **Documento histórico.** Refleja la revisión de la versión 1.2.3 (commit
+> `dd4017f`); no describe el estado actual. Para el estado y los cambios
+> recientes, ver [README.md](README.md) y [CAMBIOS.md](CAMBIOS.md).
+
+Documento histórico (1.2.3). Recoge lo que **no funcionaba**, lo que **no es posible con este
 hardware** y lo que **hemos intentado y abandonado**, con la evidencia que
 tenemos. La idea es que cualquiera pueda coger un punto y continuar sin
 repetir los mismos caminos.

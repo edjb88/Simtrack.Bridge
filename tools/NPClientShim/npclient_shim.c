@@ -52,33 +52,56 @@ static const void *g_view = NULL;
 static unsigned short g_frame = 0;
 static int g_started = 0;
 
+/* Log: ruta y fichero se abren una sola vez (antes se hacia fopen/fclose en
+   cada llamada dentro del proceso del juego). Log=0 en el ini lo desactiva. */
+static int g_log_enabled = 1;
+static int g_log_tried = 0;
+static char g_log_path[MAX_PATH];
+static FILE *g_log = NULL;
+
 /* signos configurables por si en el juego algun eje sale al reves */
 
 #include <stdarg.h>
 
 static void logline(const char *fmt, ...)
 {
-    char path[MAX_PATH];
-    HMODULE mod = NULL;
     char line[512];
     va_list ap;
 
-    if (!GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
-                            GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
-                            (LPCSTR)&logline, &mod))
+    if (!g_log_enabled)
         return;
-    if (!GetModuleFileNameA(mod, path, MAX_PATH))
+
+    if (!g_log_tried)
+    {
+        HMODULE mod = NULL;
+        char *slash;
+
+        g_log_tried = 1;
+
+        if (!GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
+                                GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                                (LPCSTR)&logline, &mod))
+            return;
+        if (!GetModuleFileNameA(mod, g_log_path, MAX_PATH))
+            return;
+
+        slash = strrchr(g_log_path, '\\');
+        if (!slash) return;
+
+        strcpy(slash + 1, "npclient_log.txt");
+        g_log = fopen(g_log_path, "a");
+    }
+
+    if (!g_log)
         return;
-    char *slash = strrchr(path, '\\');
-    if (!slash) return;
-    strcpy(slash + 1, "npclient_log.txt");
 
     va_start(ap, fmt);
     vsnprintf(line, sizeof(line), fmt, ap);
     va_end(ap);
 
-    FILE *f = fopen(path, "a");
-    if (f) { fputs(line, f); fputc('\n', f); fclose(f); }
+    fputs(line, g_log);
+    fputc('\n', g_log);
+    fflush(g_log);
 }
 
 static float g_sign[6] = { 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f }; /* yaw pitch roll x y z */
@@ -126,6 +149,7 @@ static void load_signs(void)
         else if (sscanf(line, "SmoothMs=%f", &v) == 1) g_smooth_ms = v;
         else if (sscanf(line, "DeadzoneRot=%f", &v) == 1) g_dead_rot = v;
         else if (sscanf(line, "DeadzonePos=%f", &v) == 1) g_dead_pos = v;
+        else if (sscanf(line, "Log=%f", &v) == 1) g_log_enabled = (v != 0.0f);
     }
     fclose(f);
 }

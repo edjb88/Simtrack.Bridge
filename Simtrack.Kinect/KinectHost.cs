@@ -155,6 +155,8 @@ namespace Simtrack.Kinect
         private static byte[] _previewJpeg;
         private static long _previewJpegVersion;
         private static readonly object _previewLock = new object();
+        private static int _previewClients;
+        private static readonly System.Threading.AutoResetEvent _previewSignal = new System.Threading.AutoResetEvent(false);
         private static bool _motorCalibrate;
         private static int _motorScore;
         private static bool _motorCollect;
@@ -691,10 +693,12 @@ namespace Simtrack.Kinect
 
                         if (detected)
                         SendPoseAt(xcm, ycm, zcm, yaw, pitch, roll, true);
-
-                        if (_previewEnabled || _previewSnapshotPath != null)
-                            ComposePreview(gray, colorMode ? frame : null, rgb, yaw, pitch, roll);
                     }
+
+                    // Vista en vivo tambien sin deteccion: se manda la imagen sin
+                    // malla en vez de congelar la ultima con la malla vieja.
+                    if (PreviewWanted())
+                        ComposePreview(gray, colorMode ? frame : null, rgb, yaw, pitch, roll, detected);
                 }
 
                 if ((DateTime.UtcNow - lastReport).TotalSeconds >= 1)
@@ -970,6 +974,7 @@ namespace Simtrack.Kinect
                 {
                     _previewJpeg = jpeg;
                     _previewJpegVersion++;
+                    _previewSignal.Set();
                 }
 
                 if (_previewSnapshotPath != null)
@@ -1000,6 +1005,12 @@ namespace Simtrack.Kinect
 
             if (closed)
                 OpenCvSharp.Cv2.Line(image, chain[chain.Length - 1], chain[0], new OpenCvSharp.Scalar(0, 220, 0), 1);
+        }
+
+        /// <summary>La vista solo se compone si hay alguien mirando (o un snapshot).</summary>
+        private static bool PreviewWanted()
+        {
+            return _previewEnabled && (System.Threading.Volatile.Read(ref _previewClients) > 0 || _previewSnapshotPath != null);
         }
 
         private static void StartPreviewServer()
@@ -1040,6 +1051,8 @@ namespace Simtrack.Kinect
 
         private static void ServePreview(System.Net.Sockets.TcpClient client)
         {
+            System.Threading.Interlocked.Increment(ref _previewClients);
+
             try
             {
                 using (client)
@@ -1047,7 +1060,7 @@ namespace Simtrack.Kinect
                 {
                     long sentVersion = -1;
 
-                    while (true)
+                    while (!_quitRequested)
                     {
                         byte[] jpeg;
                         long version;
@@ -1064,20 +1077,22 @@ namespace Simtrack.Kinect
                             stream.Write(length, 0, 4);
                             stream.Write(jpeg, 0, jpeg.Length);
                             sentVersion = version;
-
-                            // ~33 ms entre frames: sigue a la camara (30 fps) sin
-                            // inundar la ventana de preview.
-                            System.Threading.Thread.Sleep(20);
                         }
                         else
                         {
-                            System.Threading.Thread.Sleep(5);
+                            // Sin frame nuevo: dormir hasta que la camara avise
+                            // (antes se sondeaba cada 5 ms).
+                            _previewSignal.WaitOne(200);
                         }
                     }
                 }
             }
             catch
             {
+            }
+            finally
+            {
+                System.Threading.Interlocked.Decrement(ref _previewClients);
             }
         }
 
@@ -1679,11 +1694,6 @@ namespace Simtrack.Kinect
                     double xcm = (centerX - 320.0) * zcm / _focalPx;
                     double ycm = (centerY - 240.0) * zcm / _focalPx;
 
-                    // Pitch: se usa el de solvePnP. El "pitch geometrico"
-                    // (LastPitchGeo) nunca llega a calcularse y dejaba el eje
-                    // clavado en 0, asi que no se puede usar.
-                    // double pitch = pose.LastPitchGeo;  // <-- siempre 0
-
                     if (_depthDump != null)
                     {
                         _depthDump.WriteLine(string.Format(System.Globalization.CultureInfo.InvariantCulture,
@@ -1800,7 +1810,7 @@ namespace Simtrack.Kinect
                 // La vista de camara se compone en CADA frame nuevo (haya cara o
                 // no): si no hay deteccion se manda la imagen sin malla, en vez
                 // de congelar la ultima con la malla vieja.
-                if (_previewEnabled || _previewSnapshotPath != null)
+                if (PreviewWanted())
                 {
                     // ComposePreview trabaja con 640x480; el IR llega a 640x488.
                     System.Buffer.BlockCopy(gray, 0, previewGray, 0, 640 * 480);

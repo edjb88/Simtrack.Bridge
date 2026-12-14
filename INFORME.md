@@ -1,3 +1,7 @@
+> **Documento histórico.** Refleja la revisión de la versión 1.2.3 (commit
+> `dd4017f`); no describe el estado actual. Para el estado y los cambios
+> recientes, ver [README.md](README.md) y [CAMBIOS.md](CAMBIOS.md).
+
 
 > **Nota (actualización 14-12-2026).** Las secciones siguientes son el informe
 > histórico de la puesta a punto inicial (incluido material de una etapa
