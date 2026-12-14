@@ -434,14 +434,19 @@ SHA256 del instalador. Tambien se dispara al empujar un tag `v*`.
 **Verificacion.** CI del PR #20: shim 64/32 en verde con la comparacion (13
 exports `NP_*` identicos en ambas DLL; los dos primeros intentos fallaron por el
 formato de extraccion y porque el MSYS2 minimo no trae `diffutils`, y se
-comparo con bash/`grep`). Workflow `release` disparado por el push del tag
-`v1.3.1` (run 49337761607): app, shim 64/32, `installer` y `draft-release` en
-verde; el borrador se actualizo con el instalador generado en CI
-(108.936.268 B, SHA256
-`3066966b4efeca294ec60223b1c5a65f7ff5238e480f09903b4b94a8d890ea1e`),
-`SHA256SUMS.txt`, las DLL NPClient y las notas con el hash. Release **v1.3.1
-publicada** el 2026-12-14; `GET /releases/latest` devuelve `tag_name=v1.3.1` y
-`UpdateCheck.IsNewer("v1.3.1", 1.3.0)` es cierto (test) frente a 1.3.1 (falso).
+comprobo con bash/`grep`). Workflow `release` sobre el tag `v1.3.1` (runs
+49337761607 y, tras anadir los PR #21/#23 al tag, 49341061146): app, shim 64/32,
+`installer` y `draft-release` en verde. El asset final corresponde a `master`
+`0dc27ad`: `SimtrackBridge-1.3.1-Setup.exe` 108.9 MB, SHA256
+`b87ff056ab0fce1716f37ca2a36bfcc71cf53130212197429d2a13451c1d75a0` (en las
+notas y en `SHA256SUMS.txt`), con las DLL NPClient regeneradas. Release
+**v1.3.1 publicada** el 2026-12-14; `GET /releases/latest` devuelve
+`tag_name=v1.3.1` y `UpdateCheck.IsNewer("v1.3.1", 1.3.0)` es cierto (test)
+frente a 1.3.1 (falso). El instalador tambien se genero en local desde el mismo
+master con `Build-Installer.ps1` (deja `dist/SHA256SUMS.txt`; sha256
+`64842b2eb05a16ad023b5df838eb5c6f1e5008597851cab112f7427f707296ca`); el hash
+difiere del de CI por el empaquetado de Inno Setup/entorno, por eso el asset
+publicado es el de CI y su hash va en las notas.
 
 ## 15. Incertidumbre de la focal automatica (4.4)
 
