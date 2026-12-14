@@ -48,6 +48,14 @@ namespace Simtrack.Kinect
         /// <summary>Tiempos (ms) de la última estimación: detector, LBF y PnP.</summary>
         public double LastDetectMs, LastLbfMs, LastPnpMs;
 
+        /// <summary>Yaw del PnP actual (contraste con el yaw 2D) y PnP alternativo ponderado.</summary>
+        public double LastPnpYawDeg, LastAltYawDeg, LastAltPitchDeg, LastAltRollDeg, LastAltError;
+
+        /// <summary>Calcula tambien el PnP ponderado (duplicar nariz/ojos pesa mas que boca/barbilla).</summary>
+        public bool ComputeAltPnp;
+
+        private long _lastGoodTicks;
+
         /// <summary>Descomposicion ZYX (R = Rz*Ry*Rx) en vez de la historica.</summary>
         public static bool UseZyx = true;
 
@@ -137,6 +145,7 @@ namespace Simtrack.Kinect
             LastDetectMs = 0;
             LastLbfMs = 0;
             LastPnpMs = 0;
+            LastPnpYawDeg = 0; LastAltYawDeg = 0; LastAltPitchDeg = 0; LastAltRollDeg = 0; LastAltError = 0;
 
             if (_yunet == null || bgr == null || bgr.Length < _width * _height * 3)
                 return false;
@@ -315,7 +324,9 @@ namespace Simtrack.Kinect
 
                     // Arrancar desde la solucion anterior evita que el PnP salte a
                     // otra rama (era la causa de los saltos de 50 grados con roll 20).
-                    bool guess = _hasLastRotation;
+                    // Reinicio frio tras una perdida: si la cara lleva >300 ms sin
+                    // verse, no se arranca desde la pose vieja (puede estar en otra rama).
+                    bool guess = _hasLastRotation && (DateTime.UtcNow.Ticks - _lastGoodTicks) / 10000.0 < 300.0;
                     if (guess)
                     {
                         Array.Copy(_lastRvec, rvec, 3);
@@ -360,6 +371,7 @@ namespace Simtrack.Kinect
                         Array.Copy(rvec, _lastRvec, 3);
                         Array.Copy(tvec, _lastTvec, 3);
                         _hasLastRotation = true;
+                        _lastGoodTicks = DateTime.UtcNow.Ticks;
                     }
 
                     double r00 = rotation[0, 0];
@@ -383,6 +395,41 @@ namespace Simtrack.Kinect
                     // los ojos y de la boca, que depende solo de la geometria 2D y
                     // es estable. Pitch y roll siguen viniendo del PnP.
                     double yawPnpCheck = UseZyx ? yawZyx : yawOld;
+                    LastPnpYawDeg = yawPnpCheck;
+
+                    // PnP alternativo ponderado: se duplican nariz y esquinas de
+                    // ojos (3x) y se deja boca/barbilla a 1x. La boca y la barbilla
+                    // se mueven con la expresion y no son rigidas; pesarlas menos
+                    // deberia estabilizar pitch/roll. Se calcula en paralelo para
+                    // compararlo con el PnP actual sin cambiar la salida.
+                    if (ComputeAltPnp)
+                    {
+                        var wModel = new Point3f[12];
+                        var wImages = new Point2f[12];
+                        int[] wOrder = { 1, 1, 1, 2, 2, 2, 0, 0, 0, 3, 4, 5 };
+
+                        for (var k = 0; k < 12; k++)
+                        {
+                            wModel[k] = ModelPoints[wOrder[k]];
+                            wImages[k] = imagePoints[wOrder[k]];
+                        }
+
+                        var wr = new double[3];
+                        var wt = new double[3];
+                        Array.Copy(rvec, wr, 3);
+                        Array.Copy(tvec, wt, 3);
+
+                        var swAlt = System.Diagnostics.Stopwatch.StartNew();
+                        Cv2.SolvePnP(wModel, wImages, _camera, _distortion, ref wr, ref wt, true, SolvePnPMethod.Iterative);
+                        LastPnpMs += swAlt.Elapsed.TotalMilliseconds;
+
+                        double[,] wRot = RodriguesToMatrix(wr);
+                        LastAltError = ReprojectionError(wRot, wt, imagePoints);
+
+                        LastAltYawDeg = Math.Atan2(-wRot[2, 0], Math.Sqrt(wRot[2, 1] * wRot[2, 1] + wRot[2, 2] * wRot[2, 2])) * 180.0 / Math.PI;
+                        LastAltPitchDeg = Math.Atan2(wRot[2, 1], wRot[2, 2]) * 180.0 / Math.PI;
+                        LastAltRollDeg = Math.Atan2(wRot[1, 0], wRot[0, 0]) * 180.0 / Math.PI;
+                    }
                     double eyeDx = points[45].X - points[36].X;
                     double eyeDy = points[45].Y - points[36].Y;
                     double mouthDx = points[54].X - points[48].X;
