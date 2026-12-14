@@ -180,3 +180,28 @@ latente al inclinar el sensor.
 
 Pendiente de 4.4: pivote de cabeza, offset de camara respecto a la pantalla y
 calibracion multiframe persistente de la pose neutral.
+
+## 8. Salida y continuidad (4.5)
+
+**Salida UDP opcional (OpenTrack).** Casilla "Enviar pose" en PROBAR
+(`UdpOutputEnabled`; host 127.0.0.1, puerto `UdpOutputPort` = 4252). Envía el
+mismo paquete de 48 B (6 double little-endian) que acepta la entrada de tracker
+externo: X, Y, Z en cm y yaw, pitch, roll en grados; como maximo a ~120 Hz sobre
+el bucle de escritura de 220 Hz. Medido con receptor real en esta maquina: 223
+paquetes en 2,0 s (~111 Hz), ultimo `[-0,28, 0,47, 0,03, 0,81, 2,78, -2,16]`.
+Tests: codificacion de 48 B y envio/recepcion real por UDP.
+
+**Umbral de confianza.** Deslizador "Confianza minima" (0-100 %) en PROBAR
+(`MinQuality`). `PoseFusion` descarta las poses por debajo del umbral y la
+salida conserva la ultima pose (continuidad al perder la cara o con calidad
+baja). Tests: una pose de calidad 0,2 con umbral 0,5 no cambia la salida; una de
+0,8 si la mueve.
+
+**Recentrado rapido (quick views).** Botones RECENTRAR GIRO y RECENTRAR POSICION
+junto a RECENTRAR: recentrado parcial con el mismo fundido (~0,25 s) sin tocar
+el otro grupo (`RecenterRotation` / `RecenterPosition`). Tests de recentrado
+parcial (giro deja X/Z intactas y viceversa) y total; comprobado en la UI real
+(el clic muestra "Giro recentrado (posicion intacta)").
+
+Pendiente de 4.5: vistas guardadas tipo Snap View (fijar direcciones con
+boton/tecla) y hotkeys para el recentrado parcial.

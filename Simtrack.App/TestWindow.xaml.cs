@@ -60,6 +60,9 @@ public partial class TestWindow : Window
         PredictionSlider.Value = Clamp(s.PredictionMs, 0.0, 120.0);
         FocalSlider.Value = Clamp(s.FocalPx, 400.0, 800.0);
         FocalAutoCheck.IsChecked = s.FocalAuto;
+        MinQualitySlider.Value = Clamp(s.MinQuality * 100.0, 0.0, 100.0);
+        UdpOutputCheck.IsChecked = s.UdpOutputEnabled;
+        UdpPortBox.Text = s.UdpOutputPort.ToString();
 
         LoadProfiles();
 
@@ -91,6 +94,7 @@ public partial class TestWindow : Window
         DzRollText.Text = DzRollSlider.Value.ToString("F2");
         PredictionText.Text = PredictionSlider.Value.ToString("F0");
         FocalText.Text = FocalSlider.Value.ToString("F0");
+        MinQualityText.Text = MinQualitySlider.Value.ToString("F0") + " %";
     }
 
     private void GainSlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
@@ -256,6 +260,9 @@ public partial class TestWindow : Window
         s.DeadzoneYawDeg = s.DeadzonePitchDeg = s.DeadzoneRollDeg = 0.0;
         s.PredictionMs = 0.0;
         s.FocalAuto = true;
+        s.MinQuality = 0.0;
+        s.UdpOutputEnabled = false;
+        s.UdpOutputPort = 4252;
 
         _bridge.ApplySettings();
         LoadFromSettings();
@@ -266,6 +273,52 @@ public partial class TestWindow : Window
     {
         _bridge.Recenter("Prueba");
         StatusText.Text = "Recentrado promediado durante ~0,5 s.";
+    }
+
+    private void RecenterPositionButton_Click(object sender, RoutedEventArgs e)
+    {
+        _bridge.Recenter("Prueba (posición)", true, false);
+        StatusText.Text = "Posición recentrada (giro intacto).";
+    }
+
+    private void RecenterRotationButton_Click(object sender, RoutedEventArgs e)
+    {
+        _bridge.Recenter("Prueba (giro)", false, true);
+        StatusText.Text = "Giro recentrado (posición intacta).";
+    }
+
+    private void MinQualitySlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (_loading)
+            return;
+
+        _bridge.Settings.MinQuality = Math.Round(MinQualitySlider.Value / 100.0, 2);
+        _bridge.ApplySettingsLive();
+        UpdateLabels();
+        StatusText.Text = "Confianza mínima aplicada (pulsa GUARDAR para conservarla).";
+    }
+
+    private void UdpOutputCheck_Click(object sender, RoutedEventArgs e)
+    {
+        if (_loading)
+            return;
+
+        _bridge.Settings.UdpOutputEnabled = UdpOutputCheck.IsChecked == true;
+        _bridge.ApplySettingsLive();
+        StatusText.Text = "Salida UDP guardada hacia " + _bridge.Settings.UdpOutputHost + ":" +
+            _bridge.Settings.UdpOutputPort + " (pulsa GUARDAR para conservarla).";
+    }
+
+    private void UdpPortBox_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        if (_loading)
+            return;
+
+        if (int.TryParse(UdpPortBox.Text, out int port) && port >= 1024 && port <= 65535)
+        {
+            _bridge.Settings.UdpOutputPort = port;
+            _bridge.ApplySettingsLive();
+        }
     }
 
     private void CloseButton_Click(object sender, RoutedEventArgs e)

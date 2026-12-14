@@ -393,5 +393,70 @@ double Deg(double rad) => rad * 180.0 / Math.PI;
     Near("tilt: posicion x", px, 3.0, 1e-9);
 }
 
+// Salida UDP opcional: paquete de 48 B y envio real.
+{
+    byte[] packet = UdpPoseSender.Encode(1.5, -2.25, 120, 10, -5, 2.5);
+    Check("udp: tamano 48", packet.Length == 48);
+    double[] v = new double[6];
+    for (int i = 0; i < 6; i++) v[i] = System.Buffers.Binary.BinaryPrimitives.ReadDoubleLittleEndian(packet.AsSpan(i * 8));
+    Check("udp: codificacion", v[0] == 1.5 && v[1] == -2.25 && v[2] == 120 && v[3] == 10 && v[4] == -5 && v[5] == 2.5);
+
+    using var receiver = new UdpClient(new IPEndPoint(IPAddress.Loopback, 44252));
+    using var sender = new UdpPoseSender("127.0.0.1", 44252);
+    sender.Send(3, 4, 100, 30, -10, 5);
+    UdpReceiveResult result = await receiver.ReceiveAsync().WaitAsync(TimeSpan.FromSeconds(5));
+    double z = System.Buffers.Binary.BinaryPrimitives.ReadDoubleLittleEndian(result.Buffer.AsSpan(16));
+    double yaw = System.Buffers.Binary.BinaryPrimitives.ReadDoubleLittleEndian(result.Buffer.AsSpan(24));
+    Check("udp: envio", result.Buffer.Length == 48 && Math.Abs(z - 100) < 1e-9 && Math.Abs(yaw - 30) < 1e-9);
+}
+
+// Umbral de confianza: una pose por debajo no mueve la salida (continuidad).
+{
+    PoseFusion f = Fusion();
+    f.Settings.MinQuality = 0.5;
+    f.ApplySourcePose(Pose(yawDeg: 0, quality: 1.0), TimeSpan.FromMilliseconds(16));
+    f.ApplySourcePose(Pose(yawDeg: 30, quality: 0.9), TimeSpan.FromMilliseconds(16));
+    double before = f.CurrentPose.Yaw;
+    f.ApplySourcePose(Pose(yawDeg: 60, quality: 0.2), TimeSpan.FromMilliseconds(16));
+    Check("calidad minima: pose baja descartada", Math.Abs(f.CurrentPose.Yaw - before) < 1e-12);
+    f.ApplySourcePose(Pose(yawDeg: 90, quality: 0.8), TimeSpan.FromMilliseconds(16));
+    Check("calidad minima: pose alta aceptada", Math.Abs(f.CurrentPose.Yaw - before) > 1e-6);
+}
+
+// Recentrado rapido: solo giro, solo posicion y total.
+{
+    PoseFusion f = Fusion();
+    HeadPose start = Pose(yawDeg: 30, pitchDeg: 10, rollDeg: 5, x: 10, y: 5, z: 100);
+    HeadPose moved = Pose(yawDeg: 40, pitchDeg: 20, rollDeg: 15, x: 20, y: 15, z: 150);
+
+    for (int i = 0; i < 60; i++) f.ApplySourcePose(start, TimeSpan.FromMilliseconds(16));
+    for (int i = 0; i < 120; i++) f.ApplySourcePose(moved, TimeSpan.FromMilliseconds(16));
+    PoseSample before = f.CurrentPose;
+
+    f.RecenterRotation();
+    for (int i = 0; i < 80; i++) f.ApplySourcePose(moved, TimeSpan.FromMilliseconds(16));
+    System.Threading.Thread.Sleep(300);
+    PoseSample afterRot = f.CurrentPose;
+    Near("recenter giro: yaw a cero", Deg(afterRot.Yaw), 0, 0.5);
+    Near("recenter giro: pitch a cero", Deg(afterRot.Pitch), 0, 0.5);
+    Near("recenter giro: roll a cero", Deg(afterRot.Roll), 0, 0.5);
+    Near("recenter giro: posicion intacta X", afterRot.X, before.X, 0.01);
+    Near("recenter giro: posicion intacta Z", afterRot.Z, before.Z, 0.01);
+
+    f.RecenterPosition();
+    for (int i = 0; i < 80; i++) f.ApplySourcePose(moved, TimeSpan.FromMilliseconds(16));
+    System.Threading.Thread.Sleep(300);
+    PoseSample afterPos = f.CurrentPose;
+    Near("recenter posicion: X a cero", afterPos.X, 0, 0.01);
+    Near("recenter posicion: Z a cero", afterPos.Z, 0, 0.01);
+    Near("recenter posicion: yaw intacto", Deg(afterPos.Yaw), 0, 0.5);
+
+    f.Recenter();
+    for (int i = 0; i < 80; i++) f.ApplySourcePose(moved, TimeSpan.FromMilliseconds(16));
+    System.Threading.Thread.Sleep(300);
+    Near("recenter total: yaw a cero", Deg(f.CurrentPose.Yaw), 0, 0.5);
+    Near("recenter total: Z a cero", f.CurrentPose.Z, 0, 0.01);
+}
+
 Console.WriteLine(failures == 0 ? "\nTodos los tests OK." : $"\n{failures} test(s) fallando.");
 return failures == 0 ? 0 : 1;

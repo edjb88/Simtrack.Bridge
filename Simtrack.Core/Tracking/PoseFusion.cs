@@ -55,6 +55,16 @@ public sealed class PoseSettings
     /// <summary>Calcular la focal automaticamente con la profundidad (host --auto-focal).</summary>
     public bool FocalAuto { get; set; } = true;
 
+    /// <summary>Umbral de confianza (0..1): las poses por debajo se descartan.</summary>
+    public double MinQuality { get; set; } = 0.0;
+
+    /// <summary>Salida UDP opcional (paquete de 48 B, 6 double LE: cm y grados).</summary>
+    public bool UdpOutputEnabled { get; set; } = false;
+
+    /// <summary>Host/port destino de la salida UDP.</summary>
+    public string UdpOutputHost { get; set; } = "127.0.0.1";
+    public int UdpOutputPort { get; set; } = 4252;
+
     /// <summary>Unidades de posición del tracker externo (UDP 4247): "m" o "cm".</summary>
     public string ExternalPositionUnit { get; set; } = "m";
 
@@ -109,6 +119,8 @@ public sealed class PoseFusion
     // no con la muestra suelta del instante del clic (que puede estar en un
     // pico y dejar la vista torcida para siempre).
     private bool _recenterPending;
+    private bool _recenterPos = true;
+    private bool _recenterRot = true;
     private int _recenterCount;
     private DateTime _recenterStart;
     private double _rYaw, _rPitch, _rRoll, _rX, _rY, _rZ;
@@ -274,6 +286,10 @@ public sealed class PoseFusion
 
         PoseSettings settings = Settings;
 
+        // Umbral de confianza: por debajo se descarta (se mantiene la ultima pose).
+        if (pose.Quality < settings.MinQuality)
+            return;
+
         double yaw = pose.YawDeg * degToRad * settings.GainYaw;
         double pitch = pose.PitchDeg * degToRad * settings.GainPitch;
         double roll = pose.RollDeg * degToRad * settings.GainRoll;
@@ -415,11 +431,22 @@ public sealed class PoseFusion
                 {
                     double n = _recenterCount;
                     _recenterFrom = _recenterOffset;
-                    _recenterTo = new PoseSample(
+                    PoseSample avg = new PoseSample(
                         _rYaw / n, _rPitch / n, _rRoll / n,
                         _rX / n, _rY / n, _rZ / n);
+
+                    // Recentrado parcial: solo se mueve el grupo pedido.
+                    _recenterTo = new PoseSample(
+                        _recenterRot ? avg.Yaw : _recenterTo.Yaw,
+                        _recenterRot ? avg.Pitch : _recenterTo.Pitch,
+                        _recenterRot ? avg.Roll : _recenterTo.Roll,
+                        _recenterPos ? avg.X : _recenterTo.X,
+                        _recenterPos ? avg.Y : _recenterTo.Y,
+                        _recenterPos ? avg.Z : _recenterTo.Z);
                     _recenterBlendStart = now;
                     _recenterPending = false;
+                    _recenterPos = true;
+                    _recenterRot = true;
                 }
             }
 
@@ -439,8 +466,27 @@ public sealed class PoseFusion
     /// </summary>
     public void Recenter()
     {
+        RequestRecenter(true, true);
+    }
+
+    /// <summary>Recentra solo la posicion; el giro actual se conserva.</summary>
+    public void RecenterPosition()
+    {
+        RequestRecenter(true, false);
+    }
+
+    /// <summary>Recentra solo la rotacion; la posicion actual se conserva.</summary>
+    public void RecenterRotation()
+    {
+        RequestRecenter(false, true);
+    }
+
+    private void RequestRecenter(bool position, bool rotation)
+    {
         lock (_gate)
         {
+            _recenterPos = position;
+            _recenterRot = rotation;
             _recenterPending = true;
             _recenterCount = 0;
             _recenterStart = DateTime.UtcNow;

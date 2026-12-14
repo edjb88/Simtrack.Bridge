@@ -84,7 +84,11 @@
                 <TextBlock x:Name="SourceText" FontSize="12" Foreground="#91A0B5" Margin="0,6,0,0" TextWrapping="Wrap"/>
                                     <TextBlock x:Name="TelemetryText" FontSize="11" Foreground="#91A0B5" Margin="0,4,0,0" TextWrapping="Wrap"/>
 
-                <Button Content="RECENTRAR" HorizontalAlignment="Left" Margin="0,16,0,0" Click="RecenterButton_Click"/>
+                <StackPanel Orientation="Horizontal" Margin="0,16,0,0">
+                    <Button Content="RECENTRAR" Click="RecenterButton_Click"/>
+                    <Button Content="RECENTRAR GIRO" Margin="8,0,0,0" Click="RecenterRotationButton_Click"/>
+                    <Button Content="RECENTRAR POSICIÓN" Margin="8,0,0,0" Click="RecenterPositionButton_Click"/>
+                </StackPanel>
             </StackPanel>
         </Border>
 
@@ -251,6 +255,16 @@
                         <TextBlock x:Name="PredictionText" Grid.Column="1" VerticalAlignment="Center" Text="0"/>
                     </Grid>
 
+                    <TextBlock Text="CONFIANZA MÍNIMA (0-100 %)" FontSize="12" FontWeight="Bold" Foreground="#91A0B5" Margin="0,12,0,0"/>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="56"/>
+                        </Grid.ColumnDefinitions>
+                        <Slider x:Name="MinQualitySlider" Minimum="0" Maximum="100" SmallChange="5" LargeChange="10" ValueChanged="MinQualitySlider_ValueChanged"/>
+                        <TextBlock x:Name="MinQualityText" Grid.Column="1" VerticalAlignment="Center" Text="0 %"/>
+                    </Grid>
+
                     <TextBlock Text="TRACKER EXTERNO (UDP 4247, solo local)" FontSize="12" FontWeight="Bold" Foreground="#91A0B5" Margin="0,14,0,8"/>
                     <StackPanel Orientation="Horizontal">
                         <TextBlock Text="Posición:" VerticalAlignment="Center" Margin="0,0,6,0" FontSize="12"/>
@@ -263,6 +277,13 @@
                             <ComboBoxItem Content="radianes"/>
                             <ComboBoxItem Content="grados"/>
                         </ComboBox>
+                    </StackPanel>
+
+                    <TextBlock Text="SALIDA UDP (OPENTRACK, 48 B, solo local)" FontSize="12" FontWeight="Bold" Foreground="#91A0B5" Margin="0,14,0,8"/>
+                    <StackPanel Orientation="Horizontal">
+                        <CheckBox x:Name="UdpOutputCheck" Content="Enviar pose" Click="UdpOutputCheck_Click" VerticalAlignment="Center"/>
+                        <TextBlock Text="Puerto:" VerticalAlignment="Center" Margin="14,0,6,0" FontSize="12"/>
+                        <TextBox x:Name="UdpPortBox" Width="64" VerticalContentAlignment="Center" TextChanged="UdpPortBox_TextChanged"/>
                     </StackPanel>
 
                     <TextBlock x:Name="StatusText" FontSize="12" Foreground="#39D98A" Margin="0,12,0,0" TextWrapping="Wrap"/>
