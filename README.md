@@ -3,6 +3,10 @@
 > Estado frente a la lista de mejoras y pendientes conocidos:
 > [CAMBIOS.md](CAMBIOS.md). Mediciones, tablas de pruebas y método de medida:
 > [PRUEBAS.md](PRUEBAS.md).
+>
+> **Novedades de la 1.3.1** (asistente de primer arranque, presets, telemetría,
+> filtro en cuaterniones, calibración automática, aviso de distancia, salida UDP,
+> robustez de sesión larga): [RELEASE_NOTES.md](RELEASE_NOTES.md).
 
 ## Estado actual (1.3.1)
 
