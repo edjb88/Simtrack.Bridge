@@ -448,6 +448,27 @@ master con `Build-Installer.ps1` (deja `dist/SHA256SUMS.txt`; sha256
 difiere del de CI por el empaquetado de Inno Setup/entorno, por eso el asset
 publicado es el de CI y su hash va en las notas.
 
+**Reconstruccion local del instalador con las correcciones de #25/#26.**
+Verificacion completa desde un clon limpio de GitHub con ambas ramas fusionadas
+(`verify/installer`): `Get-Deps.ps1` descargo OpenCvSharp del .nupkg
+(extraccion con `ZipFile`; `Expand-Archive` falla en PS 5.1, fix de #26) y los
+tres modelos, con YuNet desde `media.githubusercontent.com` (fix de #25). El
+sha256 de `face_detection_yunet_2023mar.onnx` es
+`8f2383e4dd3cfbb4553ea8718107fc0423210dc964f9f4280604804ed2552fa4` (232589
+bytes, el esperado); Haar y LBF superan los gates minimos del payload.
+`Build-Kinect.ps1` compilo el host y `Build-Installer.ps1` genero
+`SimtrackBridge-1.3.1-Setup.exe` (104 MB, sha256
+`1d03ef99e3e796ad05cdc762e96face396aba5096e90c60cedf9a3ed14a708fd`) con
+payload de 17 ficheros. Prueba en vivo del host del clon (60 s, usuario
+delante): `poses=26-29/31`, `noface=0`, YuNet ~3,1 ms, profundidad ok a
+67 cm. Instalacion silenciosa sobre la v1.3.1 existente (los hashes de disco
+coinciden con los del clon) y arranque de la app: lanza el host solo y la
+telemetria llega a `poses=31/31`, `noface=0` en las ventanas finales (YuNet
+~3,4 ms). La maquina no tenia .NET SDK ni Inno Setup previos: se instalaron
+por winget (SDK 10.0.405 e Inno 7.1.1); Inno quedo en
+`%LOCALAPPDATA%\Programs` (instalacion por usuario), ruta que #26 anade a los
+candidatos de ISCC.
+
 ## 15. Incertidumbre de la focal automatica (4.4)
 
 - La focal se guarda en `focal_auto.txt` con dos lineas: valor y dispersion del

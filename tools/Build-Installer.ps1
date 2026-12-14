@@ -81,11 +81,27 @@ $hostFiles = @(
     'System.Runtime.CompilerServices.Unsafe.dll'
 )
 
+# Tamaño minimo de los modelos: detecta punteros LFS y descargas truncadas.
+# La v1.3.1 se publico con el puntero de 131 bytes de YuNet porque solo se
+# comprobaba que el fichero existiera.
+$modelMinSize = @{
+    'face_detection_yunet_2023mar.onnx'   = 200000
+    'haarcascade_frontalface_default.xml' = 500000
+    'lbfmodel.yaml'                       = 50000000
+}
+
 foreach ($name in $hostFiles) {
     $origin = Join-Path $kinectBin $name
 
     if (-not (Test-Path $origin)) {
         throw "Falta $name en $kinectBin (ejecuta tools\Get-Deps.ps1 y tools\Build-Kinect.ps1)."
+    }
+
+    if ($modelMinSize.ContainsKey($name)) {
+        $len = (Get-Item $origin).Length
+        if ($len -lt $modelMinSize[$name]) {
+            throw "$name en $kinectBin hace $len bytes (< $($modelMinSize[$name])): parece un puntero LFS o una descarga truncada. Borra Simtrack.Kinect\deps\lib y ejecuta de nuevo tools\Get-Deps.ps1."
+        }
     }
 
     Copy-Item $origin $payload -Force
