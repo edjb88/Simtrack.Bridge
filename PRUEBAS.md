@@ -422,3 +422,20 @@ SHA256 del instalador. Tambien se dispara al empujar un tag `v*`.
 ejecucion del workflow `release` sobre el tag `v1.3.1` (job installer + borrador
 actualizado); el resultado queda en las notas de la release y en el historial
 del workflow.
+
+## 15. Incertidumbre de la focal automatica (4.4)
+
+- La focal se guarda en `focal_auto.txt` con dos lineas: valor y dispersion del
+  ultimo lote (`(p84 - p16) / 2` de 300 muestras, ~1 sigma). La telemetria anade
+  `focalerr=` y PROBAR muestra "focal X +- Y px". `--eye-cm=` cambia el supuesto
+  de distancia entre ojos (6-10 cm; 8,9 por defecto) para el host.
+- Medicion (host `--auto-focal`, 100 s, 7 lotes): focales de lote 506,4 /
+  513,7 / 488,0 / 490,7 / 515,2 / 493,9 / 504,8 px (media ~502, sd entre lotes
+  ~11 px) y dispersion dentro del lote +-29,8 / +-17,4 / +-21,8 / +-20,1 /
+  +-8,7 / +-15,4 / +-22,5 px. `focal_auto.txt` quedó en `504.8\n22.5` y un
+  segundo arranque registro "Focal: 504.8 px (auto, +-22.5 px, ojo 8.9 cm)".
+- Lectura: el valor por lote oscila ~+-10-15 px entre lotes; el +-Y es la
+  dispersion de las muestras del lote, no un intervalo de confianza del valor
+  final. La distancia entre ojos no se mide aun en la calibracion guiada: se
+  asume 8,9 cm y se puede cambiar con `--eye-cm=` (pendiente de un paso con
+  regla/referencia).

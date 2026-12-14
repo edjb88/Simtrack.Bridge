@@ -283,11 +283,11 @@ double Deg(double rad) => rad * 180.0 / Math.PI;
 // Telemetría del host (UDP 4251): parser y recepción.
 {
     HostTelemetry? parsed = HostTelemetry.TryParse(
-        "fps=30;poses=29;acc=29;noface=1;err=2;gate=0;range=0;spike=1;det50=2.10;det95=3.50;lbf50=8.00;lbf95=11.00;pnp50=0.40;pnp95=0.60;filt50=0.10;filt95=0.20;age50=4.50;age95=7.00;mode=RGB;dist=118;focal=506");
+        "fps=30;poses=29;acc=29;noface=1;err=2;gate=0;range=0;spike=1;det50=2.10;det95=3.50;lbf50=8.00;lbf95=11.00;pnp50=0.40;pnp95=0.60;filt50=0.10;filt95=0.20;age50=4.50;age95=7.00;mode=RGB;dist=118;focal=506;focalerr=8.5");
 
     Check("telemetria: parseo", parsed is not null
         && Math.Abs(parsed.Fps - 30) < 1e-9 && parsed.Accepted == 29 && parsed.NoFace == 1
-        && parsed.DetectP50Ms == 2.1 && parsed.LbfP95Ms == 11 && parsed.Mode == "RGB" && parsed.DistanceCm == 118 && parsed.FocalPx == 506);
+        && parsed.DetectP50Ms == 2.1 && parsed.LbfP95Ms == 11 && parsed.Mode == "RGB" && parsed.DistanceCm == 118 && parsed.FocalPx == 506 && parsed.FocalSpreadPx == 8.5);
     Check("telemetria: basura rechazada", HostTelemetry.TryParse("hola") is null);
 
     using var receiver = new TelemetryReceiver(44251);
