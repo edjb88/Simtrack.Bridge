@@ -270,22 +270,22 @@ public partial class CalibrationWindow : Window
         switch (kind)
         {
             case Kind.YawLeft:
-                _yawLeft = Extreme(_yaw);
+                _yawLeft = Median(_yaw);
                 break;
             case Kind.YawRight:
-                _yawRight = Extreme(_yaw);
+                _yawRight = Median(_yaw);
                 break;
             case Kind.PitchUp:
-                _pitchUp = Extreme(_pitch);
+                _pitchUp = Median(_pitch);
                 break;
             case Kind.PitchDown:
-                _pitchDown = Extreme(_pitch);
+                _pitchDown = Median(_pitch);
                 break;
             case Kind.RollLeft:
-                _rollLeft = Extreme(_roll);
+                _rollLeft = Median(_roll);
                 break;
             case Kind.RollRight:
-                _rollRight = Extreme(_roll);
+                _rollRight = Median(_roll);
                 break;
         }
     }
@@ -306,6 +306,20 @@ public partial class CalibrationWindow : Window
         return result;
     }
 
+    /// <summary>Mediana: mas robusta que el extremo si hubo un pico malo.</summary>
+    private static double Median(List<double> values)
+    {
+        if (values.Count == 0)
+            return 0;
+
+        var copy = new List<double>(values);
+        copy.Sort();
+
+        int mid = copy.Count / 2;
+
+        return copy.Count % 2 == 0 ? (copy[mid - 1] + copy[mid]) / 2.0 : copy[mid];
+    }
+
     private void Finish()
     {
         _finished = true;
@@ -313,9 +327,18 @@ public partial class CalibrationWindow : Window
 
         PoseSettings settings = _bridge.Settings;
 
-        bool invertYaw = Math.Abs(_yawLeft) < Math.Abs(_yawRight) || _yawLeft < 0;
-        bool invertPitch = Math.Abs(_pitchUp) < Math.Abs(_pitchDown) || _pitchUp < 0;
-        bool invertRoll = Math.Abs(_rollLeft) < Math.Abs(_rollRight) || _rollLeft < 0;
+        // Se mide la SALIDA actual (ya con las inversiones vigentes). Si al
+        // girar a la izquierda sale negativo, o al mirar arriba sale negativo,
+        // o al inclinar a la izquierda sale negativo, se TOGGLEA esa inversion
+        // (no se fija a true a ciegas). Solo se toca un eje si los dos gestos
+        // tienen sentido opuesto y magnitud suficiente; si no, se deja igual.
+        bool yawValid = Math.Abs(_yawLeft) > 3 && Math.Abs(_yawRight) > 3 && Math.Sign(_yawLeft) != Math.Sign(_yawRight);
+        bool pitchValid = Math.Abs(_pitchUp) > 3 && Math.Abs(_pitchDown) > 3 && Math.Sign(_pitchUp) != Math.Sign(_pitchDown);
+        bool rollValid = Math.Abs(_rollLeft) > 3 && Math.Abs(_rollRight) > 3 && Math.Sign(_rollLeft) != Math.Sign(_rollRight);
+
+        if (yawValid && _yawLeft < 0) settings.InvertYaw = !settings.InvertYaw;
+        if (pitchValid && _pitchUp < 0) settings.InvertPitch = !settings.InvertPitch;
+        if (rollValid && _rollLeft < 0) settings.InvertRoll = !settings.InvertRoll;
 
         bool tooLittleMotion =
             Math.Abs(_yawLeft) + Math.Abs(_yawRight) < 6 ||
@@ -333,10 +356,6 @@ public partial class CalibrationWindow : Window
             Tone(420, 350);
             return;
         }
-
-        settings.InvertYaw = invertYaw;
-        settings.InvertPitch = invertPitch;
-        settings.InvertRoll = invertRoll;
 
         _bridge.ApplyCalibration();
 

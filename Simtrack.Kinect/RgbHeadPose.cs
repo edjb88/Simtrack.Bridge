@@ -207,8 +207,18 @@ namespace Simtrack.Kinect
                     return false;
 
                 using (var gray = new Mat())
+                using (var grayEq = new Mat())
                 {
                     Cv2.CvtColor(img, gray, ColorConversionCodes.BGR2GRAY);
+
+                    // Ecualizacion local (CLAHE): la cara suele estar a contraluz
+                    // (ventana detras) y el LBF fallaba: colocaba los puntos
+                    // dispersos por la cara y el PnP sacaba giros falsos. Con
+                    // contraste local el ajuste es mucho mas estable.
+                    using (var clahe = Cv2.CreateCLAHE(3.0, new Size(8, 8)))
+                    {
+                        clahe.Apply(gray, grayEq);
+                    }
 
                     var facesArray = new Rect[] { new Rect(bx, by, bw, bh) };
                     Point2f[][] landmarks;
@@ -216,11 +226,39 @@ namespace Simtrack.Kinect
 
                     using (InputArray faceArray = InputArray.Create(facesArray, MatType.CV_32SC4))
                     {
-                        ok = _facemark.Fit(gray, faceArray, out landmarks);
+                        ok = _facemark.Fit(grayEq, faceArray, out landmarks);
                     }
 
                     if (!ok || landmarks == null || landmarks.Length == 0 || landmarks[0] == null || landmarks[0].Length < 68)
                         return false;
+
+                    // Validacion geometrica minima del ajuste: si los ojos y la
+                    // boca no guardan proporcion con la caja, es un ajuste malo
+                    // y se descarta el frame (se mantiene la ultima pose buena).
+                    {
+                        Point2f eyeL = landmarks[0][36];
+                        Point2f eyeR = landmarks[0][45];
+                        Point2f mouthL = landmarks[0][48];
+                        Point2f mouthR = landmarks[0][54];
+                        Point2f nose = landmarks[0][30];
+
+                        double eyeDist = Math.Sqrt((eyeL.X - eyeR.X) * (eyeL.X - eyeR.X) + (eyeL.Y - eyeR.Y) * (eyeL.Y - eyeR.Y));
+                        double mouthDist = Math.Sqrt((mouthL.X - mouthR.X) * (mouthL.X - mouthR.X) + (mouthL.Y - mouthR.Y) * (mouthL.Y - mouthR.Y));
+                        double eyeCx = (eyeL.X + eyeR.X) / 2.0;
+                        double eyeCy = (eyeL.Y + eyeR.Y) / 2.0;
+                        double mouthCy = (mouthL.Y + mouthR.Y) / 2.0;
+
+                        bool plausible =
+                            eyeDist > bw * 0.28 && eyeDist < bw * 0.75 &&
+                            mouthDist > bw * 0.18 && mouthDist < bw * 0.75 &&
+                            mouthCy > eyeCy + bh * 0.12 && mouthCy < eyeCy + bh * 0.65 &&
+                            nose.Y > eyeCy && nose.Y < mouthCy + bh * 0.15 &&
+                            Math.Abs(nose.X - eyeCx) < eyeDist * 0.75 &&
+                            Math.Abs(mouthL.Y - mouthR.Y) < eyeDist * 0.45;
+
+                        if (!plausible)
+                            return false;
+                    }
 
                     Point2f[] points = landmarks[0];
                     LastPoints = points;
@@ -252,17 +290,13 @@ namespace Simtrack.Kinect
                     Cv2.SolvePnP(ModelPoints, imagePoints, _camera, _distortion, ref rvec, ref tvec, guess, SolvePnPMethod.Iterative);
 
                     // Error de reproyeccion: cuanto se desvian los 6 puntos del
-                    // modelo al proyectarlos con la pose calculada. Un ajuste malo
-                    // (cara girada, puntos del LBF en el sitio equivocado) da un
-                    // error grande aunque los angulos parezcan plausibles.
+                    // modelo al proyectarlos con la pose calculada.
                     double[,] rotation = RodriguesToMatrix(rvec);
                     LastReprojectionError = ReprojectionError(rotation, tvec, imagePoints);
 
-                    // Consistencia temporal: el PnP con 6 puntos tiene dos
-                    // soluciones casi equivalentes. Si la nueva no explica los
-                    // puntos claramente mejor que la anterior (1,5 px) y salta
-                    // mas de 10 grados, se queda la anterior. Sin esto la pose
-                    // saltaba cada pocos frames entre las dos ramas.
+                    // Consistencia temporal: si la nueva solucion salta mas de 10
+                    // grados y la anterior todavia explica los puntos con menos de
+                    // 12 px, se queda la anterior.
                     if (guess)
                     {
                         double[,] prevRot = RodriguesToMatrix(_lastRvec);
