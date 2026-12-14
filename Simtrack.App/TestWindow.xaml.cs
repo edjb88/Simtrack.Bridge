@@ -379,7 +379,7 @@ public partial class TestWindow : Window
                 $"Host {host.Mode}: {host.Fps:F0} fps · det {host.DetectP50Ms:F1}/{host.DetectP95Ms:F1} ms · " +
                 $"LBF {host.LbfP50Ms:F1}/{host.LbfP95Ms:F1} ms · PnP {host.PnpP50Ms:F2}/{host.PnpP95Ms:F2} ms · " +
                 $"filtro {host.FilterP50Ms:F2}/{host.FilterP95Ms:F2} ms · edad {host.AgeP50Ms:F1}/{host.AgeP95Ms:F1} ms · " +
-                $"distancia {host.DistanceCm:F0} cm · focal {host.FocalPx:F0} px" +
+                $"distancia {host.DistanceCm:F0} cm · focal {host.FocalPx:F0} ± {host.FocalSpreadPx:F1} px" +
                 (host.DistanceCm > 0 && host.DistanceCm < 80 ? " (demasiado cerca: aléjate)" : host.DistanceCm > 150 ? " (demasiado lejos: acércate)" : "") + "\n" +
                 $"Aceptadas {host.Accepted:F0} · sin cara {host.NoFace:F0} · error {host.Err:F0} · gate {host.Gate:F0} · " +
                 $"rango {host.Range:F0} · pico {host.Spike:F0}\n" +

@@ -129,6 +129,8 @@ namespace Simtrack.Kinect
         private static bool _quatRotFilter = true;
         private static bool _autoFocal;
         private static readonly System.Collections.Generic.List<double> _autoFocalSamples = new System.Collections.Generic.List<double>();
+        private static double _focalSpreadPx;
+        private static double _eyeDistanceCm = 8.9;
         private static double _lastDistanceCm;
         private static int _autoFocalBatches;
         private static readonly QuaternionOneEuro _rotFilter = new QuaternionOneEuro();
@@ -369,6 +371,14 @@ namespace Simtrack.Kinect
 
                     if (arg == "--auto-focal")
                         _autoFocal = true;
+
+                    if (arg.StartsWith("--eye-cm="))
+                    {
+                        double eyeCm;
+                        if (double.TryParse(arg.Substring("--eye-cm=".Length), System.Globalization.NumberStyles.Float,
+                                System.Globalization.CultureInfo.InvariantCulture, out eyeCm) && eyeCm >= 6.0 && eyeCm <= 10.0)
+                            _eyeDistanceCm = eyeCm;
+                    }
 
                     if (arg == "--pnp=weighted")
                     {
@@ -1006,11 +1016,17 @@ namespace Simtrack.Kinect
 
                     if (focalFile != null && File.Exists(focalFile))
                     {
+                        string[] lines = File.ReadAllLines(focalFile);
                         double saved;
+                        double spread;
 
-                        if (double.TryParse(File.ReadAllText(focalFile).Trim(), System.Globalization.NumberStyles.Float,
+                        if (lines.Length > 0 && double.TryParse(lines[0].Trim(), System.Globalization.NumberStyles.Float,
                                 System.Globalization.CultureInfo.InvariantCulture, out saved) && saved > 300 && saved < 900)
                             _focalPx = saved;
+
+                        if (lines.Length > 1 && double.TryParse(lines[1].Trim(), System.Globalization.NumberStyles.Float,
+                                System.Globalization.CultureInfo.InvariantCulture, out spread) && spread >= 0)
+                            _focalSpreadPx = spread;
                     }
                 }
                 catch
@@ -1022,7 +1038,10 @@ namespace Simtrack.Kinect
             pose.SetFocal(_focalPx);
             pose.ComputeAltPnp = _computeAltPnp;
             Console.WriteLine("Focal: " + _focalPx.ToString("F1", System.Globalization.CultureInfo.InvariantCulture) + " px"
-                + (_autoFocal ? " (auto)" : ""));
+                + (_autoFocal
+                    ? " (auto, +-" + _focalSpreadPx.ToString("F1", System.Globalization.CultureInfo.InvariantCulture)
+                      + " px, ojo " + _eyeDistanceCm.ToString("F1", System.Globalization.CultureInfo.InvariantCulture) + " cm)"
+                    : ""));
 
             if (System.IO.File.Exists(yunetModel))
                 pose.EnableYuNet(yunetModel);
@@ -1519,7 +1538,7 @@ namespace Simtrack.Kinect
                             // cos(yaw) la focal sale hasta un 6% baja con yaw de 20 grados.
                             double cosYaw = Math.Cos(yaw * Math.PI / 180.0);
                             if (cosYaw > 0.9)
-                                _autoFocalSamples.Add(zcm * (eyePx / cosYaw) / 8.9);
+                                _autoFocalSamples.Add(zcm * (eyePx / cosYaw) / _eyeDistanceCm);
                         }
 
                         if (_autoFocalSamples.Count >= 300)
@@ -1529,6 +1548,12 @@ namespace Simtrack.Kinect
                             double focal = focals[focals.Length / 2];
                             _autoFocalSamples.Clear();
                             _autoFocalBatches++;
+
+                            // Dispersión entre muestras del lote (p16..p84 / 2, ~1 sigma):
+                            // se publica como incertidumbre; no se usa para el valor.
+                            double p16 = focals[(int)((focals.Length - 1) * 0.1587)];
+                            double p84 = focals[(int)((focals.Length - 1) * 0.8413)];
+                            _focalSpreadPx = (p84 - p16) / 2.0;
 
                             if (focal < 300) focal = 300;
                             if (focal > 900) focal = 900;
@@ -1550,7 +1575,9 @@ namespace Simtrack.Kinect
                                 {
                                     string focalFile = AutoFocalPath();
                                     if (focalFile != null)
-                                        File.WriteAllText(focalFile, _focalPx.ToString("F1", System.Globalization.CultureInfo.InvariantCulture));
+                                        File.WriteAllText(focalFile,
+                                            _focalPx.ToString("F1", System.Globalization.CultureInfo.InvariantCulture) + "\n"
+                                            + _focalSpreadPx.ToString("F1", System.Globalization.CultureInfo.InvariantCulture));
                                 }
                                 catch
                                 {
@@ -1559,7 +1586,8 @@ namespace Simtrack.Kinect
 
                             Console.WriteLine("Focal auto: lote " + _autoFocalBatches
                                 + " -> focal " + _focalPx.ToString("F1", System.Globalization.CultureInfo.InvariantCulture)
-                                + " px" + (changed ? " (actualizada)" : ""));
+                                + " px (dispersion +-" + _focalSpreadPx.ToString("F1", System.Globalization.CultureInfo.InvariantCulture)
+                                + " px)" + (changed ? " (actualizada)" : ""));
                         }
                     }
 
@@ -1749,14 +1777,14 @@ namespace Simtrack.Kinect
                     _lastProfText = prof;
 
                     string telemetry = string.Format(System.Globalization.CultureInfo.InvariantCulture,
-                        "fps={0};poses={1};acc={2};noface={3};err={4};gate={5};range={6};spike={7};det50={8:F2};det95={9:F2};lbf50={10:F2};lbf95={11:F2};pnp50={12:F2};pnp95={13:F3};filt50={14:F3};filt95={15:F3};age50={16:F2};age95={17:F2};mode={18};dist={19:F0};focal={20:F0}",
+                        "fps={0};poses={1};acc={2};noface={3};err={4};gate={5};range={6};spike={7};det50={8:F2};det95={9:F2};lbf50={10:F2};lbf95={11:F2};pnp50={12:F2};pnp95={13:F3};filt50={14:F3};filt95={15:F3};age50={16:F2};age95={17:F2};mode={18};dist={19:F0};focal={20:F0};focalerr={21:F1}",
                         frames, poses, poses, rejNoFace, rejErr, rejGate, rejRange, rejSpike,
                         Percentile(_statDetectMs, 0.5), Percentile(_statDetectMs, 0.95),
                         Percentile(_statLbfMs, 0.5), Percentile(_statLbfMs, 0.95),
                         Percentile(_statPnpMs, 0.5), Percentile(_statPnpMs, 0.95),
                         Percentile(_statFilterMs, 0.5), Percentile(_statFilterMs, 0.95),
                         Percentile(_statAgeMs, 0.5), Percentile(_statAgeMs, 0.95),
-                        isIr ? "IR" : "RGB", _lastDistanceCm, _focalPx);
+                        isIr ? "IR" : "RGB", _lastDistanceCm, _focalPx, _focalSpreadPx);
 
                     Console.WriteLine(string.Format("freenect frames={0} poses={1} modo={2} err={3:F1} prof={4} | {5}",
                         frames, poses, isIr ? "IR" : "RGB", lastErr, prof, telemetry));

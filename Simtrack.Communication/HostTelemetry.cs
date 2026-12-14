@@ -32,6 +32,7 @@ public sealed class HostTelemetry
 
     public double DistanceCm { get; init; }
     public double FocalPx { get; init; }
+    public double FocalSpreadPx { get; init; }
 
     public string Mode { get; init; } = string.Empty;
 
@@ -47,6 +48,7 @@ public sealed class HostTelemetry
         double filt50 = 0, filt95 = 0, age50 = 0, age95 = 0;
         double dist = 0;
         double focal = 0;
+        double focalErr = 0;
         string mode = string.Empty;
         int known = 0;
 
@@ -82,6 +84,7 @@ public sealed class HostTelemetry
                 case "age95": if (TryNumber(value, out number)) { age95 = number; known++; } break;
                 case "dist": if (TryNumber(value, out number)) { dist = number; known++; } break;
                 case "focal": if (TryNumber(value, out number)) { focal = number; known++; } break;
+                case "focalerr": if (TryNumber(value, out number)) { focalErr = number; known++; } break;
                 case "mode": mode = value; known++; break;
             }
         }
@@ -111,6 +114,7 @@ public sealed class HostTelemetry
             AgeP95Ms = age95,
             DistanceCm = dist,
             FocalPx = focal,
+            FocalSpreadPx = focalErr,
             Mode = mode
         };
     }
