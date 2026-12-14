@@ -19,6 +19,9 @@ namespace Simtrack.Kinect
     /// </summary>
     public static class IrMarkerDetector
     {
+        private static byte[] _seen;
+        private static int[] _stack;
+
         /// <summary>
         /// Devuelve en <paramref name="result"/> las componentes de al menos
         /// <paramref name="minArea"/> pixeles y como mucho <paramref name="maxArea"/>,
@@ -30,8 +33,16 @@ namespace Simtrack.Kinect
                 return 0;
 
             int total = width * height;
-            byte[] seen = new byte[total];
-            int[] stack = new int[total];
+            // Buffers reutilizables entre frames: a 30 fps, asignar 640x480
+            // por frame serian ~45 MB/s de basura.
+            if (_seen == null || _seen.Length < total)
+            {
+                _seen = new byte[total];
+                _stack = new int[total];
+            }
+            byte[] seen = _seen;
+            int[] stack = _stack;
+            Array.Clear(seen, 0, total);
             int found = 0;
 
             for (int start = 0; start < total; start++)

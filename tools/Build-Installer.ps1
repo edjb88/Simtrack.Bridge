@@ -21,7 +21,7 @@ $payload = Join-Path $dist 'payload'
 
 if (-not $Iscc) {
     $candidates = @(
-        'C:\Users\Eduu\Downloads\InnoSetup7\ISCC.exe',
+        (Join-Path $env:USERPROFILE 'Downloads\InnoSetup7\ISCC.exe'),
         'C:\Program Files (x86)\Inno Setup 7\ISCC.exe',
         'C:\Program Files\Inno Setup 7\ISCC.exe',
         'C:\Program Files (x86)\Inno Setup 6\ISCC.exe',
@@ -240,6 +240,10 @@ $setup = Join-Path $dist "SimtrackBridge-$Version-Setup.exe"
 if (-not (Test-Path $setup)) {
     throw 'La compilacion del instalador no genero el .exe'
 }
+
+$hash = (Get-FileHash $setup -Algorithm SHA256).Hash.ToLowerInvariant()
+Set-Content -Path (Join-Path $dist 'SHA256SUMS.txt') -Value "$hash  SimtrackBridge-$Version-Setup.exe" -Encoding ASCII
+Write-Host "SHA256: $hash" -ForegroundColor Cyan
 
 $sizeMb = [math]::Round((Get-Item $setup).Length / 1MB, 1)
 Write-Host ''

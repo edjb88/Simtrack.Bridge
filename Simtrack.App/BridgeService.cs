@@ -169,7 +169,7 @@ public sealed class BridgeService : IDisposable
     }
     public void ApplyCalibration()
     {
-        CopySettings(_fusionKinect.Settings, _fusionExternal.Settings);
+        CopySettings(_fusionKinect.Settings, _fusionExternal.Settings, external: true);
         ApplyExternalUnits();
         SaveSettingsToDisk();
         Log("Calibracion aplicada: " + JsonSerializer.Serialize(_fusionKinect.Settings));
@@ -178,7 +178,7 @@ public sealed class BridgeService : IDisposable
     /// <summary>Reaplica y guarda los ajustes (lo usa el modo de prueba).</summary>
     public void ApplySettings()
     {
-        CopySettings(_fusionKinect.Settings, _fusionExternal.Settings);
+        CopySettings(_fusionKinect.Settings, _fusionExternal.Settings, external: true);
         SaveSettingsToDisk();
     }
 
@@ -273,7 +273,7 @@ public sealed class BridgeService : IDisposable
     /// <summary>Reaplica en vivo sin escribir el archivo (sliders del modo prueba).</summary>
     public void ApplySettingsLive()
     {
-        CopySettings(_fusionKinect.Settings, _fusionExternal.Settings);
+        CopySettings(_fusionKinect.Settings, _fusionExternal.Settings, external: true);
         ApplyExternalUnits();
     }
 
@@ -865,7 +865,7 @@ public sealed class BridgeService : IDisposable
         }
     }
 
-    private static void CopySettings(PoseSettings from, PoseSettings to)
+    private static void CopySettings(PoseSettings from, PoseSettings to, bool external = false)
     {
         to.InvertX = from.InvertX;
         to.InvertY = from.InvertY;
@@ -891,7 +891,9 @@ public sealed class BridgeService : IDisposable
         to.FocalPx = from.FocalPx;
         to.FocalAuto = from.FocalAuto;
         to.AdvancedMode = from.AdvancedMode;
-        to.MinQuality = from.MinQuality;
+        // El umbral de confianza es de la calidad del Kinect; el tracker
+        // externo no manda calidad y quedaria congelado con umbral > 0.
+        to.MinQuality = external ? 0.0 : from.MinQuality;
         to.UdpOutputEnabled = from.UdpOutputEnabled;
         to.UdpOutputHost = from.UdpOutputHost;
         to.UdpOutputPort = from.UdpOutputPort;
@@ -921,13 +923,31 @@ private void OpenCsv()
             {
             }
 
-            bool exists = File.Exists(path);
+            const string header = "utc;ms;source;x_cm;y_cm;z_cm;yaw_deg;pitch_deg;roll_deg;latency_ms;" +
+                                  "fused_x_cm;fused_y_cm;fused_z_cm;fused_yaw_deg;fused_pitch_deg;fused_roll_deg;" +
+                                  "emitted_x_cm;emitted_y_cm;emitted_z_cm;emitted_yaw_deg;emitted_pitch_deg;emitted_roll_deg";
+
+            // Un poses.csv de una version anterior tiene otra cabecera (10
+            // columnas): se rota a .old para no mezclar filas de 22 columnas
+            // bajo una cabecera que no las describe.
+            if (File.Exists(path) && new FileInfo(path).Length > 0)
+            {
+                string firstLine;
+                using (var reader = new StreamReader(path))
+                    firstLine = reader.ReadLine() ?? "";
+                if (firstLine != header)
+                {
+                    string old = path + ".old";
+                    if (File.Exists(old)) File.Delete(old);
+                    File.Move(path, old);
+                }
+            }
+
+            bool exists = File.Exists(path) && new FileInfo(path).Length > 0;
             _csv = new StreamWriter(path, true) { AutoFlush = true };
 
             if (!exists)
-                _csv.WriteLine("utc;ms;source;x_cm;y_cm;z_cm;yaw_deg;pitch_deg;roll_deg;latency_ms;" +
-                               "fused_x_cm;fused_y_cm;fused_z_cm;fused_yaw_deg;fused_pitch_deg;fused_roll_deg;" +
-                               "emitted_x_cm;emitted_y_cm;emitted_z_cm;emitted_yaw_deg;emitted_pitch_deg;emitted_roll_deg");
+                _csv.WriteLine(header);
         }
         catch (Exception ex)
         {
