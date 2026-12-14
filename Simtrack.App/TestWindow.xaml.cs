@@ -199,6 +199,49 @@ public partial class TestWindow : Window
         LoadFromSettings();
     }
 
+    private void ExportProfileButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (ProfilesCombo.SelectedItem is not string name)
+        {
+            StatusText.Text = "Elige un perfil en la lista para exportarlo.";
+            return;
+        }
+
+        var dialog = new Microsoft.Win32.SaveFileDialog
+        {
+            Title = "Exportar perfil",
+            FileName = name + ".json",
+            Filter = "Perfil Simtrack (*.json)|*.json",
+            DefaultExt = ".json"
+        };
+
+        if (dialog.ShowDialog() != true)
+            return;
+
+        StatusText.Text = _bridge.ExportProfile(name, dialog.FileName);
+    }
+
+    private void ImportProfileButton_Click(object sender, RoutedEventArgs e)
+    {
+        var dialog = new Microsoft.Win32.OpenFileDialog
+        {
+            Title = "Importar perfil",
+            Filter = "Perfil Simtrack (*.json)|*.json"
+        };
+
+        if (dialog.ShowDialog() != true)
+            return;
+
+        string message = _bridge.ImportProfile(dialog.FileName);
+        StatusText.Text = message;
+
+        if (message.StartsWith("Perfil importado: ", StringComparison.OrdinalIgnoreCase))
+        {
+            LoadProfiles();
+            ProfilesCombo.SelectedItem = message.Substring("Perfil importado: ".Length).Trim();
+        }
+    }
+
     private void FocalSlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
     {
         if (_loading)

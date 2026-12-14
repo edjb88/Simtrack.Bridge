@@ -185,6 +185,10 @@
                         <ComboBox x:Name="ProfilesCombo" VerticalContentAlignment="Center"/>
                         <Button Grid.Column="1" Content="CARGAR" Padding="12,7" Margin="8,0,0,0" Click="LoadProfileButton_Click"/>
                     </Grid>
+                    <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                        <Button Content="EXPORTAR" Padding="12,7" Click="ExportProfileButton_Click" Margin="0,0,8,0"/>
+                        <Button Content="IMPORTAR" Padding="12,7" Click="ImportProfileButton_Click"/>
+                    </StackPanel>
 
                     <StackPanel x:Name="AdvancedPanel" Visibility="Collapsed">
                     <TextBlock Text="CÁMARA · FOCAL (px)" FontSize="12" FontWeight="Bold" Foreground="#91A0B5" Margin="0,12,0,0"/>

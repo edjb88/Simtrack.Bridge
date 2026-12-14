@@ -519,5 +519,16 @@ double Deg(double rad) => rad * 180.0 / Math.PI;
     Check("presets: cuatro nombres", PresetLibrary.Names.Count == 4);
 }
 
+// Perfiles exportados/importados (5.2).
+{
+    PoseSettings s = new() { GainYaw = 1.4, RotationSmoothing = 0.22, CurvePitch = 1.3, FocalPx = 590 };
+    string json = JsonSerializer.Serialize(s);
+    Check("perfil: json valido", ProfileFile.TryParse(json, out PoseSettings parsed)
+        && Math.Abs(parsed.GainYaw - 1.4) < 1e-9 && Math.Abs(parsed.RotationSmoothing - 0.22) < 1e-9
+        && Math.Abs(parsed.CurvePitch - 1.3) < 1e-9 && Math.Abs(parsed.FocalPx - 590) < 1e-9);
+    Check("perfil: json invalido", !ProfileFile.TryParse("no es json", out _));
+    Check("perfil: json vacio", !ProfileFile.TryParse("", out _));
+}
+
 Console.WriteLine(failures == 0 ? "\nTodos los tests OK." : $"\n{failures} test(s) fallando.");
 return failures == 0 ? 0 : 1;

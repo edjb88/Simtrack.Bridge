@@ -142,7 +142,7 @@ software del controlador" → Acción → Buscar cambios de hardware.
   apps. **Recentrado rápido**: solo giro, solo posición o total.
 - Unidades del tracker externo (UDP 4247): metros/cm y radianes/grados.
 - **Perfiles por juego**: se guardan como JSON en `%LocalAppData%\Simtrack\profiles`
-  y se cargan con un clic.
+  y se cargan con un clic; EXPORTAR/IMPORTAR permiten compartirlos como fichero.
 - **F12** recentra desde cualquier ventana. El registro de TrackIR se puede
   restaurar desde AJUSTES.
 

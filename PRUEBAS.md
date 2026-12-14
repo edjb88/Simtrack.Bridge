@@ -393,8 +393,14 @@ cambian inversiones, focal, unidades, salida UDP ni perfiles.
 **Nota:** los valores de los presets son puntos de partida elegidos a mano, no
 estan medidos ni optimizados; no se presentan como ajustes ideales.
 
-**Comprobacion.** Tests: **95/95 OK** (8 nuevos: valores de cada preset, que no
-tocan inversiones/focal/salida y los cuatro nombres). Con la app publicada y UI
+**Perfiles exportables.** En PROBAR, EXPORTAR copia el JSON del perfil elegido a
+un fichero y IMPORTAR lo valida (`ProfileFile.TryParse`) y lo copia a la carpeta
+de perfiles (si existe, anade -2, -3... en vez de sobrescribir). Los dialogos
+nativos de fichero no se automatizan en los tests; la validacion del JSON si
+tiene tests (valido, invalido, vacio).
+
+**Comprobacion.** Tests: **98/98 OK** (8 de presets y 3 de ProfileFile: JSON
+valido, invalido y vacio). Con la app publicada y UI
 Automation: el bloque avanzado no esta al abrir; al marcar la casilla aparecen
 "CURVA DE RESPUESTA", "CAMARA - FOCAL (px)" y "SALIDA UDP"; al desmarcarla se
 ocultan. SUAVE aplica y guarda 0,35/0,45 (textos `0,35`/`0,45` en la UI y en
