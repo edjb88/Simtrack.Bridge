@@ -3,6 +3,77 @@
 Estado de las pruebas de calidad (P2 del informe). Rellena la tabla en cada
 condición y guarda los CSV si quieres comparar versiones.
 
+## 0. Error absoluto en el banco Biwi (Paso 1)
+
+Objetivo: medir el error ABSOLUTO del pipeline (no el ruido relativo de la
+sección 1) contra ground truth, para tener una línea base reproducible antes
+de tocar la geometría (Pasos 3-7 del plan).
+
+- Herramienta: `tools/BiwiEval/BiwiEval.cs` (se compila con
+  `tools/Build-BiwiEval.ps1`, net48/csc junto a `RgbHeadPose.cs` sin
+  modificarlo) y `tools/Get-Biwi.ps1` para descargar/verificar el banco.
+- Método: pipeline real (YuNet + LBF 68 + solvePnP, fórmulas de salida de
+  producción) sobre los frames RGB de las 24 secuencias; los ángulos GT se
+  extraen con las mismas fórmulas Euler ZYX que el pipeline. Por eje: MAE,
+  sesgo firmado y RMSE; % de detección por secuencia y global. CSV por frame
+  con `--out` (datos crudos guardados).
+- Rollback documentado: `--gt-mode cam2head` invierte la rotación GT si el
+  baseline revelara una inversión de convención (sin sustitución silenciosa).
+  También se registra el yaw del PnP (`LastPnpYawDeg`) como diagnóstico para
+  el Paso 3.
+- Reproduce:
+  1. `powershell -File tools/Get-Deps.ps1`
+  2. `powershell -File tools/Get-Biwi.ps1` (o `-Source <archivo>` si se recibe por email)
+  3. `powershell -File tools/Build-BiwiEval.ps1`
+  4. `.\Simtrack.Kinect\bin\BiwiEval.exe biwi\hpdb --out biwi_eval.csv`
+
+Estado de los datos (14-12-2026): el enlace original
+`https://data.vision.ee.ethz.ch/cvl/gfanelli/kinect_head_pose_db.tgz`
+devuelve **403** ("Server unable to read htaccess file"). Verificación
+exhaustiva de espejos el 14-12-2026, todos sin datos: la página de
+datasets de ETH (icu.ee.ethz.ch/research/datsets.html) da 404; la
+búsqueda de repos `kinect_head_pose_db` en GitHub da 0 resultados (el
+repo shanjiankanhai/BIWI_Matlab, que sí existe, solo contiene código
+MATLAB, 8 MB, de 2020); en HuggingFace la cuenta oficial ETHZurich
+(ETHZurich/biwi_kinect_head_pose) y unas 13 copias más solo incluyen el
+script de carga (0,8 MB en uso; los 6 GB serían los que el script
+descargaría de la URL muerta); Wayback Machine no tiene ninguna
+instantánea del .tgz; fast.ai y Kaggle eliminaron sus copias.
+Licencia: uso no comercial para investigación/educación, sin
+redistribución (por eso `biwi/` está en .gitignore y solo hay un script
+de descarga). Se ha pedido acceso por email al autor principal
+(gabriele.fanelli@gmail.com, punto de contacto oficial de la ficha HF).
+Referencia de integridad de la copia que distribuyó fast.ai:
+452.316.199 bytes, md5 `00f4ccf66e8cba184bc292fdc08fb237`.
+
+Formato del banco, confirmado con tres fuentes independientes (script HF
+recuperado de su historial de git, README del dataset y repo
+BIWI_Matlab): `hpdb/01..24/` contiene `frame_*.png` (RGB 640×480),
+`frame_*.bin` (profundidad, RLE de enteros con signo de 16 bits),
+`frame_*_pose.txt` (líneas 0-2: matriz de rotación 3×3; línea 4: centro
+en mm) y `rgb.cal`/`depth.cal` (9 flotantes, 3×3 en orden de filas); a
+nivel de `hpdb/` hay plantillas de cabeza `01.obj..21.obj`. Las
+intrínsecas de muestra del README coinciden con las del fixture de
+prueba del evaluador (RGB fx=fy=517,679, cx=320,0, cy=240,5). Rango de
+poses: ±75° de yaw y ±60° de pitch. Segundo canal de GT anotado para el
+Paso 2 (disciplina de datos): `db_annotations/01..24/*.bin`, 6
+flotantes (x,y,z + pitch,yaw,roll en grados) con composición
+R = Rz(roll)·Ry(yaw)·Rx(pitch) — exactamente la que invierte
+`ExtractEuler` del evaluador (verificado algebraicamente contra
+yrp2rot.m); falta confirmar si viene en el mismo .tgz. Cita oficial del
+dataset (verificada en Crossref): Fanelli, Dantone, Gall, Fossati y Van
+Gool, "Random Forests for Real Time 3D Face Analysis", IJCV
+101(3):437-458, 2013, DOI 10.1007/s11263-012-0549-0.
+
+Baseline (pendiente de datos — la tabla se rellena al ejecutar el evaluador):
+
+| Eje | MAE | Sesgo | RMSE | Detección |
+| --- | --- | --- | --- | --- |
+| yaw 2D (salida) | | | | |
+| pitch (salida) | | | | |
+| roll (salida) | | | | |
+| yaw PnP (diagnóstico Paso 3) | | | | — |
+
 ## 1. Temblor con la cabeza quieta (objetivo < 0,3°)
 
 Medición actual (14-12-2026):

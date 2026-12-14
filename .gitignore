@@ -7,6 +7,11 @@ dist/
 # Dependencias locales del host (se bajan con tools/Get-Deps.ps1)
 Simtrack.Kinect/deps/
 
+# Banco Biwi (se descarga con tools/Get-Biwi.ps1; licencia no comercial,
+# no se redistribuye) y CSVs crudos del evaluador
+biwi/
+biwi_eval*.csv
+
 # IDE
 *.user
 *.suo
