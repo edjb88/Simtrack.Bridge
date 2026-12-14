@@ -77,6 +77,25 @@ public sealed class BridgeService : IDisposable
     public bool KinectFresh => _fusionKinect.HasFreshPose;
 
     public double CurrentQuality => ActiveFusion.CurrentQuality;
+
+    /// <summary>Latencia captura -> ahora (ms), o -1 si la fuente no manda instante.</summary>
+    public double CurrentLatencyMs
+    {
+        get
+        {
+            PoseSample pose = ActiveFusion.CurrentPose;
+
+            if (pose.CaptureAt is DateTime captured)
+            {
+                double ms = (DateTime.UtcNow - captured).TotalMilliseconds;
+
+                if (ms >= 0 && ms < 1000)
+                    return ms;
+            }
+
+            return -1;
+        }
+    }
     public bool ExternalFresh => _fusionExternal.HasFreshPose;
 
     public bool KinectUsesSdk

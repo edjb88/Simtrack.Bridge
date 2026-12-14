@@ -102,6 +102,8 @@ namespace Simtrack.Kinect
 
         /// <summary>Ticks UTC del frame que se esta procesando (para medir latencia).</summary>
         private static long _captureTicks;
+        private static string _lastFpsText = "";
+        private static string _lastProfText = "";
         private static long _poseSeq;
         private static int _lastDepthSamples;
         private static double _lastDepthMad;
@@ -935,6 +937,15 @@ namespace Simtrack.Kinect
                     new OpenCvSharp.Scalar(0, 255, 0),
                     1);
 
+                OpenCvSharp.Cv2.PutText(
+                    color,
+                    string.Format("q {0:F0}%  fps {1}  prof {2}", pose.LastQuality * 100.0, _lastFpsText, _lastProfText),
+                    new OpenCvSharp.Point(10, 46),
+                    OpenCvSharp.HersheyFonts.HersheySimplex,
+                    0.55,
+                    new OpenCvSharp.Scalar(0, 220, 120),
+                    1);
+
                 byte[] jpeg;
                 OpenCvSharp.Cv2.ImEncode(".jpg", color, out jpeg, new OpenCvSharp.ImageEncodingParam(OpenCvSharp.ImwriteFlags.JpegQuality, 75));
 
@@ -1764,6 +1775,8 @@ namespace Simtrack.Kinect
                 if ((DateTime.UtcNow - lastReport).TotalSeconds >= 1)
                 {
                     string prof = _lastDepthSamples > 100 && _lastDepthMad < 40 ? "ok" : "inestable";
+                    _lastFpsText = poses.ToString();
+                    _lastProfText = prof;
                     Console.WriteLine(string.Format("freenect frames={0} poses={1} modo={2} err={3:F1} prof={4}", frames, poses, isIr ? "IR" : "RGB", lastErr, prof));
                     frames = 0;
                     poses = 0;

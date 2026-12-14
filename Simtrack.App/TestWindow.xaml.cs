@@ -276,6 +276,7 @@ public partial class TestWindow : Window
         bool fresh = _bridge.KinectFresh || _bridge.ExternalFresh;
         SourceText.Text = $"Fuente: {_bridge.ActiveSource} · salida {_bridge.WriteRateHz:F0} Hz · "
                           + $"calidad {_bridge.CurrentQuality * 100.0:F0}% · "
+                          + (_bridge.CurrentLatencyMs >= 0 ? $"latencia {_bridge.CurrentLatencyMs:F0} ms · " : "")
                           + (fresh ? "tracking activo" : "sin datos");
         SourceText.Foreground = fresh ? GreenBrush : AmberBrush;
 

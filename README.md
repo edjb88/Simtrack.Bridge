@@ -126,7 +126,7 @@ Con el driver **libusbK** instalado en la cámara (Zadig), el puente puede usar
 - **RGB 640x480 a ~30 fps + mapa de profundidad en mm a la vez** (el SDK no
   permite IR y color juntos; libfreenect sí permite color y profundidad).
 - Detección con **YuNet** (red neuronal) sobre la imagen de color: detecta en
-  todas las pruebas ~150 poses/s (poses = frames), con la malla de 68 puntos
+  todas las pruebas ~30 poses/s reales (Kinect v1 RGB a 30 fps; la salida a ~220 Hz repite/predice), con la malla de 68 puntos
   de LBF encima.
 - La Z sale del mapa de profundidad (mm reales).
 - Ajuste: `"KinectMode": "freenect"` (modo por defecto desde 1.1.0). Valores antiguos
