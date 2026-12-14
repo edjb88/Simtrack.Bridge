@@ -319,6 +319,7 @@ mientras el puente está en marcha.
 | `Simtrack.Replay` | Banco de regresión: replaya `rawlog`/`poses.csv` por `PoseFusion` sin Kinect |
 | `tools/Compare-Pnp.ps1` | Compara el PnP actual con el ponderado (`--alt-pnp`) en un rawlog |
 | `tools/Compare-Filters.ps1` | Compara el filtro Euler con el de cuaterniones en un rawlog |
+| `tools/Analyze-Markers.ps1` | Resume un `--markerlog` del experimento de marcadores IR |
 | `tools/Analyze-Poses.ps1` | Métricas offline de `poses.csv` (tasa, temblor, intervalos entre poses) |
 | `tools/NPClientShim/` | Fuente y notas de compilación de las DLL NPClient |
 

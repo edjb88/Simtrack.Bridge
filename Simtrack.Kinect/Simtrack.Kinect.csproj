@@ -30,6 +30,7 @@
     <Compile Include="RgbHeadPose.cs" />
     <Compile Include="FreenectHost.cs" />
     <Compile Include="RotationFilter.cs" />
+    <Compile Include="IrMarkerDetector.cs" />
   </ItemGroup>
 
   <ItemGroup>

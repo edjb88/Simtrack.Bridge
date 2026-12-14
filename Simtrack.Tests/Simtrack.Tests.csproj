@@ -9,6 +9,7 @@
 
   <ItemGroup>
     <Compile Include="..\Simtrack.Kinect\RotationFilter.cs" Link="RotationFilter.cs" />
+    <Compile Include="..\Simtrack.Kinect\IrMarkerDetector.cs" Link="IrMarkerDetector.cs" />
   </ItemGroup>
 
   <ItemGroup>
