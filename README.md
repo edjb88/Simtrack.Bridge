@@ -126,7 +126,8 @@ software del controlador" → Acción → Buscar cambios de hardware.
 
 ## Ajuste fino sin juego (ventana PROBAR)
 
-- **Presets** (Suave, Equilibrado, Ágil, Simracing) y dos niveles: el bloque
+- **Presets** (Suave, Equilibrado, Ágil, Simracing; valores de partida, no
+  medidos) y dos niveles: el bloque
   **básico** (ganancias, suavizado, invertir, perfiles) y el **avanzado**
   colapsable (focal, curvas, zona muerta, predicción, confianza mínima, tracker
   externo y salida UDP), que se recuerda en `AdvancedMode`.
@@ -332,6 +333,11 @@ recomprobar. En el primer arranque se abre el ASISTENTE (sensor, colocación,
 prueba, TrackIR y resumen). El log del host se escribe compartido para poder
 leerlo mientras el puente está en marcha.
 
+
+## Datos de mediciones
+
+Los CSV crudos de las sesiones citadas en [PRUEBAS.md](PRUEBAS.md) estan en
+`docs/mediciones/` (con un README que mapea cada fichero a su seccion).
 
 ## Herramientas
 
