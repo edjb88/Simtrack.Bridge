@@ -250,15 +250,16 @@ la app escribe tambien esa memoria a ~220 Hz.
 
 ```json
 {
-  "InvertX": true,
-  "InvertY": false,
-  "InvertZ": false,
-  "InvertYaw": false,
-  "InvertPitch": false,
-  "InvertRoll": false,
-  "RotationSmoothing": 0.15,
-  "PositionSmoothing": 0.25,
-  "KinectMode": "freenect"
+  "InvertX": true, "InvertY": false, "InvertZ": false,
+  "InvertYaw": false, "InvertPitch": false, "InvertRoll": false,
+  "GainX": 1.0, "GainY": 1.0, "GainZ": 1.0,
+  "GainYaw": 1.0, "GainPitch": 1.0, "GainRoll": 1.0,
+  "CurveYaw": 1.0, "CurvePitch": 1.0, "CurveRoll": 1.0,
+  "DeadzoneYawDeg": 0.0, "DeadzonePitchDeg": 0.0, "DeadzoneRollDeg": 0.0,
+  "PredictionMs": 0.0, "FocalPx": 533.0,
+  "RotationSmoothing": 0.15, "PositionSmoothing": 0.25,
+  "ExternalPositionUnit": "m", "ExternalAngleUnit": "rad",
+  "KinectMode": "freenect", "KinectCamera": "ir", "LogCsv": true
 }
 ```
 
@@ -320,6 +321,19 @@ recomprobar. En el primer arranque (sin ajustes) se abre sola para guiar la
 puesta en marcha. El log del host se escribe compartido para poder leerlo
 mientras el puente está en marcha.
 
+
+## Herramientas
+
+| Script | Uso |
+| --- | --- |
+| `tools/Get-Deps.ps1` | Descarga OpenCV, modelos y System.* para compilar el puente |
+| `tools/Build-Kinect.ps1` | Compila el host del Kinect (csc 4.0) |
+| `tools/Build-Installer.ps1` | Genera el instalador Inno Setup |
+| `tools/Analyze-Poses.ps1` | Métricas offline de `poses.csv` (tasa, temblor, latencia) |
+| `tools/Diagnose-Network.ps1` | Diagnóstico de puertos, registro y log |
+| `tools/Allow-Firewall.ps1` | Abre solo UDP 4247 en el firewall |
+| `tools/NPClientShim/` | Fuente y notas de compilación de las DLL NPClient |
+
 ## Licencia
 
 MIT; ver `LICENSE` (incluye la lista de terceros: OpenCvSharp/OpenCV, YuNet, LBF,
@@ -329,13 +343,15 @@ libfreenect/libusb y el SDK de Kinect).
 
 | Proyecto | Contenido |
 | --- | --- |
-| `Simtrack.App` | Ventana WPF, `BridgeService` (orquesta todo), `TestWindow` (modo prueba), `TrackIRInstaller` (NPClient/registro), `SimtrackPaths` |
+| `Simtrack.App` | `BridgeService`, `MainWindow` (bandeja, F12), `TestWindow` (ganancias, curvas, zona muerta, predicción, perfiles, focal, unidades externas), `DiagnosticsWindow` (semáforos), `CalibrationWindow`, `PreviewWindow`, `SettingsWindow` (motor, TrackIR, autostart), `TrackIRInstaller`, `TrackIR\` (DLL NPClient 64/32) |
 | `Simtrack.Communication` | `KinectReceiver` (4246), `ExternalPoseReceiver` (4247) |
 | `Simtrack.Core` | Modelos y `PoseFusion` (recentrado, suavizado, grados→radianes) |
 | `Simtrack.Output` | `FTTypes` y `FreeTrackWriter` (memoria compartida 108 B) |
-| `Simtrack.Kinect` | `KinectHost` (SDK + IR nativo), `RgbHeadPose` (Haar + LBF + solvePnP) |
+| `Simtrack.Kinect` | `KinectHost` (bucle freenect, motor, One Euro, gate, calidad, tilt, secuencia), `FreenectHost` (libfreenect + frames/edad), `RgbHeadPose` (YuNet + LBF + CLAHE + yaw 2D + PnP), `NativeIr` (legacy) |
 
 ## Formato del tracker externo (4247)
 
-48 bytes = 6 `double` little-endian, el paquete de OpenTrack: X, Y, Z en metros
-y Yaw, Pitch, Roll en radianes o grados (se detecta solo).
+48 bytes = 6 `double` little-endian, el paquete de OpenTrack: X, Y, Z y
+Yaw/Pitch/Roll. Las unidades son ajustes explícitos (`ExternalPositionUnit`
+`m`/`cm`, `ExternalAngleUnit` `rad`/`deg`; por defecto metros y radianes) y el
+receptor escucha solo en 127.0.0.1.
