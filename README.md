@@ -4,7 +4,7 @@
 > no funcionaron: [PROBLEMAS.md](PROBLEMAS.md). Si quieres ayudar, ahí están
 > las tareas concretas.
 
-## Estado actual (1.2.3)
+## Estado actual (1.3.0)
 
 - **Captura por libfreenect** (driver libusbK en la cámara): RGB e infrarrojos
   conmutables + profundidad en mm, todo a la vez por el mismo USB.
@@ -18,7 +18,7 @@
   13° medidos frente a 90° reales).
 - **Guardas de pose**: profundidad solo 400-2000 mm, rechazo de yaw > 85°,
   pitch > 60° y roll > 60°, Z acotada 30-250 cm y suavizado α = 0,35.
-- **Instalador 1.2.2** con `freenect.dll`, `libusb-1.0.dll`, YuNet, OpenCV,
+- **Instalador 1.3.0** (la versión sale del `.csproj` de la app) con `freenect.dll`, `libusb-1.0.dll`, YuNet, OpenCV,
   modelos Haar/LBF y el runtime de Kinect opcional.
 
 ### Requisito de driver (importante)
@@ -52,7 +52,7 @@ Simtrack.App  --NPClient64.dll/NPClient.dll-->  juegos TrackIR
 powershell -ExecutionPolicy Bypass -File .\tools\Build-Installer.ps1
 ```
 
-Genera `dist\SimtrackBridge-1.0.0-beta-Setup.exe`, un unico ejecutable que
+Genera `dist\SimtrackBridge-1.3.0-Setup.exe`, un unico ejecutable que
 incluye **todo**:
 
 - la app self-contained (no hace falta instalar .NET),
@@ -116,7 +116,7 @@ El instalador crea las reglas. Para hacerlo a mano (PowerShell administrador):
 powershell -ExecutionPolicy Bypass -File .\tools\Allow-Firewall.ps1
 ```
 
-Puertos: UDP **4246** (Kinect), **4247** (tracker externo).
+Solo hace falta regla para UDP **4247** (tracker externo; el receptor escucha en 127.0.0.1, así que solo importa si el emisor corre en otro PC y se cambia el bind). **4246** (Kinect) y **4248** (motor) son loopback y no necesitan regla.
 
 '## Modo libfreenect (RGB + profundidad simultáneos)
 
@@ -142,7 +142,7 @@ software del controlador" → Acción → Buscar cambios de hardware.
 
 - La API nativa devuelve **el mismo handle** para color e IR: sólo uno puede
   estar abierto a la vez. Ajuste `"KinectCamera": "rgb"` en
-  `simtrack.settings.json` para usar la cámara RGB (aprox. 20 fps, detección
+  `simtrack.settings.json` para usar la cámara RGB (~24-29 fps medidos, detección
   sin el preprocesado de IR); por defecto `"ir"`.
 - **Near mode**: `NuiImageStreamSetImageFrameFlags(stream, ...)` acepta la
   bandera (S_OK) incluso en el sensor de Xbox, pero **el flujo de profundidad
@@ -182,9 +182,9 @@ veces ni cerrar la app).
 
 ## Robustez
 
-- Paquete Kinect de 64 bytes (pose + timestamp + número de secuencia); el
-  receptor descarta duplicados y paquetes fuera de orden (también acepta los
-  formatos antiguos de 48 y 56 bytes).
+- Paquete Kinect de 72 bytes (pose + timestamp + número de secuencia +
+  calidad 0..1); el receptor descarta duplicados y paquetes fuera de orden
+  (también acepta los formatos antiguos de 48, 56 y 64 bytes).
 - *Reacquisition gate*: tras perder la cara (>300 ms) se exigen 3 detecciones
   consecutivas antes de publicar.
 - Recentrado gradual (~250 ms) y recentrado automático si el host del Kinect se
@@ -284,6 +284,11 @@ powershell -ExecutionPolicy Bypass -File .\tools\Build-Kinect.ps1
 El puente NPClient (DLL de 64 y 32 bits) se compila con MSYS2: ver
 `tools\NPClientShim\build.sh`; las DLL ya compiladas van en `Simtrack.App\TrackIR`.
 
+`Simtrack.Kinect\Simtrack.Kinect.csproj` permite abrir/compilar el host desde
+Visual Studio con `deps\lib` poblado; no entra en la solución ni en la CI
+porque necesita los ensamblados propietarios del SDK de Kinect, que no se
+redistribuyen. Tests: `dotnet run --project Simtrack.Tests`.
+
 
 ## Calidad y frecuencia real
 
@@ -329,7 +334,7 @@ mientras el puente está en marcha.
 | `tools/Get-Deps.ps1` | Descarga OpenCV, modelos y System.* para compilar el puente |
 | `tools/Build-Kinect.ps1` | Compila el host del Kinect (csc 4.0) |
 | `tools/Build-Installer.ps1` | Genera el instalador Inno Setup |
-| `tools/Analyze-Poses.ps1` | Métricas offline de `poses.csv` (tasa, temblor, latencia) |
+| `tools/Analyze-Poses.ps1` | Métricas offline de `poses.csv` (tasa, temblor, intervalos entre poses) |
 | `tools/Diagnose-Network.ps1` | Diagnóstico de puertos, registro y log |
 | `tools/Allow-Firewall.ps1` | Abre solo UDP 4247 en el firewall |
 | `tools/NPClientShim/` | Fuente y notas de compilación de las DLL NPClient |
@@ -347,6 +352,7 @@ libfreenect/libusb y el SDK de Kinect).
 | `Simtrack.Communication` | `KinectReceiver` (4246), `ExternalPoseReceiver` (4247) |
 | `Simtrack.Core` | Modelos y `PoseFusion` (recentrado, suavizado, grados→radianes) |
 | `Simtrack.Output` | `FTTypes` y `FreeTrackWriter` (memoria compartida 108 B) |
+| `Simtrack.Tests` | Tests mínimos sin framework (`dotnet run --project Simtrack.Tests`); corren en la CI |
 | `Simtrack.Kinect` | `KinectHost` (bucle freenect, motor, One Euro, gate, calidad, tilt, secuencia), `FreenectHost` (libfreenect + frames/edad), `RgbHeadPose` (YuNet + LBF + CLAHE + yaw 2D + PnP), `NativeIr` (legacy) |
 
 ## Formato del tracker externo (4247)

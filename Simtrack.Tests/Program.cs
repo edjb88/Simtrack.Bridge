@@ -1,0 +1,204 @@
+using System.Buffers.Binary;
+using System.Net;
+using System.Net.Sockets;
+using Simtrack.Communication;
+using Simtrack.Core.Models;
+using Simtrack.Core.Tracking;
+
+// Tests mínimos sin framework externo: se ejecutan con
+//   dotnet run --project Simtrack.Tests
+// y salen con código != 0 si algo falla (lo usa la CI).
+
+int failures = 0;
+
+void Check(string name, bool condition, string detail = "")
+{
+    Console.WriteLine($"{(condition ? "OK  " : "FALLO")} {name}{(detail.Length > 0 ? "  (" + detail + ")" : "")}");
+    if (!condition)
+        failures++;
+}
+
+void Near(string name, double actual, double expected, double tolerance = 0.001)
+    => Check(name, Math.Abs(actual - expected) <= tolerance,
+        $"esperado {expected:F4}, obtenido {actual:F4}");
+
+static HeadPose Pose(double yawDeg = 0, double pitchDeg = 0, double rollDeg = 0,
+    double x = 0, double y = 0, double z = 0, double quality = 1.0) => new()
+{
+    YawDeg = yawDeg,
+    PitchDeg = pitchDeg,
+    RollDeg = rollDeg,
+    X = x,
+    Y = y,
+    Z = z,
+    Quality = quality,
+    ReceivedAt = DateTime.UtcNow
+};
+
+static PoseFusion Fusion()
+{
+    var fusion = new PoseFusion();
+    fusion.Settings.RotationSmoothing = 0;
+    fusion.Settings.PositionSmoothing = 0;
+    fusion.Settings.InvertX = false;
+    return fusion;
+}
+
+double Deg(double rad) => rad * 180.0 / Math.PI;
+
+// 1. La primera muestra es la referencia: la pose sale centrada.
+{
+    PoseFusion f = Fusion();
+    f.ApplySourcePose(Pose(yawDeg: 12, x: 5, z: 120), TimeSpan.FromMilliseconds(16));
+    Near("baseline: yaw centrado", Deg(f.CurrentPose.Yaw), 0);
+    Near("baseline: X centrada", f.CurrentPose.X, 0);
+    Near("baseline: Z centrada", f.CurrentPose.Z, 0);
+}
+
+// 2. Ganancias e inversiones.
+{
+    PoseFusion f = Fusion();
+    f.Settings.GainYaw = 2.0;
+    f.Settings.InvertPitch = true;
+    f.ApplySourcePose(Pose(), TimeSpan.FromMilliseconds(16));
+    f.ApplySourcePose(Pose(yawDeg: 10, pitchDeg: 10), TimeSpan.FromMilliseconds(16));
+    Near("ganancia yaw x2", Deg(f.CurrentPose.Yaw), 20);
+    Near("inversión pitch", Deg(f.CurrentPose.Pitch), -10);
+}
+
+// 3. Una muestra no finita no envenena el filtro.
+{
+    PoseFusion f = Fusion();
+    f.ApplySourcePose(Pose(yawDeg: 5), TimeSpan.FromMilliseconds(16));
+    long before = f.SampleCount;
+    f.ApplySourcePose(Pose(yawDeg: double.NaN), TimeSpan.FromMilliseconds(16));
+    f.ApplySourcePose(Pose(yawDeg: double.PositiveInfinity), TimeSpan.FromMilliseconds(16));
+    Check("NaN/Infinity rechazados", f.SampleCount == before);
+    Check("pose sigue finita", double.IsFinite(f.CurrentPose.Yaw));
+}
+
+// 4. Clamp de posición y wrap de ángulos.
+{
+    PoseFusion f = Fusion();
+    f.ApplySourcePose(Pose(), TimeSpan.FromMilliseconds(16));
+    f.ApplySourcePose(Pose(yawDeg: 190, x: 9999, z: 9999), TimeSpan.FromMilliseconds(16));
+    Near("yaw 190 -> -170", Deg(f.RawPose.Yaw), -170);
+    Near("X acotada a 200", f.RawPose.X, 200);
+    Near("Z acotada a 300", f.RawPose.Z, 300);
+}
+
+// 5. Zona muerta: cambios pequeños no se publican, grandes sí.
+{
+    PoseFusion f = Fusion();
+    f.Settings.DeadzoneYawDeg = 2.0;
+    f.ApplySourcePose(Pose(), TimeSpan.FromMilliseconds(16));
+    f.ApplySourcePose(Pose(yawDeg: 1), TimeSpan.FromMilliseconds(16));
+    Near("zona muerta retiene", Deg(f.RawPose.Yaw), 0);
+    f.ApplySourcePose(Pose(yawDeg: 5), TimeSpan.FromMilliseconds(16));
+    Near("zona muerta deja pasar", Deg(f.RawPose.Yaw), 5);
+}
+
+// 6. Curva de respuesta: exponente >1 afina lo pequeño.
+{
+    PoseFusion f = Fusion();
+    f.Settings.CurveYaw = 2.0;
+    f.ApplySourcePose(Pose(), TimeSpan.FromMilliseconds(16));
+    f.ApplySourcePose(Pose(yawDeg: 90), TimeSpan.FromMilliseconds(16));
+    // (90/180)^2 * 180 = 45
+    Near("curva yaw 90 -> 45", Deg(f.CurrentPose.Yaw), 45, 0.01);
+}
+
+// 7. Calidad baja = más suavizado (la pose se mueve menos).
+{
+    static double MoveWithQuality(double quality)
+    {
+        var f = new PoseFusion();
+        f.Settings.InvertX = false;
+        f.ApplySourcePose(Pose(), TimeSpan.FromMilliseconds(16));
+        f.ApplySourcePose(Pose(yawDeg: 30, quality: quality), TimeSpan.FromMilliseconds(16));
+        return Math.Abs(f.CurrentPose.Yaw);
+    }
+
+    Check("calidad baja suaviza más", MoveWithQuality(0.1) < MoveWithQuality(1.0));
+}
+
+// 8. Tracker externo UDP: unidades explícitas y rechazo de basura.
+{
+    const int port = 44247;
+    using var receiver = new ExternalPoseReceiver(port);
+    var received = new TaskCompletionSource<HeadPose>();
+    receiver.PoseReceived += pose => received.TrySetResult(pose);
+    receiver.Start();
+
+    using var sender = new UdpClient();
+    byte[] packet = new byte[48];
+    double[] values = { 0.10, 0.0, 1.20, Math.PI / 6, 0.0, 0.0 }; // m + rad
+    for (int i = 0; i < values.Length; i++)
+        BinaryPrimitives.WriteInt64LittleEndian(packet.AsSpan(i * 8, 8),
+            BitConverter.DoubleToInt64Bits(values[i]));
+
+    await sender.SendAsync(packet, packet.Length, new IPEndPoint(IPAddress.Loopback, port));
+    HeadPose pose = await received.Task.WaitAsync(TimeSpan.FromSeconds(5));
+    Near("externo: X m->cm", pose.X, 10);
+    Near("externo: Z m->cm", pose.Z, 120);
+    Near("externo: yaw rad->deg", pose.YawDeg, 30, 0.01);
+
+    // Paquete corto y paquete con NaN: rechazados, no cuentan como pose.
+    await sender.SendAsync(new byte[10], 10, new IPEndPoint(IPAddress.Loopback, port));
+    byte[] nanPacket = new byte[48];
+    for (int i = 0; i < 6; i++)
+        BinaryPrimitives.WriteInt64LittleEndian(nanPacket.AsSpan(i * 8, 8),
+            BitConverter.DoubleToInt64Bits(double.NaN));
+    await sender.SendAsync(nanPacket, nanPacket.Length, new IPEndPoint(IPAddress.Loopback, port));
+    await Task.Delay(300);
+    Check("externo: basura rechazada", receiver.PacketsReceived == 1 && receiver.PacketsRejected == 2,
+        $"recibidos {receiver.PacketsReceived}, rechazados {receiver.PacketsRejected}");
+    receiver.Stop();
+}
+
+// 9. Receptor Kinect UDP: paquete de 72 B con secuencia y calidad,
+//    duplicados descartados.
+{
+    using var receiver = new KinectReceiver();
+    var poses = new List<HeadPose>();
+    receiver.PoseReceived += pose => { lock (poses) poses.Add(pose); };
+    receiver.Start();
+
+    using var sender = new UdpClient();
+    byte[] Packet(double seq, double quality)
+    {
+        byte[] data = new byte[KinectReceiver.PacketSizeWithQuality];
+        double[] values = { 1, 2, 120, 10, -5, 3 };
+        for (int i = 0; i < values.Length; i++)
+            BinaryPrimitives.WriteInt64LittleEndian(data.AsSpan(i * 8, 8),
+                BitConverter.DoubleToInt64Bits(values[i]));
+        BinaryPrimitives.WriteInt64LittleEndian(data.AsSpan(48, 8),
+            BitConverter.DoubleToInt64Bits(0)); // marca de captura
+        BinaryPrimitives.WriteInt64LittleEndian(data.AsSpan(56, 8),
+            BitConverter.DoubleToInt64Bits(seq));
+        BinaryPrimitives.WriteInt64LittleEndian(data.AsSpan(64, 8),
+            BitConverter.DoubleToInt64Bits(quality));
+        return data;
+    }
+
+    var endpoint = new IPEndPoint(IPAddress.Loopback, KinectReceiver.PosePort);
+    await sender.SendAsync(Packet(1, 0.5), KinectReceiver.PacketSizeWithQuality, endpoint);
+    await sender.SendAsync(Packet(1, 0.5), KinectReceiver.PacketSizeWithQuality, endpoint); // duplicado
+    await sender.SendAsync(Packet(2, 0.8), KinectReceiver.PacketSizeWithQuality, endpoint);
+    await Task.Delay(500);
+
+    int count;
+    double lastQuality;
+    lock (poses)
+    {
+        count = poses.Count;
+        lastQuality = poses.Count > 0 ? poses[^1].Quality : -1;
+    }
+
+    Check("kinect: duplicado descartado", count == 2, $"poses {count}");
+    Near("kinect: calidad del paquete", lastQuality, 0.8);
+    receiver.Stop();
+}
+
+Console.WriteLine(failures == 0 ? "\nTodos los tests OK." : $"\n{failures} test(s) fallando.");
+return failures == 0 ? 0 : 1;

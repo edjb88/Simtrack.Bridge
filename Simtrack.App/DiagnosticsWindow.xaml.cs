@@ -106,7 +106,7 @@ public partial class DiagnosticsWindow : Window
         List<string> tail = ReadTail(logPath, 60);
         string joined = string.Join("\n", tail);
 
-        if (joined.Contains("Freenect: dispositivos=1"))
+        if (joined.Contains("Freenect: dispositivos=") && !joined.Contains("Freenect: dispositivos=0"))
             AddCheck("Sensor y driver (libfreenect)", Green, "Kinect detectado con libusbK.");
         else if (joined.Contains("dispositivos=0") || joined.Contains("No hay ningun sensor Kinect conectado"))
             AddCheck("Sensor y driver (libfreenect)", Red, "No se ve el sensor. Usa Zadig (administrador) y pon el driver libusbK a \"Xbox NUI Camera\". Después vuelve a abrir la app.");
@@ -149,9 +149,12 @@ public partial class DiagnosticsWindow : Window
         else
             AddCheck("TrackIR / NPClient", Amber, trackIr.Detail + ". Pulsa INSTALAR TRACKIR en la ventana principal.");
 
-        // 7. Datos
-        AddCheck("Ajustes y logs", Amber,
-            "Ajustes: " + SimtrackPaths.SettingsPath
+        // 7. Datos: informativo; verde si ya hay ajustes guardados y la
+        // carpeta de datos existe, ámbar solo en el primer arranque.
+        bool settingsSaved = File.Exists(SimtrackPaths.SettingsPath);
+        AddCheck("Ajustes y logs", settingsSaved ? Green : Amber,
+            (settingsSaved ? "" : "Aún sin ajustes guardados (se crean al guardar en AJUSTES).\n")
+            + "Ajustes: " + SimtrackPaths.SettingsPath
             + "\nLog del Kinect: " + logPath
             + "\nPerfiles: " + _bridge.ProfilesDirectory);
 

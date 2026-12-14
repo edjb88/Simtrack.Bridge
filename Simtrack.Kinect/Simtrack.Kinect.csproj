@@ -1,0 +1,53 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Proyecto del host del Kinect (.NET Framework 4.8, x64) para poder abrirlo
+    y compilarlo desde Visual Studio / dotnet build.
+
+    No forma parte de Simtrack.Bridge.slnx ni de la CI: necesita los
+    ensamblados propietarios del Kinect SDK v1.8 + Developer Toolkit
+    (Microsoft.Kinect.dll, Microsoft.Kinect.Toolkit.FaceTracking.dll), que no
+    se redistribuyen en el repo. Con deps\lib poblado (tools\Get-Deps.ps1 +
+    SDK instalado) compila igual que tools\Build-Kinect.ps1, que sigue
+    siendo la vía oficial para generar el instalador.
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net48</TargetFramework>
+    <PlatformTarget>x64</PlatformTarget>
+    <AssemblyName>Simtrack.KinectHost</AssemblyName>
+    <RootNamespace>Simtrack.Kinect</RootNamespace>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <OutputPath>bin\</OutputPath>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Solo los ficheros del host: el resto de Simtrack.Kinect son
+         herramientas de diagnóstico con su propio Main. -->
+    <Compile Remove="**\*.cs" />
+    <Compile Include="KinectHost.cs" />
+    <Compile Include="RgbHeadPose.cs" />
+    <Compile Include="NativeIr.cs" />
+    <Compile Include="FreenectHost.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Reference Include="System.Drawing" />
+    <Reference Include="Microsoft.Kinect">
+      <HintPath>deps\lib\Microsoft.Kinect.dll</HintPath>
+    </Reference>
+    <Reference Include="Microsoft.Kinect.Toolkit.FaceTracking">
+      <HintPath>deps\lib\Microsoft.Kinect.Toolkit.FaceTracking.dll</HintPath>
+    </Reference>
+    <Reference Include="OpenCvSharp">
+      <HintPath>deps\lib\OpenCvSharp.dll</HintPath>
+    </Reference>
+    <Reference Include="netstandard">
+      <HintPath>deps\lib\netstandard.dll</HintPath>
+    </Reference>
+  </ItemGroup>
+
+</Project>

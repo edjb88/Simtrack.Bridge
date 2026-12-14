@@ -678,6 +678,9 @@ namespace Simtrack.Kinect
 
             LastPoints = mapped;
 
+            // Centro de la malla tambien en IR (igual que en la ruta YuNet):
+            // sin esto la traslacion X/Y usaba el centro de la caja o un
+            // centro viejo de la deteccion RGB.
             if (mapped.Length >= 68)
             {
                 LastMeshCenterX = (mapped[36].X + mapped[45].X + mapped[48].X + mapped[54].X) / 4.0;
@@ -707,6 +710,12 @@ namespace Simtrack.Kinect
                 SolvePnPMethod.Iterative);
 
             double[,] rotation = RodriguesToMatrix(rvec);
+
+            // Calidad igual que en YuNet: sin esto quedaba la de la ultima
+            // deteccion RGB (o el 1.0 inicial) y el suavizado adaptativo
+            // trabajaba con un dato viejo.
+            LastReprojectionError = ReprojectionError(rotation, tvec, imagePoints);
+            LastQuality = Clamp((9.0 - LastReprojectionError) / 6.0, 0.05, 1.0);
 
             double r00 = rotation[0, 0];
             double r02 = rotation[0, 2];

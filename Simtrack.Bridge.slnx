@@ -3,4 +3,5 @@
   <Project Path="Simtrack.Communication/Simtrack.Communication.csproj" />
   <Project Path="Simtrack.Core/Simtrack.Core.csproj" />
   <Project Path="Simtrack.Output/Simtrack.Output.csproj" />
+  <Project Path="Simtrack.Tests/Simtrack.Tests.csproj" />
 </Solution>
