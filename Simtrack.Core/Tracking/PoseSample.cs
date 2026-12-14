@@ -13,6 +13,9 @@ public readonly record struct PoseSample(
     double Y,
     double Z)
 {
+    /// <summary>Instante de captura de la muestra mas reciente (si la fuente lo manda).</summary>
+    public DateTime? CaptureAt { get; init; }
+
     public static PoseSample Zero => new(0, 0, 0, 0, 0, 0);
 
     public string ToDisplayString()

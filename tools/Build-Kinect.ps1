@@ -25,8 +25,19 @@ $sdkAssemblies = 'C:\Program Files\Microsoft SDKs\Kinect\v1.8\Assemblies'
 $toolkitBin = 'C:\Program Files\Microsoft SDKs\Kinect\Developer Toolkit v1.8.0\bin'
 $toolkitRedist = 'C:\Program Files\Microsoft SDKs\Kinect\Developer Toolkit v1.8.0\Redist\amd64'
 
-$kinectDll = Join-Path $sdkAssemblies 'Microsoft.Kinect.dll'
-$faceDll = Join-Path $toolkitBin 'Microsoft.Kinect.Toolkit.FaceTracking.dll'
+# Las DLLs del SDK y del Toolkit se buscan primero en deps\lib: asi se puede
+# compilar sin instalar ni el SDK ni el Toolkit (es lo que lleva el instalador).
+$kinectDll = Join-Path $deps 'lib\Microsoft.Kinect.dll'
+
+if (-not (Test-Path $kinectDll)) {
+    $kinectDll = Join-Path $sdkAssemblies 'Microsoft.Kinect.dll'
+}
+
+$faceDll = Join-Path $deps 'lib\Microsoft.Kinect.Toolkit.FaceTracking.dll'
+
+if (-not (Test-Path $faceDll)) {
+    $faceDll = Join-Path $toolkitBin 'Microsoft.Kinect.Toolkit.FaceTracking.dll'
+}
 
 $openCvVersion = '4.13.0.20261107'
 $openCvDll = Join-Path $deps 'lib\OpenCvSharp.dll'
@@ -49,7 +60,11 @@ if (-not (Test-Path $openCvDll)) {
 
 $csc = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
 
-$netStandard = 'C:\Program Files (x86)\Reference Assemblies\Microsoft\Framework\.NETFramework\v4.8\Facades\netstandard.dll'
+$netStandard = Join-Path $deps 'lib\netstandard.dll'
+
+if (-not (Test-Path $netStandard)) {
+    $netStandard = 'C:\Program Files (x86)\Reference Assemblies\Microsoft\Framework\.NETFramework\v4.8\Facades\netstandard.dll'
+}
 
 if (-not (Test-Path $netStandard)) {
     $netStandard = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\netstandard.dll'
@@ -80,6 +95,12 @@ if ($LASTEXITCODE -ne 0) {
 }
 
 Copy-Item $openCvDll $outDir -Force
+
+# Los dos ensamblados gestionados tienen que estar JUNTO al .exe: el SDK los
+# deja en la GAC y por eso "funcionaba" en un PC con el SDK instalado, pero en
+# uno limpio el host no arranca. Con deps\lib se copian siempre.
+Copy-Item $kinectDll $outDir -Force
+Copy-Item $faceDll $outDir -Force
 
 # Dependencias de OpenCvSharp para .NET Framework
 $extraDlls = @(
@@ -130,7 +151,11 @@ foreach ($extraModel in $model, $haar, $facemark) {
 
 # DLLs nativas del Face Tracking.
 foreach ($native in 'FaceTrackLib.dll', 'FaceTrackData.dll') {
-    $origin = Join-Path $toolkitRedist $native
+    $origin = Join-Path $deps ('lib\' + $native)
+
+    if (-not (Test-Path $origin)) {
+        $origin = Join-Path $toolkitRedist $native
+    }
 
     if (Test-Path $origin) {
         Copy-Item $origin $outDir -Force

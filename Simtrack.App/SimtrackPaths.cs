@@ -52,8 +52,18 @@ internal static class SimtrackPaths
         }
     }
 
+    /// <summary>
+    /// Ruta de un log o CSV. En modo portable (hay simtrack.settings.json junto
+    /// al .exe) se escribe al lado del ejecutable, igual que los ajustes; si no,
+    /// en %LocalAppData%\Simtrack.
+    /// </summary>
     public static string LogPath(string fileName)
     {
+        string portable = Path.Combine(AppContext.BaseDirectory, SettingsFileName);
+
+        if (File.Exists(portable))
+            return Path.Combine(AppContext.BaseDirectory, fileName);
+
         return Path.Combine(DataDirectory, fileName);
     }
 }

@@ -29,6 +29,27 @@ namespace Simtrack.Kinect
         public double LastCenterX { get; private set; }
         public double LastCenterY { get; private set; }
         public double LastFaceWidth { get; private set; }
+
+        /// <summary>
+        /// Centro donde se espera la cara (px). Lo pone el host con la ultima
+        /// pose aceptada; sirve para no saltar a otra deteccion cuando YuNet
+        /// devuelve varias.
+        /// </summary>
+        public double HintX = double.NaN;
+        public double HintY = double.NaN;
+
+        /// <summary>Error de reproyeccion (px) de la ultima pose calculada.</summary>
+        public double LastReprojectionError = 999;
+
+        /// <summary>Descomposicion ZYX (R = Rz*Ry*Rx) en vez de la historica.</summary>
+        public static bool UseZyx = true;
+
+        /// <summary>Si no es null, se vuelca cada frame con las dos descomposiciones.</summary>
+        public static System.IO.StreamWriter Dump;
+
+        private readonly double[] _lastRvec = new double[3];
+        private readonly double[] _lastTvec = new double[3];
+        private bool _hasLastRotation;
         public Point2f[] LastPoints { get; private set; }
         public Rect LastFaceRect { get; private set; }
 
@@ -112,6 +133,13 @@ namespace Simtrack.Kinect
 
                 int best = -1;
                 double bestArea = 0;
+                double bestDistance = double.MaxValue;
+
+                // Si sabemos donde estaba la cara, se prefiere la deteccion mas
+                // cercana a ese punto: al girar la cabeza YuNet a veces engancha
+                // otra cara (o un reflejo) y antes se elegia la mas grande, que
+                // producia saltos de 50 grados.
+                bool hasHint = !double.IsNaN(HintX) && !double.IsNaN(HintY);
 
                 for (var r = 0; r < faces.Rows; r++)
                 {
@@ -119,10 +147,42 @@ namespace Simtrack.Kinect
                     double h = BitConverter.ToSingle(raw, (r * faces.Cols + 3) * 4);
                     double area = w * h;
 
-                    if (area > bestArea)
+                    if (hasHint)
+                    {
+                        double cx = (BitConverter.ToSingle(raw, (r * faces.Cols + 0) * 4) + w / 2.0) * (_width / (double)YunetWidth);
+                        double cy = (BitConverter.ToSingle(raw, (r * faces.Cols + 1) * 4) + h / 2.0) * (_height / (double)YunetHeight);
+                        double distance = Math.Sqrt((cx - HintX) * (cx - HintX) + (cy - HintY) * (cy - HintY));
+
+                        if (distance < bestDistance)
+                        {
+                            bestDistance = distance;
+                            best = r;
+                            bestArea = area;
+                        }
+                    }
+                    else if (area > bestArea)
                     {
                         bestArea = area;
                         best = r;
+                    }
+                }
+
+                // Si la mas cercana esta lejisimos, no nos fiamos del hint.
+                if (hasHint && bestDistance > 260)
+                {
+                    best = -1;
+                    bestArea = 0;
+
+                    for (var r = 0; r < faces.Rows; r++)
+                    {
+                        double w = BitConverter.ToSingle(raw, (r * faces.Cols + 2) * 4);
+                        double h = BitConverter.ToSingle(raw, (r * faces.Cols + 3) * 4);
+
+                        if (w * h > bestArea)
+                        {
+                            bestArea = w * h;
+                            best = r;
+                        }
                     }
                 }
 
@@ -179,9 +239,30 @@ namespace Simtrack.Kinect
                     var rvec = new double[3];
                     var tvec = new double[3];
 
-                    Cv2.SolvePnP(ModelPoints, imagePoints, _camera, _distortion, ref rvec, ref tvec, false, SolvePnPMethod.Iterative);
+                    // Arrancar desde la solucion anterior evita que el PnP salte a
+                    // otra rama (era la causa de los saltos de 50 grados con roll 20).
+                    bool guess = _hasLastRotation;
+                    if (guess)
+                    {
+                        Array.Copy(_lastRvec, rvec, 3);
+                        Array.Copy(_lastTvec, tvec, 3);
+                    }
 
+                    Cv2.SolvePnP(ModelPoints, imagePoints, _camera, _distortion, ref rvec, ref tvec, guess, SolvePnPMethod.Iterative);
+
+                    // Error de reproyeccion: cuanto se desvian los 6 puntos del
+                    // modelo al proyectarlos con la pose calculada. Un ajuste malo
+                    // (cara girada, puntos del LBF en el sitio equivocado) da un
+                    // error grande aunque los angulos parezcan plausibles.
                     double[,] rotation = RodriguesToMatrix(rvec);
+                    LastReprojectionError = ReprojectionError(rotation, tvec, imagePoints);
+
+                    if (rvec[0] == rvec[0] && tvec[2] > 0)
+                    {
+                        Array.Copy(rvec, _lastRvec, 3);
+                        Array.Copy(tvec, _lastTvec, 3);
+                        _hasLastRotation = true;
+                    }
 
                     double r00 = rotation[0, 0];
                     double r02 = rotation[0, 2];
@@ -189,9 +270,24 @@ namespace Simtrack.Kinect
                     double r12 = rotation[1, 2];
                     double r22 = rotation[2, 2];
 
-                    yaw = Math.Atan2(r02, r22) * 180.0 / Math.PI;
-                    pitch = Math.Asin(-Clamp(r12, -1.0, 1.0)) * 180.0 / Math.PI;
+                    double r20 = rotation[2, 0];
+                    double r21 = rotation[2, 1];
+
+                    double yawOld = Math.Atan2(r02, r22) * 180.0 / Math.PI;
+                    double pitchOld = Math.Atan2(-r12, Math.Sqrt(1 - Clamp(r12, -1.0, 1.0) * Clamp(r12, -1.0, 1.0))) * 180.0 / Math.PI;
+                    double yawZyx = Math.Atan2(-r20, Math.Sqrt(r21 * r21 + r22 * r22)) * 180.0 / Math.PI;
+                    double pitchZyx = Math.Atan2(r21, r22) * 180.0 / Math.PI;
+
+                    yaw = UseZyx ? yawZyx : yawOld;
+                    pitch = UseZyx ? pitchZyx : pitchOld;
                     roll = Math.Atan2(r10, r00) * 180.0 / Math.PI;
+
+                    if (Dump != null)
+                    {
+                        Dump.WriteLine(string.Format(System.Globalization.CultureInfo.InvariantCulture,
+                            "{0:F1};{1:F2};{2:F2};{3:F2};{4:F2};{5:F2};{6:F2}",
+                            DateTime.UtcNow.Ticks / 10000.0, yawOld, pitchOld, roll, yawZyx, pitchZyx, roll));
+                    }
 
                     x = tvec[0] / 10.0;
                     y = tvec[1] / 10.0;
@@ -490,8 +586,20 @@ namespace Simtrack.Kinect
             double r12 = rotation[1, 2];
             double r22 = rotation[2, 2];
 
-            yaw = Math.Atan2(r02, r22) * 180.0 / Math.PI;
-            pitch = Math.Asin(-Clamp(r12, -1.0, 1.0)) * 180.0 / Math.PI;
+            if (UseZyx)
+            {
+                double r20 = rotation[2, 0];
+                double r21 = rotation[2, 1];
+
+                yaw = Math.Atan2(-r20, Math.Sqrt(r21 * r21 + r22 * r22)) * 180.0 / Math.PI;
+                pitch = Math.Atan2(r21, r22) * 180.0 / Math.PI;
+            }
+            else
+            {
+                yaw = Math.Atan2(r02, r22) * 180.0 / Math.PI;
+                pitch = Math.Asin(-Clamp(r12, -1.0, 1.0)) * 180.0 / Math.PI;
+            }
+
             roll = Math.Atan2(r10, r00) * 180.0 / Math.PI;
 
             x = tvec[0] / 10.0;
@@ -499,6 +607,39 @@ namespace Simtrack.Kinect
             z = tvec[2] / 10.0;
 
             return true;
+        }
+
+        /// <summary>RMS del error de reproyeccion de los puntos del modelo (px).</summary>
+        private double ReprojectionError(double[,] rotation, double[] tvec, Point2f[] imagePoints)
+        {
+            double fx = _camera[0, 0];
+            double fy = _camera[1, 1];
+            double cx = _camera[0, 2];
+            double cy = _camera[1, 2];
+            double sum = 0;
+
+            for (var i = 0; i < ModelPoints.Length && i < imagePoints.Length; i++)
+            {
+                double px = ModelPoints[i].X;
+                double py = ModelPoints[i].Y;
+                double pz = ModelPoints[i].Z;
+
+                double xc = rotation[0, 0] * px + rotation[0, 1] * py + rotation[0, 2] * pz + tvec[0];
+                double yc = rotation[1, 0] * px + rotation[1, 1] * py + rotation[1, 2] * pz + tvec[1];
+                double zc = rotation[2, 0] * px + rotation[2, 1] * py + rotation[2, 2] * pz + tvec[2];
+
+                if (zc <= 1)
+                    return 999;
+
+                double u = fx * xc / zc + cx;
+                double v = fy * yc / zc + cy;
+
+                double dx = u - imagePoints[i].X;
+                double dy = v - imagePoints[i].Y;
+                sum += dx * dx + dy * dy;
+            }
+
+            return Math.Sqrt(sum / Math.Max(1, imagePoints.Length));
         }
 
         private static double[,] RodriguesToMatrix(double[] rotationVector)

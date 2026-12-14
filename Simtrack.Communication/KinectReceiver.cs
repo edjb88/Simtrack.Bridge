@@ -15,6 +15,9 @@ public sealed class KinectReceiver : IDisposable
     public const int PosePort = 4246;
     public const int PacketSize = 48;
 
+    /// <summary>Paquete con marca de tiempo de captura al final (6 doubles + ms).</summary>
+    public const int PacketSizeWithStamp = 56;
+
     private readonly object _gate = new();
 
     private UdpClient? _client;
@@ -134,7 +137,9 @@ public sealed class KinectReceiver : IDisposable
 
     private static HeadPose? TryParse(byte[] data)
     {
-        if (data.Length != PacketSize)
+        bool conMarca = data.Length == PacketSizeWithStamp;
+
+        if (data.Length != PacketSize && !conMarca)
             return null;
 
         var values = new double[6];
@@ -148,6 +153,26 @@ public sealed class KinectReceiver : IDisposable
                 return null;
         }
 
+        DateTime? captura = null;
+
+        if (conMarca)
+        {
+            long bits = BinaryPrimitives.ReadInt64LittleEndian(data.AsSpan(48, 8));
+            double ms = BitConverter.Int64BitsToDouble(bits);
+
+            if (double.IsFinite(ms) && ms > 0)
+            {
+                try
+                {
+                    captura = new DateTime((long)(ms * 10000.0), DateTimeKind.Utc);
+                }
+                catch
+                {
+                    captura = null;
+                }
+            }
+        }
+
         return new HeadPose
         {
             X = values[0],
@@ -157,6 +182,7 @@ public sealed class KinectReceiver : IDisposable
             PitchDeg = values[4],
             RollDeg = values[5],
             ReceivedAt = DateTime.UtcNow,
+            CaptureAt = captura,
             Source = "Kinect"
         };
     }

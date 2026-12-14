@@ -67,6 +67,12 @@ public sealed class BridgeService : IDisposable
     private StreamWriter? _csv;
     private readonly object _csvLock = new();
     private string _loggedSource = "ninguna";
+    private double _latencySum;
+    private long _latencyCount;
+    private DateTime _lastLatencyLog = DateTime.MinValue;
+    private double _writeLatencySum;
+    private long _writeLatencyCount;
+    private DateTime _lastWriteLatencyLog = DateTime.MinValue;
     private bool _kinectConnectedLogged;
     private System.Diagnostics.Process? _kinectProcess;
     private DateTime _lastKinectWatchdog = DateTime.MinValue;
@@ -431,8 +437,25 @@ public sealed class BridgeService : IDisposable
     {
         try
         {
-            if (_kinectProcess is { HasExited: false })
-                _kinectProcess.Kill();
+            System.Diagnostics.Process? proc = _kinectProcess;
+
+            if (proc is { HasExited: false })
+            {
+                // Orden de cierre limpia por UDP 4248: el host cierra
+                // libfreenect y el sensor. Si no contesta en 2,5 s, se mata.
+                try
+                {
+                    using var client = new System.Net.Sockets.UdpClient();
+                    byte[] data = System.Text.Encoding.UTF8.GetBytes("quit");
+                    client.Send(data, data.Length, new System.Net.IPEndPoint(System.Net.IPAddress.Loopback, 4248));
+                }
+                catch
+                {
+                }
+
+                if (!proc.WaitForExit(2500))
+                    proc.Kill();
+            }
 
             _kinectProcess?.Dispose();
             _kinectProcess = null;
@@ -503,6 +526,25 @@ public sealed class BridgeService : IDisposable
     private void OnKinectPoseReceived(HeadPose pose)
     {
         LogPoseCsv("kinect", pose);
+
+        double latencia = pose.LatencyMs;
+
+        if (!double.IsNaN(latencia) && latencia >= 0 && latencia < 1000)
+        {
+            _latencySum += latencia;
+            _latencyCount++;
+
+            DateTime ahora = DateTime.UtcNow;
+
+            if ((ahora - _lastLatencyLog).TotalSeconds >= 5 && _latencyCount > 0)
+            {
+                Log($"Latencia Kinect (captura -> recepcion): {_latencySum / _latencyCount:F1} ms " +
+                    $"({_latencyCount} muestras).");
+                _lastLatencyLog = ahora;
+                _latencySum = 0;
+                _latencyCount = 0;
+            }
+        }
         _fusionKinect.ApplyIphonePose(pose);
 
         if (!_kinectConnectedLogged)
@@ -613,6 +655,41 @@ public sealed class BridgeService : IDisposable
                 }
 
                 _writer.Write(pose);
+
+                // Latencia de punta a punta: captura del frame -> memoria de FreeTrack.
+                if (pose.CaptureAt is DateTime capturaPose)
+                {
+                    double total = (DateTime.UtcNow - capturaPose).TotalMilliseconds;
+
+                    if (total >= 0 && total < 1000)
+                    {
+                        _writeLatencySum += total;
+                        _writeLatencyCount++;
+                    }
+
+                    if ((DateTime.UtcNow - _lastWriteLatencyLog).TotalSeconds >= 5 && _writeLatencyCount > 0)
+                    {
+                        double media = _writeLatencySum / _writeLatencyCount;
+
+                        Log($"Latencia captura -> FreeTrack: {media:F1} ms ({_writeLatencyCount} escrituras).");
+
+                        // Se deja tambien en disco para poder analizarlo sin la UI.
+                        try
+                        {
+                            File.AppendAllText(
+                                SimtrackPaths.LogPath("latency.log"),
+                                string.Format(System.Globalization.CultureInfo.InvariantCulture,
+                                    "{0:HH:mm:ss};{1:F1};{2}\r\n", DateTime.UtcNow, media, _writeLatencyCount));
+                        }
+                        catch
+                        {
+                        }
+
+                        _lastWriteLatencyLog = DateTime.UtcNow;
+                        _writeLatencySum = 0;
+                        _writeLatencyCount = 0;
+                    }
+                }
 
                 Interlocked.Increment(ref _writeCounter);
                 Interlocked.Increment(ref _rateWindowCount);
@@ -750,6 +827,12 @@ public sealed class BridgeService : IDisposable
         to.InvertYaw = from.InvertYaw;
         to.InvertPitch = from.InvertPitch;
         to.InvertRoll = from.InvertRoll;
+        to.GainX = from.GainX;
+        to.GainY = from.GainY;
+        to.GainZ = from.GainZ;
+        to.GainYaw = from.GainYaw;
+        to.GainPitch = from.GainPitch;
+        to.GainRoll = from.GainRoll;
         to.RotationSmoothing = from.RotationSmoothing;
         to.PositionSmoothing = from.PositionSmoothing;
         to.FusionMode = from.FusionMode;
@@ -767,7 +850,7 @@ private void OpenCsv()
             _csv = new StreamWriter(path, true) { AutoFlush = true };
 
             if (!exists)
-                _csv.WriteLine("utc;ms;source;x_cm;y_cm;z_cm;yaw_deg;pitch_deg;roll_deg");
+                _csv.WriteLine("utc;ms;source;x_cm;y_cm;z_cm;yaw_deg;pitch_deg;roll_deg;latency_ms");
         }
         catch (Exception ex)
         {
@@ -785,12 +868,13 @@ private void OpenCsv()
             try
             {
                 _csv.WriteLine(string.Format(System.Globalization.CultureInfo.InvariantCulture,
-                    "{0:yyyy-MM-dd HH:mm:ss.fff};{1:yyyyMMddHHmmssfff};{2};{3:F2};{4:F2};{5:F2};{6:F2};{7:F2};{8:F2}",
+                    "{0:yyyy-MM-dd HH:mm:ss.fff};{1:yyyyMMddHHmmssfff};{2};{3:F2};{4:F2};{5:F2};{6:F2};{7:F2};{8:F2};{9}",
                     DateTime.UtcNow,
                     DateTime.UtcNow,
                     source,
                     pose.X, pose.Y, pose.Z,
-                    pose.YawDeg, pose.PitchDeg, pose.RollDeg));
+                    pose.YawDeg, pose.PitchDeg, pose.RollDeg,
+                    double.IsNaN(pose.LatencyMs) ? "" : pose.LatencyMs.ToString("F1", System.Globalization.CultureInfo.InvariantCulture)));
             }
             catch
             {

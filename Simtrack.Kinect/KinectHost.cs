@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Drawing;
 using System.Drawing.Imaging;
 using System.IO;
@@ -56,6 +56,12 @@ namespace Simtrack.Kinect
         private static DateTime _lastFaceOk = DateTime.MinValue;
 
         private static bool _verbose = true;
+
+        /// <summary>Lo pone el hilo de control (orden "quit") para salir limpio.</summary>
+        private static volatile bool _quitRequested;
+
+        /// <summary>Ticks UTC del frame que se esta procesando (para medir latencia).</summary>
+        private static long _captureTicks;
         private static bool _faceEnabled = true;
         private static bool _snapshotDone;
         private static string _snapshotPath;
@@ -114,6 +120,25 @@ namespace Simtrack.Kinect
 
                     if (arg == "--freenect")
                         _freenectMode = true;
+
+                    if (arg == "--depth")
+                        FreenectHost.DepthEnabled = true;
+
+                    if (arg == "--euler=legacy")
+                        RgbHeadPose.UseZyx = false;
+
+                    if (arg.StartsWith("--dump-euler="))
+                    {
+                        try
+                        {
+                            RgbHeadPose.Dump = new System.IO.StreamWriter(
+                                arg.Substring("--dump-euler=".Length), false, System.Text.Encoding.UTF8);
+                            RgbHeadPose.Dump.AutoFlush = true;
+                        }
+                        catch
+                        {
+                        }
+                    }
 
                     if (arg == "--ir-video")
                         _forceIrVideo = true;
@@ -417,7 +442,7 @@ namespace Simtrack.Kinect
             var lastGoodX_hold = 320.0;
             var lastGoodY_hold = 240.0;
 
-            while (true)
+            while (!_quitRequested)
             {
                 byte[] frame = ir.GetFrame(100);
 
@@ -581,6 +606,8 @@ namespace Simtrack.Kinect
                     lastReport = DateTime.UtcNow;
                 }
             }
+
+            return 0;
         }
 
         /// <summary>
@@ -1016,6 +1043,22 @@ namespace Simtrack.Kinect
                         byte[] data = _control.Receive(ref remote);
                         string text = System.Text.Encoding.UTF8.GetString(data).Trim();
 
+                        if (text == "quit")
+                        {
+                            try
+                            {
+                                byte[] bye = System.Text.Encoding.UTF8.GetBytes("bye");
+                                _control.Send(bye, bye.Length, remote);
+                            }
+                            catch
+                            {
+                            }
+
+                            Console.WriteLine("Control: orden de cierre.");
+                            _quitRequested = true;
+                            continue;
+                        }
+
                         if (text.StartsWith("angle"))
                         {
                             int delta = 0;
@@ -1142,14 +1185,18 @@ namespace Simtrack.Kinect
             var lastPoseAt = DateTime.MinValue;
             double lastYaw = 0, lastPitch = 0, lastRoll = 0;
             double lastX = 0, lastY = 0, lastZ = 150;
+            double lastFaceCx = 0, lastFaceCy = 0;
+            double lastErr = 0;
+            var hasFaceRef = false;
 
             Console.WriteLine("Freenect abierto (RGB/IR + profundidad). Enviando pose a 127.0.0.1:" + PosePort + ".");
 
             var lastReport = DateTime.UtcNow;
             long frames = 0;
             long poses = 0;
+            int spikes = 0;
 
-            while (true)
+            while (!_quitRequested)
             {
                 byte[] video;
                 short[] depth;
@@ -1160,6 +1207,8 @@ namespace Simtrack.Kinect
                     System.Threading.Thread.Sleep(3);
                     continue;
                 }
+
+                _captureTicks = DateTime.UtcNow.Ticks;
 
                 frames++;
                 bool detected = false;
@@ -1216,6 +1265,13 @@ namespace Simtrack.Kinect
                     try
                     {
                         detected = pose.TryEstimateYuNet(bgr, out px, out py, out pz, out yaw, out pitch, out roll);
+                        lastErr = pose.LastReprojectionError;
+
+                        // Un ajuste con error de reproyeccion alto suele ser una
+                        // cara girada o puntos del LBF mal colocados: mejor no
+                        // publicar esa pose (se mantiene la anterior 600 ms).
+                        if (detected && lastErr > 9.0)
+                            detected = false;
                     }
                     catch (Exception)
                     {
@@ -1333,13 +1389,47 @@ namespace Simtrack.Kinect
                     double xcm = (pose.LastCenterX - 320.0) * zcm / 533.0;
                     double ycm = (pose.LastCenterY - 240.0) * zcm / 533.0;
 
-                    // Pitch geometrico (independiente de solvePnP, que con 6 puntos
-                    // confunde cabeceo con traslacion).
-                    pitch = pose.LastPitchGeo;
+                    // Pitch: se usa el de solvePnP. El "pitch geometrico"
+                    // (LastPitchGeo) nunca llega a calcularse y dejaba el eje
+                    // clavado en 0, asi que no se puede usar.
+                    // double pitch = pose.LastPitchGeo;  // <-- siempre 0
 
-                    // Poses imposibles (PnP inestable): se descartan.
+                    // Poses imposibles (PnP inestable): se descartan ANTES de
+                    // filtrar, para que un frame malo no contamine el suavizado.
                     if (Math.Abs(yaw) > 85 || Math.Abs(pitch) > 60 || Math.Abs(roll) > 60)
                         detected = false;
+
+                    // Rechazo de picos: a 165 fps una cabeza no salta 12 grados
+                    // entre dos frames. Si el salto es mayor se descarta el frame,
+                    // salvo que se repita 4 veces seguidas (entonces es movimiento
+                    // de verdad y hay que aceptarlo).
+                    if (detected && lastPoseAt != DateTime.MinValue)
+                    {
+                        bool bigJump = Math.Abs(yaw - lastYaw) > 12 ||
+                                       Math.Abs(pitch - lastPitch) > 12 ||
+                                       Math.Abs(roll - lastRoll) > 15 ||
+                                       Math.Abs(xcm - lastX) > 8 ||
+                                       Math.Abs(ycm - lastY) > 8 ||
+                                       Math.Abs(zcm - lastZ) > 25;
+
+                        if (bigJump)
+                        {
+                            spikes++;
+
+                            if (spikes < 4)
+                            {
+                                detected = false;
+                            }
+                            else
+                            {
+                                spikes = 0;
+                            }
+                        }
+                        else
+                        {
+                            spikes = 0;
+                        }
+                    }
 
                     if (zcm < 30) zcm = 30;
                     if (zcm > 250) zcm = 250;
@@ -1360,6 +1450,11 @@ namespace Simtrack.Kinect
                     lastX = xcm;
                     lastY = ycm;
                     lastZ = zcm;
+                    lastFaceCx = pose.LastCenterX;
+                    lastFaceCy = pose.LastCenterY;
+                    hasFaceRef = true;
+                    pose.HintX = lastFaceCx;
+                    pose.HintY = lastFaceCy;
 
                     _previewInfo = string.Format("modo {0}  prof {1} mm  calidad {2}  mad {3:F0}",
                         isIr ? "IR" : "RGB", depthMm, quality, mad);
@@ -1385,12 +1480,25 @@ namespace Simtrack.Kinect
 
                 if ((DateTime.UtcNow - lastReport).TotalSeconds >= 1)
                 {
-                    Console.WriteLine(string.Format("freenect frames={0} poses={1} modo={2}", frames, poses, isIr ? "IR" : "RGB"));
+                    Console.WriteLine(string.Format("freenect frames={0} poses={1} modo={2} err={3:F1}", frames, poses, isIr ? "IR" : "RGB", lastErr));
                     frames = 0;
                     poses = 0;
                     lastReport = DateTime.UtcNow;
                 }
             }
+
+            // Cierre limpio: sin esto el sensor se queda abierto y hay que
+            // desenchufarlo para que el siguiente proceso lo vea.
+            try
+            {
+                freenect.Dispose();
+            }
+            catch
+            {
+            }
+
+            Console.WriteLine("Freenect: cerrado.");
+            return 0;
         }
 
         private static int CentralDepthMm(short[] depth, OpenCvSharp.Rect face, out double mad, out int samplesUsed)
@@ -1398,24 +1506,34 @@ namespace Simtrack.Kinect
             mad = 999;
             samplesUsed = 0;
 
-            if (depth == null || depth.Length < 640 * 480)
+            if (depth == null || depth.Length < 320 * 240)
                 return 0;
+
+            // El flujo puede venir a 640x480 o a 320x240 (este ultimo ocupa la
+            // cuarta parte de USB y es el que se pide por defecto).
+            int dw = depth.Length >= 640 * 480 ? 640 : 320;
+            int dh = depth.Length >= 640 * 480 ? 480 : 240;
+            double scale = dw / 640.0;
 
             int cx = face.Width > 0 ? face.X + face.Width / 2 : 320;
             int cy = face.Height > 0 ? face.Y + face.Height / 2 : 240;
             int halfW = face.Width > 0 ? Math.Max(14, face.Width / 4) : 40;
             int halfH = face.Height > 0 ? Math.Max(14, face.Height / 4) : 40;
 
-            int dx = (int)(320 + (cx - 320) * 1.07);
-            int dy = (int)(240 + (cy - 240) * 1.07);
+            int dx = (int)((320 + (cx - 320) * 1.07) * scale);
+            int dy = (int)((240 + (cy - 240) * 1.07) * scale);
+            int hw = (int)(halfW * scale);
+            int hh = (int)(halfH * scale);
 
             var samples = new System.Collections.Generic.List<int>(512);
 
-            for (var y = Math.Max(0, dy - halfH); y < Math.Min(480, dy + halfH); y++)
+            for (var y = Math.Max(0, dy - hh); y < Math.Min(dh, dy + hh); y++)
             {
-                for (var x = Math.Max(0, dx - halfW); x < Math.Min(640, dx + halfW); x++)
+                int row = y * dw;
+
+                for (var x = Math.Max(0, dx - hw); x < Math.Min(dw, dx + hw); x++)
                 {
-                    int mm = depth[y * 640 + x];
+                    int mm = depth[row + x];
 
                     // Solo distancias de cabeza (0,4-2,0 m): el fondo se descarta.
                     if (mm > 400 && mm < 2000)
@@ -1937,8 +2055,14 @@ namespace Simtrack.Kinect
                 outRoll = roll;
             }
 
-            var data = new byte[48];
-            var values = new double[] { x, y, z, outYaw, outPitch, outRoll };
+            // 56 bytes: los 6 doubles de siempre + el instante de captura en ms
+            // (ticks UTC / 10000), para poder medir la latencia de punta a punta.
+            var data = new byte[56];
+            var values = new double[]
+            {
+                x, y, z, outYaw, outPitch, outRoll,
+                _captureTicks > 0 ? _captureTicks / 10000.0 : 0.0
+            };
 
             for (var i = 0; i < values.Length; i++)
             {
@@ -2187,3 +2311,10 @@ namespace Simtrack.Kinect
         }
     }
 }
+
+
+
+
+
+
+

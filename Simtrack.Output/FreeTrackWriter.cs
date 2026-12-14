@@ -23,6 +23,12 @@ public sealed class FreeTrackWriter : IDisposable
     private DateTime _lastWriteAt = DateTime.MinValue;
 
     /// <summary>
+    /// Contador que va en el campo DataID del bloque. Los juegos lo usan para
+    /// saber si hay una muestra nueva: si no cambia, se quedan con la anterior.
+    /// </summary>
+    private uint _dataId;
+
+    /// <summary>
     /// Búfer con el que se escribe el bloque. Se reutiliza para no asignar
     /// memoria ni pasar por el marshaling de estructuras en cada escritura
     /// (a 250 Hz se nota).
@@ -88,7 +94,7 @@ public sealed class FreeTrackWriter : IDisposable
 
         byte[] buffer = _buffer;
 
-        BinaryPrimitives.WriteUInt32LittleEndian(buffer.AsSpan(0, 4), 1);          // DataID
+        BinaryPrimitives.WriteUInt32LittleEndian(buffer.AsSpan(0, 4), ++_dataId);   // DataID (1, 2, 3...)
         BinaryPrimitives.WriteInt32LittleEndian(buffer.AsSpan(4, 4), CamWidth);
         BinaryPrimitives.WriteInt32LittleEndian(buffer.AsSpan(8, 4), CamHeight);
 

@@ -19,6 +19,12 @@ public sealed class HeadPose
 
     public DateTime ReceivedAt { get; init; }
 
+    /// <summary>Instante en que se capturo el frame (si la fuente lo manda).</summary>
+    public DateTime? CaptureAt { get; init; }
+
+    /// <summary>Captura -> recepcion, en ms. NaN si la fuente no marca la hora.</summary>
+    public double LatencyMs => CaptureAt is DateTime c ? (ReceivedAt - c).TotalMilliseconds : double.NaN;
+
     public string Source { get; init; } = "iPhone";
 
     public override string ToString()
