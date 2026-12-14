@@ -59,6 +59,7 @@ public partial class TestWindow : Window
         DzRollSlider.Value = Clamp(s.DeadzoneRollDeg, 0.0, 3.0);
         PredictionSlider.Value = Clamp(s.PredictionMs, 0.0, 120.0);
         FocalSlider.Value = Clamp(s.FocalPx, 400.0, 800.0);
+        FocalAutoCheck.IsChecked = s.FocalAuto;
 
         LoadProfiles();
 
@@ -203,6 +204,16 @@ public partial class TestWindow : Window
         StatusText.Text = "Focal guardada; pulsa REINICIAR KINECT para aplicarla.";
     }
 
+    private void FocalAutoCheck_Click(object sender, RoutedEventArgs e)
+    {
+        if (_loading)
+            return;
+
+        _bridge.Settings.FocalAuto = FocalAutoCheck.IsChecked == true;
+        _bridge.ApplySettingsLive();
+        StatusText.Text = "Focal automática guardada; pulsa REINICIAR KINECT para aplicarla.";
+    }
+
     private void RestartKinectButton_Click(object sender, RoutedEventArgs e)
     {
         _bridge.ApplySettings();
@@ -244,6 +255,7 @@ public partial class TestWindow : Window
         s.CurveYaw = s.CurvePitch = s.CurveRoll = 1.0;
         s.DeadzoneYawDeg = s.DeadzonePitchDeg = s.DeadzoneRollDeg = 0.0;
         s.PredictionMs = 0.0;
+        s.FocalAuto = true;
 
         _bridge.ApplySettings();
         LoadFromSettings();
@@ -287,7 +299,9 @@ public partial class TestWindow : Window
             TelemetryText.Text =
                 $"Host {host.Mode}: {host.Fps:F0} fps · det {host.DetectP50Ms:F1}/{host.DetectP95Ms:F1} ms · " +
                 $"LBF {host.LbfP50Ms:F1}/{host.LbfP95Ms:F1} ms · PnP {host.PnpP50Ms:F2}/{host.PnpP95Ms:F2} ms · " +
-                $"filtro {host.FilterP50Ms:F2}/{host.FilterP95Ms:F2} ms · edad {host.AgeP50Ms:F1}/{host.AgeP95Ms:F1} ms\n" +
+                $"filtro {host.FilterP50Ms:F2}/{host.FilterP95Ms:F2} ms · edad {host.AgeP50Ms:F1}/{host.AgeP95Ms:F1} ms · " +
+                $"distancia {host.DistanceCm:F0} cm · focal {host.FocalPx:F0} px" +
+                (host.DistanceCm > 0 && host.DistanceCm < 80 ? " (demasiado cerca: aléjate)" : host.DistanceCm > 150 ? " (demasiado lejos: acércate)" : "") + "\n" +
                 $"Aceptadas {host.Accepted:F0} · sin cara {host.NoFace:F0} · error {host.Err:F0} · gate {host.Gate:F0} · " +
                 $"rango {host.Range:F0} · pico {host.Spike:F0}\n" +
                 $"App: {_bridge.KinectPoseHz:F1} poses/s · filtro {_bridge.AppFilterP50Ms:F2}/{_bridge.AppFilterP95Ms:F2} ms · " +

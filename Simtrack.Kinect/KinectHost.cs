@@ -115,6 +115,10 @@ namespace Simtrack.Kinect
         private static bool _useWeightedPnp;
         private static bool _computeAltPnp;
         private static bool _quatRotFilter = true;
+        private static bool _autoFocal;
+        private static readonly System.Collections.Generic.List<double> _autoFocalSamples = new System.Collections.Generic.List<double>();
+        private static double _lastDistanceCm;
+        private static int _autoFocalBatches;
         private static readonly QuaternionOneEuro _rotFilter = new QuaternionOneEuro();
         private static string _frameDumpPath;
         private static int _freenectAngle;
@@ -156,6 +160,25 @@ namespace Simtrack.Kinect
         private static double _basePitch;
         private static double _baseRoll;
         private static bool _hasRotationBase;
+
+        private static string AutoFocalPath()
+        {
+            try
+            {
+                string dir = _logPath != null
+                    ? Path.GetDirectoryName(_logPath)
+                    : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Simtrack");
+
+                if (!Directory.Exists(dir))
+                    Directory.CreateDirectory(dir);
+
+                return Path.Combine(dir, "focal_auto.txt");
+            }
+            catch
+            {
+                return null;
+            }
+        }
 
         private static int Main(string[] args)
         {
@@ -232,6 +255,9 @@ namespace Simtrack.Kinect
 
                     if (arg == "--rotfilter=euler")
                         _quatRotFilter = false;
+
+                    if (arg == "--auto-focal")
+                        _autoFocal = true;
 
                     if (arg == "--pnp=weighted")
                     {
@@ -860,9 +886,31 @@ namespace Simtrack.Kinect
                 return 4;
             }
 
+            if (_autoFocal)
+            {
+                try
+                {
+                    string focalFile = AutoFocalPath();
+
+                    if (focalFile != null && File.Exists(focalFile))
+                    {
+                        double saved;
+
+                        if (double.TryParse(File.ReadAllText(focalFile).Trim(), System.Globalization.NumberStyles.Float,
+                                System.Globalization.CultureInfo.InvariantCulture, out saved) && saved > 300 && saved < 900)
+                            _focalPx = saved;
+                    }
+                }
+                catch
+                {
+                }
+            }
+
             var pose = new RgbHeadPose(cascade, facemark, 640, 480);
             pose.SetFocal(_focalPx);
             pose.ComputeAltPnp = _computeAltPnp;
+            Console.WriteLine("Focal: " + _focalPx.ToString("F1", System.Globalization.CultureInfo.InvariantCulture) + " px"
+                + (_autoFocal ? " (auto)" : ""));
 
             if (System.IO.File.Exists(yunetModel))
                 pose.EnableYuNet(yunetModel);
@@ -1283,6 +1331,62 @@ namespace Simtrack.Kinect
                     double xcm = (centerX - 320.0) * zcm / _focalPx;
                     double ycm = (centerY - 240.0) * zcm / _focalPx;
 
+                    // Autocalibracion de focal: con la profundidad real y la distancia
+                    // entre las esquinas externas de los ojos en la malla (36-45) se
+                    // estima f = z * px / distancia_real (8,9 cm de media adulta). Se
+                    // usa la mediana de 150 frames centrados y de frente; se guarda.
+                    if (_autoFocal && depthOk && pose.LastPoints != null && pose.LastPoints.Length >= 68
+                        && pose.LastQuality > 0.45 && Math.Abs(yaw) < 20 && Math.Abs(pitch) < 20
+                        && Math.Abs(xcm) < 40 && Math.Abs(ycm) < 40)
+                    {
+                        double ex = pose.LastPoints[45].X - pose.LastPoints[36].X;
+                        double ey = pose.LastPoints[45].Y - pose.LastPoints[36].Y;
+                        double eyePx = Math.Sqrt(ex * ex + ey * ey);
+
+                        if (eyePx > 20)
+                            _autoFocalSamples.Add(zcm * eyePx / 8.9);
+
+                        if (_autoFocalSamples.Count >= 300)
+                        {
+                            double[] focals = _autoFocalSamples.ToArray();
+                            Array.Sort(focals);
+                            double focal = focals[focals.Length / 2];
+                            _autoFocalSamples.Clear();
+                            _autoFocalBatches++;
+
+                            if (focal < 300) focal = 300;
+                            if (focal > 900) focal = 900;
+
+                            // Suavizar la actualizacion (max +-5% por lote) para que la
+                            // escala X/Y no de saltos entre lotes.
+                            double maxStep = _focalPx * 0.05;
+                            if (focal > _focalPx + maxStep) focal = _focalPx + maxStep;
+                            if (focal < _focalPx - maxStep) focal = _focalPx - maxStep;
+
+                            bool changed = Math.Abs(focal - _focalPx) > 0.2;
+
+                            if (changed)
+                            {
+                                _focalPx = focal;
+                                pose.SetFocal(_focalPx);
+
+                                try
+                                {
+                                    string focalFile = AutoFocalPath();
+                                    if (focalFile != null)
+                                        File.WriteAllText(focalFile, _focalPx.ToString("F1", System.Globalization.CultureInfo.InvariantCulture));
+                                }
+                                catch
+                                {
+                                }
+                            }
+
+                            Console.WriteLine("Focal auto: lote " + _autoFocalBatches
+                                + " -> focal " + _focalPx.ToString("F1", System.Globalization.CultureInfo.InvariantCulture)
+                                + " px" + (changed ? " (actualizada)" : ""));
+                        }
+                    }
+
                     if (_depthDump != null)
                     {
                         _depthDump.WriteLine(string.Format(System.Globalization.CultureInfo.InvariantCulture,
@@ -1345,6 +1449,7 @@ namespace Simtrack.Kinect
 
                     if (zcm < 30) zcm = 30;
                     if (zcm > 250) zcm = 250;
+                    _lastDistanceCm = zcm;
 
                     // Entradas crudas al filtro (grados): yaw 2D y pitch/roll PnP.
                     double rawYaw = yaw, rawPitch = pitch, rawRoll = roll;
@@ -1467,14 +1572,14 @@ namespace Simtrack.Kinect
                     _lastProfText = prof;
 
                     string telemetry = string.Format(System.Globalization.CultureInfo.InvariantCulture,
-                        "fps={0};poses={1};acc={2};noface={3};err={4};gate={5};range={6};spike={7};det50={8:F2};det95={9:F2};lbf50={10:F2};lbf95={11:F2};pnp50={12:F2};pnp95={13:F3};filt50={14:F3};filt95={15:F3};age50={16:F2};age95={17:F2};mode={18}",
+                        "fps={0};poses={1};acc={2};noface={3};err={4};gate={5};range={6};spike={7};det50={8:F2};det95={9:F2};lbf50={10:F2};lbf95={11:F2};pnp50={12:F2};pnp95={13:F3};filt50={14:F3};filt95={15:F3};age50={16:F2};age95={17:F2};mode={18};dist={19:F0};focal={20:F0}",
                         frames, poses, poses, rejNoFace, rejErr, rejGate, rejRange, rejSpike,
                         Percentile(_statDetectMs, 0.5), Percentile(_statDetectMs, 0.95),
                         Percentile(_statLbfMs, 0.5), Percentile(_statLbfMs, 0.95),
                         Percentile(_statPnpMs, 0.5), Percentile(_statPnpMs, 0.95),
                         Percentile(_statFilterMs, 0.5), Percentile(_statFilterMs, 0.95),
                         Percentile(_statAgeMs, 0.5), Percentile(_statAgeMs, 0.95),
-                        isIr ? "IR" : "RGB");
+                        isIr ? "IR" : "RGB", _lastDistanceCm, _focalPx);
 
                     Console.WriteLine(string.Format("freenect frames={0} poses={1} modo={2} err={3:F1} prof={4} | {5}",
                         frames, poses, isIr ? "IR" : "RGB", lastErr, prof, telemetry));
@@ -1595,44 +1700,10 @@ namespace Simtrack.Kinect
         /// </summary>
         private static void CompensateTilt(double tiltDeg, ref double yaw, ref double pitch, ref double roll, ref double x, ref double y, ref double z)
         {
-            if (Math.Abs(tiltDeg) < 0.01)
-                return;
-
-            double t = tiltDeg * Math.PI / 180.0;
-            double ct = Math.Cos(t), st = Math.Sin(t);
-            double cy = Math.Cos(yaw), sy = Math.Sin(yaw);
-            double cp = Math.Cos(pitch), sp = Math.Sin(pitch);
-            double cr = Math.Cos(roll), sr = Math.Sin(roll);
-
-            // R = Ry(yaw) Rx(pitch) Rz(roll)
-            double r00 = cy * cr + sy * sp * sr;
-            double r01 = -cy * sr + sy * sp * cr;
-            double r02 = sy * cp;
-            double r10 = cp * sr;
-            double r11 = cp * cr;
-            double r12 = -sp;
-            double r20 = -sy * cr + cy * sp * sr;
-            double r21 = sy * sr + cy * sp * cr;
-            double r22 = cy * cp;
-
-            // Rw = Rx(t) * R
-            double w00 = r00, w01 = r01, w02 = r02;
-            double w10 = ct * r10 - st * r20;
-            double w11 = ct * r11 - st * r21;
-            double w12 = ct * r12 - st * r22;
-            double w20 = st * r10 + ct * r20;
-            double w21 = st * r11 + ct * r21;
-            double w22 = st * r12 + ct * r22;
-
-            yaw = Math.Atan2(-w20, Math.Sqrt(w21 * w21 + w22 * w22));
-            pitch = Math.Atan2(w21, w22);
-            roll = Math.Atan2(w10, w00);
-
-            // p_mundo = Rx(t) * p_camara
-            double ny = ct * y - st * z;
-            double nz = st * y + ct * z;
-            y = ny;
-            z = nz;
+            // Los angulos del host estan en GRADOS (el CompensateTilt antiguo los
+            // trataba como radianes) y la convencion es R = Rz(roll)*Ry(yaw)*Rx(pitch).
+            RotationMath.CompensateTiltDeg(tiltDeg, ref yaw, ref pitch, ref roll);
+            RotationMath.RotateTiltPositionDeg(tiltDeg, ref x, ref y, ref z);
         }
 
         private static void SendPoseAt(double x, double y, double z, double yaw, double pitch, double roll)

@@ -88,6 +88,46 @@ namespace Simtrack.Kinect
             Normalize(ref w, ref x, ref y, ref z);
         }
 
+        /// <summary>
+        /// Pasa una rotacion medida en la camara a la referencia de la pantalla
+        /// con el motor inclinado tiltDeg (positivo = camara hacia arriba):
+        /// R_mundo = Rx(tilt) * R_camara. Angulos en grados.
+        /// </summary>
+        public static void CompensateTiltDeg(double tiltDeg,
+            ref double yawDeg, ref double pitchDeg, ref double rollDeg)
+        {
+            if (Math.Abs(tiltDeg) < 0.01)
+                return;
+
+            double w, x, y, z;
+            FromEuler(yawDeg, pitchDeg, rollDeg, out w, out x, out y, out z);
+
+            double h = tiltDeg * Math.PI / 360.0;
+            double ct = Math.Cos(h), st = Math.Sin(h);
+
+            // q_tilt = Rx(tilt) = (ct, st, 0, 0); q_mundo = q_tilt * q
+            double aw = ct * w - st * x;
+            double ax = ct * x + st * w;
+            double ay = ct * y - st * z;
+            double az = ct * z + st * y;
+
+            ToEuler(aw, ax, ay, az, out yawDeg, out pitchDeg, out rollDeg);
+        }
+
+        /// <summary>p_mundo = Rx(tilt) * p_camara (cm), tilt en grados.</summary>
+        public static void RotateTiltPositionDeg(double tiltDeg, ref double x, ref double y, ref double z)
+        {
+            if (Math.Abs(tiltDeg) < 0.01)
+                return;
+
+            double t = tiltDeg * Math.PI / 180.0;
+            double ct = Math.Cos(t), st = Math.Sin(t);
+            double ny = ct * y - st * z;
+            double nz = st * y + ct * z;
+            y = ny;
+            z = nz;
+        }
+
         private static void Normalize(ref double w, ref double x, ref double y, ref double z)
         {
             double n = Math.Sqrt(w * w + x * x + y * y + z * z);

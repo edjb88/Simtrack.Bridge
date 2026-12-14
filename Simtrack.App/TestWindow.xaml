@@ -164,6 +164,7 @@
                         <Slider x:Name="FocalSlider" Minimum="400" Maximum="800" SmallChange="5" LargeChange="20" ValueChanged="FocalSlider_ValueChanged"/>
                         <TextBlock x:Name="FocalText" Grid.Column="1" VerticalAlignment="Center" Text="533"/>
                     </Grid>
+                    <CheckBox x:Name="FocalAutoCheck" Content="Focal automática (con la profundidad)" Margin="0,8,0,0" Click="FocalAutoCheck_Click"/>
                     <Button Content="REINICIAR KINECT (aplicar focal)" HorizontalAlignment="Left" Padding="12,7" Margin="0,8,0,0" Click="RestartKinectButton_Click"/>
 
                     <TextBlock Text="PERFILES POR JUEGO" FontSize="12" FontWeight="Bold" Foreground="#91A0B5" Margin="0,12,0,0"/>

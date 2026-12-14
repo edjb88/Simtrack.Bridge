@@ -30,6 +30,9 @@ public sealed class HostTelemetry
     public double AgeP50Ms { get; init; }
     public double AgeP95Ms { get; init; }
 
+    public double DistanceCm { get; init; }
+    public double FocalPx { get; init; }
+
     public string Mode { get; init; } = string.Empty;
 
     public DateTime ReceivedAt { get; init; } = DateTime.UtcNow;
@@ -42,6 +45,8 @@ public sealed class HostTelemetry
         double fps = 0, poses = 0, acc = 0, noface = 0, err = 0, gate = 0, range = 0, spike = 0;
         double det50 = 0, det95 = 0, lbf50 = 0, lbf95 = 0, pnp50 = 0, pnp95 = 0;
         double filt50 = 0, filt95 = 0, age50 = 0, age95 = 0;
+        double dist = 0;
+        double focal = 0;
         string mode = string.Empty;
         int known = 0;
 
@@ -75,6 +80,8 @@ public sealed class HostTelemetry
                 case "filt95": if (TryNumber(value, out number)) { filt95 = number; known++; } break;
                 case "age50": if (TryNumber(value, out number)) { age50 = number; known++; } break;
                 case "age95": if (TryNumber(value, out number)) { age95 = number; known++; } break;
+                case "dist": if (TryNumber(value, out number)) { dist = number; known++; } break;
+                case "focal": if (TryNumber(value, out number)) { focal = number; known++; } break;
                 case "mode": mode = value; known++; break;
             }
         }
@@ -102,6 +109,8 @@ public sealed class HostTelemetry
             FilterP95Ms = filt95,
             AgeP50Ms = age50,
             AgeP95Ms = age95,
+            DistanceCm = dist,
+            FocalPx = focal,
             Mode = mode
         };
     }
