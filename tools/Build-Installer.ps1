@@ -70,7 +70,6 @@ $kinectBin = Join-Path $root 'Simtrack.Kinect\bin'
 
 foreach ($file in Get-ChildItem $kinectBin -File) {
     if ($file.Extension -eq '.pdb') { continue }
-    if ($file.Name -in @('TestRgb.exe', 'MiniTest.exe', 'ProbeIr.exe', 'ProbeTex.exe', 't.exe', 't2.exe', 't3.exe', 't4.exe', 'test.exe', 'Dumper.exe', 'TestGray.exe', 'HaarTest.exe', 'DumpProcessed.exe', 'ProbeIr.exe', 'ProbeTex.exe', 'FreenectTest.exe', 'FreenectTest2.exe', 'FreenectTest3.exe', 'FreenectCapture.exe', 'LibusbTest.exe', 'ColorDump.exe', 'NearTest.exe', 'TestYuNet.exe', 'SkelTest.exe', 'ProbeStreams.exe')) { continue }
     Copy-Item $file.FullName $payload -Force
 }
 
@@ -79,27 +78,6 @@ $kinectManaged = 'C:\Program Files\Microsoft SDKs\Kinect\v1.8\Assemblies\Microso
 if (Test-Path $kinectManaged) {
     Copy-Item $kinectManaged $payload -Force
 }
-
-Write-Host 'Copiando scripts y documentacion' -ForegroundColor Cyan
-Copy-Item (Join-Path $root 'tools\Allow-Firewall.ps1') (Join-Path $payload 'Allow-Firewall.ps1') -Force
-Copy-Item (Join-Path $root 'tools\Diagnose-Network.ps1') (Join-Path $payload 'Diagnostico-Red.ps1') -Force
-
-$firewallCmd = @'
-@echo off
-powershell -NoProfile -Command "Start-Process powershell -Verb RunAs -ArgumentList '-NoProfile -ExecutionPolicy Bypass -File \"%~dp0Allow-Firewall.ps1\"'"
-pause
-'@
-Set-Content -Path (Join-Path $payload 'Permitir-Firewall.cmd') -Value $firewallCmd -Encoding ASCII
-
-$diagCmd = @'
-@echo off
-powershell -NoProfile -Command "Start-Process powershell -Verb RunAs -ArgumentList '-NoProfile -ExecutionPolicy Bypass -File \"%~dp0Diagnostico-Red.ps1\"'"
-echo Cuando termine, el resultado estara en diagnostico.txt (en esta carpeta).
-pause
-'@
-Set-Content -Path (Join-Path $payload 'Diagnostico.cmd') -Value $diagCmd -Encoding ASCII
-
-$hasKinectRuntime = $false
 
 if (-not $SkipKinectRuntime -and (Test-Path $prereqSource)) {
     Write-Host 'Incluyendo Kinect Runtime v1.8 (drivers + runtime oficial)' -ForegroundColor Cyan
@@ -121,7 +99,6 @@ Que es
 Instalacion
   El instalador copia todo lo necesario y:
    - crea los accesos directos,
-   - abre los puertos UDP en el firewall de Windows,
    - registra el puente TrackIR/NPClient en Windows (HKCU y HKLM) para que
      cualquier juego que use el protocolo TrackIR lo detecte sin tocar el juego.
      Las DLL del puente estan en la carpeta TrackIR de la instalacion.
@@ -143,8 +120,9 @@ Ajustes
   Registros de diagnostico: %LocalAppData%\Simtrack\kinect.log
 
 Red
-  - Puertos: 4246 (Kinect), 4247 (tracker externo tipo OpenTrack).
-  - Si algo no conecta: Diagnostico.cmd (menu Inicio > Simtrack Bridge).
+  - Puertos: 4246 (Kinect), 4247 (tracker externo tipo OpenTrack), ambos en
+    loopback; no hace falta abrir nada en el firewall.
+  - Diagnostico: boton DIAGNOSTICO de la app (semaforos y rutas).
 "@
 Set-Content -Path (Join-Path $payload 'LEEME.txt') -Value $leeme -Encoding UTF8
 
@@ -203,18 +181,12 @@ Root: HKCU; Subkey: "SOFTWARE\NaturalPoint\NATURALPOINT\NPClient Location"; Valu
 
 [Icons]
 Name: "{group}\Simtrack Bridge"; Filename: "{app}\Simtrack.App.exe"
-Name: "{group}\Permitir firewall"; Filename: "{app}\Permitir-Firewall.cmd"
-Name: "{group}\Diagnostico de red"; Filename: "{app}\Diagnostico.cmd"
 Name: "{group}\Leeme"; Filename: "{app}\LEEME.txt"
 Name: "{autodesktop}\Simtrack Bridge"; Filename: "{app}\Simtrack.App.exe"; Tasks: desktopicon
 
 [Run]
-Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\Allow-Firewall.ps1"""; StatusMsg: "Abriendo los puertos en el firewall..."; Flags: runhidden waituntilterminated
 $runKinect
 Filename: "{app}\Simtrack.App.exe"; Description: "Iniciar Simtrack Bridge"; Flags: nowait postinstall skipifsilent
-
-[UninstallRun]
-Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -Command ""Get-NetFirewallRule | Where-Object DisplayName -like 'Simtrack Bridge*' | Remove-NetFirewallRule"""; Flags: runhidden; RunOnceId: "DelFw"
 
 [Code]
 procedure KillRunningApps;

@@ -1,25 +1,35 @@
 # Simtrack Bridge (Windows)
 
-> Problemas abiertos, limitaciones del hardware y cosas que ya se intentaron y
-> no funcionaron: [PROBLEMAS.md](PROBLEMAS.md). Si quieres ayudar, ahí están
-> las tareas concretas.
+> Estado frente a la lista de mejoras y pendientes conocidos:
+> [CAMBIOS.md](CAMBIOS.md). Mediciones, tablas de pruebas y método de medida:
+> [PRUEBAS.md](PRUEBAS.md).
 
 ## Estado actual (1.3.1)
 
 - **Captura por libfreenect** (driver libusbK en la cámara): RGB e infrarrojos
   conmutables + profundidad en mm, todo a la vez por el mismo USB.
-- **Detección híbrida**: YuNet sobre RGB (medido 24-29 fps) e IR con Haar+LBF cuando
-  el brillo cae (medido 6-8 fps), con ROI de profundidad y filtro de ruido temporal.
-- **Calibración guiada** sin fase de motor del SDK.
-- **Z por tamaño de cara** (pinhole `533·13 / ancho_malla`), validada con la
-  profundidad solo si coincide a ±40 cm: ~125 cm estables en las pruebas.
-- **Pitch geométrico** por proporciones ojos-mentón/nariz, independiente de
-  `solvePnP` (con 6 puntos y focal fija confundía cabeceo con traslación:
-  13° medidos frente a 90° reales).
-- **Guardas de pose**: profundidad solo 400-2000 mm, rechazo de yaw > 85°,
-  pitch > 60° y roll > 60°, Z acotada 30-250 cm y suavizado α = 0,35.
-- **Instalador 1.3.1** (la versión sale del `.csproj` de la app) con `freenect.dll`, `libusb-1.0.dll`, YuNet, OpenCV,
-  modelos Haar/LBF y el runtime de Kinect opcional.
+- **Detección**: YuNet (red neuronal) + LBF (68 puntos) en RGB, a los ~30 fps
+  reales del sensor; Haar + LBF en IR (luz baja), con ROI de profundidad. El
+  host procesa solo frames nuevos.
+- **Rotación**: yaw por geometría 2D de la malla (centros de ojos, boca y nariz
+  promediados); pitch y roll por `solvePnP` (ZYX). Focal configurable
+  (`FocalPx`, `--focal=`); compensación del ángulo del motor (`Rx(t)`).
+- **Traslación**: X/Y desde el centro de la malla; Z por profundidad con caída a
+  tamaño de cara.
+- **Guardas**: rangos de pose, sincronía vídeo/profundidad (≤80 ms), rechazo de
+  picos, *reacquisition gate* y validación de malla.
+- **Suavizado**: One Euro en el host; en la app suavizado, curvas, zona muerta,
+  predicción, perfiles y hotkey F12. Cada pose lleva calidad y confianza por eje
+  (paquete de 96 B).
+- **Instalador 1.3.1** (la versión sale del `.csproj` de la app) con
+  `freenect.dll`, `libusb-1.0.dll`, YuNet, OpenCV, modelos Haar/LBF y el runtime
+  de Kinect opcional.
+
+## Capturas
+
+| Vista de cámara con malla facial (PROBAR → VER CÁMARA) | Diagnóstico con semáforos |
+| --- | --- |
+| ![Vista de cámara con malla facial](docs/preview-malla.jpg) | ![Ventana de diagnóstico](docs/diagnostico.png) |
 
 ### Requisito de driver (importante)
 
@@ -58,14 +68,14 @@ incluye **todo**:
 - la app self-contained (no hace falta instalar .NET),
 - el puente del Kinect con **OpenCvSharp** y sus DLLs nativas,
 - los modelos **Haar** y **LBF** de la cara,
-- scripts de firewall y diagnostico,
 - el puente **NPClient / TrackIR** (`TrackIR\NPClient64.dll` para 64 bits y
   `NPClient.dll` para 32 bits),
 - el **Kinect Runtime v1.8 oficial** (drivers + runtime) como componente
   opcional, para no tener que instalar el SDK a parte.
 
-El instalador copia a `Program Files`, crea accesos directos, **abre los
-puertos UDP en el firewall**, registra el desinstalador y ofrece lanzar la app.
+El instalador copia a `Program Files`, crea accesos directos, registra el
+desinstalador y ofrece lanzar la app. No crea reglas de firewall: los receptores
+internos escuchan en loopback.
 
 ## Modos del Kinect
 
@@ -103,22 +113,12 @@ Detalles del modo IR:
 1. `NuiCreateSensorByIndex` + vtable de `INuiSensor` (ver `NativeIr.cs`).
 2. `NuiInitialize(0x2)` y `NuiImageStreamOpen(5 /*COLOR_INFRARED*/, 2 /*640x480*/)`.
 3. `NuiImageStreamGetNextFrame` y `INuiFrameTexture::LockRect` (slot **5** de la
-   vtable, comprobado con `ProbeTex`) para leer los 640x480 a 16 bits.
+   vtable, comprobado en el desarrollo) para leer los 640x480 a 16 bits.
 
-Herramientas de diagnostico del sensor: `ProbeIr.exe` (barrido de flags/tipos) y
-`ProbeTex.exe` (mapeo de la vtable de la textura).
+Diagnóstico para el usuario: botón **DIAGNÓSTICO** de la app (semáforos de
+sensor, driver, detección, profundidad, salida y registro TrackIR).
 
-## Firewall
-
-El instalador crea las reglas. Para hacerlo a mano (PowerShell administrador):
-
-```powershell
-powershell -ExecutionPolicy Bypass -File .\tools\Allow-Firewall.ps1
-```
-
-Solo hace falta regla para UDP **4247** (tracker externo; el receptor escucha en 127.0.0.1, así que solo importa si el emisor corre en otro PC y se cambia el bind). **4246** (Kinect) y **4248** (motor) son loopback y no necesitan regla.
-
-'## Modo libfreenect (RGB + profundidad simultáneos)
+## Modo libfreenect (RGB + profundidad simultáneos)
 
 Con el driver **libusbK** instalado en la cámara (Zadig), el puente puede usar
 `libfreenect` en lugar del SDK de Microsoft:
@@ -148,6 +148,18 @@ software del controlador" → Acción → Buscar cambios de hardware.
   bandera (S_OK) incluso en el sensor de Xbox, pero **el flujo de profundidad
   deja de entregar fotogramas**. Es decir, el sensor no soporta near mode y
   el FaceTracker en rango cercano no es posible con este hardware.
+
+## Calibración
+
+- **AJUSTES → INICIAR CALIBRACIÓN**: sigue los movimientos guiados (yaw, pitch y
+  roll); la app ajusta ganancias e inversiones y guarda los ajustes al terminar.
+  Con libfreenect se salta la fase de motor del SDK.
+- **Recentrar**: botón RECENTRAR o **F12** desde cualquier ventana. El offset se
+  promedia ~0,5 s y se aplica con un fundido de 250 ms.
+- **Ajuste fino** (abajo, en PROBAR): ganancias, curvas, zona muerta, predicción,
+  inversiones, focal y unidades del tracker externo.
+- **Motor**: AJUSTES → CÁMARA (KINECT) SUBIR/BAJAR; el ángulo se lee del sensor
+  y su inclinación se compensa en la pose.
 
 ## Ajuste fino sin juego (ventana PROBAR)
 
@@ -342,9 +354,22 @@ mientras el puente está en marcha.
 | `tools/Build-Installer.ps1` | Genera el instalador Inno Setup |
 | `tools/RawNoise.ps1` | Ruido de alta frecuencia de la pose cruda (`--rawlog`) |
 | `tools/Analyze-Poses.ps1` | Métricas offline de `poses.csv` (tasa, temblor, intervalos entre poses) |
-| `tools/Diagnose-Network.ps1` | Diagnóstico de puertos, registro y log |
-| `tools/Allow-Firewall.ps1` | Abre solo UDP 4247 en el firewall |
 | `tools/NPClientShim/` | Fuente y notas de compilación de las DLL NPClient |
+
+## Referencias
+
+- **opentrack** — filtros (One Euro, curvas, deadzone), cliente TrackIR y
+  formato UDP: <https://github.com/opentrack/opentrack>
+- **KINECT2TIR** — Kinect v1 → TrackIR/NPClient y perfiles:
+  <https://github.com/Joseris/KINECT2TIR>
+- **FaceTrackNoIR** (fork de kineticgar):
+  <https://github.com/kineticgar/facetracknoir>
+- **KerbTrack** — lector de FreeTrack/TrackIR como referencia del lado del
+  juego: <https://github.com/pizzaoverhead/KerbTrack>
+- **head-tracking-rs** — cliente NPClient/UDP de referencia:
+  <https://docs.rs/head-tracking-rs>
+- **Linuxtrack** — implementa el mismo puente NPClient en Wine.
+- OpenCV `solvePnP` (IPPE, SQPnP) — sobre el problema de PnP con pocos puntos.
 
 ## Licencia
 
