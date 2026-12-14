@@ -659,12 +659,43 @@ no de convencion ni de focal. Hallazgo: el GT Yaw coincide con el **yaw 2D** de
 la salida (MAE 5,9) y no con el yaw del PnP (MAE 18,0), coherente con que la
 salida de produccion use yaw 2D (seccion 16). Roll es el eje mas preciso (2,4).
 
+**Corrida completa UPNA (120 videos, 36.000 frames, 14-12-2026).** Ejecucion del
+banco entero (`--dataset upna <raiz>` sin `--sequences`): 120/120 secuencias,
+36.000 frames intentados, **35.998 detectados (100,0 %)**, solo 2 frames perdidos.
+Cifra representativa del banco completo (grados):
+
+| Eje | MAE | Sesgo | RMSE |
+| --- | --- | --- | --- |
+| yaw 2D (salida) | 3,31 | -1,32 | 4,81 |
+| pitch (salida) | 4,86 | -1,75 | 6,31 |
+| roll (salida) | 2,00 | +0,81 | 3,24 |
+| yaw PnP (diagnostico) | 15,82 | -4,16 | 17,88 |
+
+(totales de las 120 secuencias; 35.998 frames con GT). Los sesgos globales siguen
+siendo pequenos (~1-2 grados): la convencion natural queda validada **a escala del
+banco completo**, sin intercambio de ejes ni signos. Sale mejor que la muestra de 3
+secuencias de alta rotacion (yaw 5,89) porque la mayoria de UPNA tiene movimiento
+moderado. CSV crudo por frame: `multi_eval_upna_full.csv` (4,6 MB, ignorado por
+git, queda local).
+
 **Reproduce:**
 1. `powershell -File tools/Get-Deps.ps1` (modelos YuNet/Haar/LBF)
 2. `powershell -File tools/Build-MultiEval.ps1`
 3. `.\Simtrack.Kinect\bin\MultiEval.exe --selftest`
 4. `.\Simtrack.Kinect\bin\MultiEval.exe --dataset upna <raiz_UPNA> --sequences User_10/user_10_video_05 --out upna.csv`
 
-Pendiente: adaptadores de Pandora y DAD-3DHeads; ejecucion del banco completo
-(120 videos UPNA) para una cifra representativa (esta seccion usa una muestra
-acotada por secuencias).
+**Estado del banco y problemas (14-12-2026).**
+- **UPNA**: hecho. Evaluador + adaptador + corrida completa (cifra representativa
+  arriba). Solo quedaria, para mas exactitud, inyectar el pp/distorsion reales de
+  UPNA; hoy `RgbHeadPose` no los admite (asume pp=centro y distorsion 0).
+- **Pandora** (~200 GB): en descarga (por cuenta del usuario), aun sin carpeta
+  local visible. Adaptador pendiente hasta disponer de los datos.
+- **DAD-3DHeads** (~39,8 GB, HF `t-martyniuk/DAD-3DHeadsDataset`): **bloqueado por
+  acceso gated**; exige solicitud con email institucional + aceptacion de terminos,
+  no es descargable sin el. Ademas es un dataset de **alineamiento denso 3D (malla
+  FLAME, 5023 vertices)**: la pose es un subproducto (matriz de rotacion 3x3,
+  metrica ||I - R_pred*R_GT^T||_F) y la profundidad absoluta se declara poco
+  fiable, por lo que encaja flojo en la metrica de pose 6-DOF.
+- **Biwi** (legacy): enlace de descarga muerto (seccion 0); el email al autor
+  (Fanelli) esta en pausa, sin respuesta.
+- **AFLW2000-3D, ICT-3DHP, SASE**: descartados por descargas muertas.
