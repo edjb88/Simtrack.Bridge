@@ -85,11 +85,16 @@ jobs:
             echo "::error::No se encontraron exports NP* en ${{ matrix.output }} o en la referencia"
             exit 1
           fi
-          if ! diff -u ref.exports built.exports; then
+          # diffutils no viene en el MSYS2 minimo: se comparan las listas con bash/grep.
+          if [ "$(cat ref.exports)" != "$(cat built.exports)" ]; then
             echo "::error::Los exports NP* de ${{ matrix.output }} no coinciden con la referencia"
+            echo "Solo en la referencia:"
+            grep -vxF -f built.exports ref.exports || true
+            echo "Solo en la compilada:"
+            grep -vxF -f ref.exports built.exports || true
             exit 1
           fi
-          echo "Exports NP* identicos"
+          echo "Exports NP* identicos ($(wc -l < built.exports) funciones)"
       - uses: actions/upload-artifact@v4
         with:
           name: npclient-${{ matrix.output }}
