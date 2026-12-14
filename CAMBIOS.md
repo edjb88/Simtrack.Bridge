@@ -26,7 +26,7 @@ Hecho = implementado y compilado; probado cuando se indica.
 | 4.7 Modelo de landmarks ONNX | **Evaluado, no adoptado**: modelo de 68 puntos de yinguobing (28 MB) frente a LBF; OCV DNN 4.9 lo ejecuta, pero el ruido no mejora (peor en IR), los puntos difieren ~20 % y la licencia y el tamano no compensan. Se mantiene LBF; quedan `--dump-frames` (host) y `tools/Evaluate-OnnxLandmarks.py` para futuras pruebas. |
 | 4.8 Robustez de sesión larga (soak test) | **Hecho**: logs con rotación (`kinect.log` 2 MB, `latency.log` 1 MB, `poses.csv` 10 MB también en caliente), watchdog reinicia el host si se cierra o deja de mandar telemetría (>10 s, espera 60 s, recentrado), y `tools/Test-Soak.ps1` para medir memoria/handles/rotaciones; mediciones en PRUEBAS. |
 | 5.1 Asistente de primer arranque | **Hecho**: asistente de 5 pasos (sensor/Zadig, colocación con distancia, prueba de ejes con inversiones y recentrado, TrackIR y resumen) con estado en vivo; se abre al crear los ajustes por primera vez (`wizard.pending`) y se relanza desde AJUSTES → ABRIR ASISTENTE; verificado con UI Automation. |
-| 5.2 Dos niveles de ajustes y presets | Pendiente. |
+| 5.2 Dos niveles de ajustes y presets | **Hecho**: PROBAR con nivel basico (presets, ganancias, suavizado, invertir, perfiles) y avanzado colapsable (focal, curvas, zona muerta, prediccion, confianza minima, tracker externo, UDP) recordado en `AdvancedMode`; `PresetLibrary` con Suave/Equilibrado/Ágil/Simracing y tests; verificado con UI Automation. |
 
 ## Rescatado de los documentos retirados
 

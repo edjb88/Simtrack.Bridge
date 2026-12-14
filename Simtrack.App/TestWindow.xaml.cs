@@ -60,6 +60,8 @@ public partial class TestWindow : Window
         PredictionSlider.Value = Clamp(s.PredictionMs, 0.0, 120.0);
         FocalSlider.Value = Clamp(s.FocalPx, 400.0, 800.0);
         FocalAutoCheck.IsChecked = s.FocalAuto;
+        AdvancedCheck.IsChecked = s.AdvancedMode;
+        AdvancedPanel.Visibility = s.AdvancedMode ? Visibility.Visible : Visibility.Collapsed;
         MinQualitySlider.Value = Clamp(s.MinQuality * 100.0, 0.0, 100.0);
         UdpOutputCheck.IsChecked = s.UdpOutputEnabled;
         UdpPortBox.Text = s.UdpOutputPort.ToString();
@@ -206,6 +208,30 @@ public partial class TestWindow : Window
         _bridge.ApplySettingsLive();
         FocalText.Text = FocalSlider.Value.ToString("F0");
         StatusText.Text = "Focal guardada; pulsa REINICIAR KINECT para aplicarla.";
+    }
+
+    private void PresetSoothing_Click(object sender, RoutedEventArgs e) => ApplyPreset(PresetKind.Suave, "Suave");
+    private void PresetBalanced_Click(object sender, RoutedEventArgs e) => ApplyPreset(PresetKind.Equilibrado, "Equilibrado");
+    private void PresetAgile_Click(object sender, RoutedEventArgs e) => ApplyPreset(PresetKind.Agil, "Ágil");
+    private void PresetSimracing_Click(object sender, RoutedEventArgs e) => ApplyPreset(PresetKind.Simracing, "Simracing");
+
+    private void ApplyPreset(PresetKind kind, string label)
+    {
+        PresetLibrary.Apply(_bridge.Settings, kind);
+        _bridge.ApplySettings();
+        LoadFromSettings();
+        StatusText.Text = $"Preset {label} aplicado y guardado (los perfiles no cambian).";
+    }
+
+    private void AdvancedCheck_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_loading)
+            return;
+
+        bool on = AdvancedCheck.IsChecked == true;
+        _bridge.Settings.AdvancedMode = on;
+        AdvancedPanel.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
+        _bridge.ApplySettingsLive();
     }
 
     private void FocalAutoCheck_Click(object sender, RoutedEventArgs e)
