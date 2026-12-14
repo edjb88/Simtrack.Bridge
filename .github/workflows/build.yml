@@ -63,6 +63,30 @@ jobs:
         run: |
           gcc -shared -O2 -Wall -o ${{ matrix.output }} tools/NPClientShim/npclient_shim.c ${{ matrix.flags }}
           file ${{ matrix.output }}
+      # La DLL que sirve el instalador (Simtrack.App/TrackIR) debe exportar
+      # exactamente las mismas funciones NP* que la recien compilada.
+      - name: Comparar exports NP* con la referencia
+        shell: msys2 {0}
+        run: |
+          set -euo pipefail
+          extract() {
+            objdump -p "$1" | tr -d '\r' | grep -E '^[[:space:]]*\[[[:space:]]*[0-9]+\][[:space:]]+NP' | sed -E 's/^[[:space:]]*\[[[:space:]]*[0-9]+\][[:space:]]+//' | sort -u
+          }
+          extract "${{ matrix.output }}" > built.exports
+          extract "Simtrack.App/TrackIR/${{ matrix.output }}" > ref.exports
+          echo "Exports compilados (${{ matrix.output }}):"
+          cat built.exports
+          echo "Exports de referencia (Simtrack.App/TrackIR/${{ matrix.output }}):"
+          cat ref.exports
+          if [ ! -s built.exports ]; then
+            echo "::error::No se encontraron exports NP* en ${{ matrix.output }}"
+            exit 1
+          fi
+          if ! diff -u ref.exports built.exports; then
+            echo "::error::Los exports NP* de ${{ matrix.output }} no coinciden con la referencia"
+            exit 1
+          fi
+          echo "Exports NP* identicos"
       - uses: actions/upload-artifact@v4
         with:
           name: npclient-${{ matrix.output }}

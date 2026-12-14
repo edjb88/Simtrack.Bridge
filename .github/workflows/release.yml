@@ -4,9 +4,11 @@ on:
   workflow_dispatch:
     inputs:
       make_release:
-        description: "Crear/actualizar un borrador de release v<version> con las DLL NPClient"
+        description: "Crear/actualizar un borrador de release v<version> con las DLL NPClient y el instalador"
         type: boolean
         default: false
+  push:
+    tags: ['v*']
 
 permissions:
   contents: write
@@ -57,16 +59,49 @@ jobs:
           path: ${{ matrix.output }}
           if-no-files-found: error
 
+  # Instalador reproducible: app + host (con freenect/libusb vendorizados) +
+  # Inno Setup. Se adjunta al borrador junto con SHA256SUMS.txt.
+  installer:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Dependencias del host (OpenCV, modelos y freenect/libusb vendorizados)
+        shell: pwsh
+        run: ./tools/Get-Deps.ps1
+      - name: Compilar host
+        shell: pwsh
+        run: ./tools/Build-Kinect.ps1
+      - name: Instalar Inno Setup
+        shell: pwsh
+        run: choco install innosetup --no-progress -y
+      - name: Generar instalador
+        shell: pwsh
+        run: |
+          $candidates = @(Get-ChildItem 'C:\Program Files (x86)\Inno Setup*\ISCC.exe' -ErrorAction SilentlyContinue) + @(Get-ChildItem 'C:\Program Files\Inno Setup*\ISCC.exe' -ErrorAction SilentlyContinue)
+          if ($candidates.Count -eq 0) { throw 'No se encontro ISCC.exe tras instalar Inno Setup' }
+          ./tools/Build-Installer.ps1 -Iscc $candidates[0].FullName
+          Get-Content dist/SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: installer
+          path: |
+            dist/SimtrackBridge-*-Setup.exe
+            dist/SHA256SUMS.txt
+          if-no-files-found: error
+
   draft-release:
-    if: ${{ inputs.make_release }}
-    needs: [app, shim]
+    if: ${{ github.event_name == 'push' || inputs.make_release }}
+    needs: [app, shim, installer]
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
           path: artifacts
-      - name: Borrador de release con las DLL NPClient
+      - name: Borrador de release con DLL NPClient, instalador y SHA256
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
@@ -77,18 +112,29 @@ jobs:
           $tag = "v$version"
           $files = @(Get-ChildItem artifacts -Recurse -File -Filter *.dll | ForEach-Object { $_.FullName })
           if ($files.Count -lt 2) { throw 'Faltan las DLL NPClient en los artefactos' }
+          $setup = @(Get-ChildItem artifacts -Recurse -File -Filter "SimtrackBridge-$version-Setup.exe" | ForEach-Object { $_.FullName })
+          $sums = @(Get-ChildItem artifacts -Recurse -File -Filter 'SHA256SUMS.txt' | ForEach-Object { $_.FullName })
+          if ($setup.Count -lt 1 -or $sums.Count -lt 1) { throw 'Faltan el instalador o SHA256SUMS.txt en los artefactos' }
+          $hashLine = (Get-Content $sums[0] -Raw).Trim()
 
-          $notes = @"
-          Simtrack Bridge $version
-
-          Borrador creado por release.yml (app + tests + shim 64/32). El instalador
-          se genera en local con tools\Build-Installer.ps1; adjuntalo a este borrador
-          con su SHA256 anadido a las notas.
-
-          Cambios: ver CAMBIOS.md. Mediciones: PRUEBAS.md.
-          "@
           $notesPath = Join-Path $env:RUNNER_TEMP 'notes.md'
-          $notes | Out-File -Encoding utf8 $notesPath
+          if (Test-Path RELEASE_NOTES.md) {
+            $body = Get-Content RELEASE_NOTES.md -Raw -Encoding UTF8
+          } else {
+            $body = "Simtrack Bridge $version"
+          }
+          $body += @"
+
+          ---
+
+          ## Instalador
+
+          - Archivo: SimtrackBridge-$version-Setup.exe (Windows x64).
+          - SHA256: $hashLine
+          - Generado en CI por .github/workflows/release.yml (app + tests + shim 64/32 + instalador; payload validado).
+          - Cambios: CAMBIOS.md. Mediciones: PRUEBAS.md.
+          "@
+          $body | Out-File -Encoding utf8 $notesPath
 
           gh release view $tag *> $null
           if ($LASTEXITCODE -ne 0) {
@@ -96,7 +142,10 @@ jobs:
             if ($LASTEXITCODE -ne 0) { throw 'No se pudo crear el borrador de release' }
           }
 
-          foreach ($f in $files) {
+          foreach ($f in @($files) + @($setup) + @($sums)) {
             gh release upload $tag $f --clobber
             if ($LASTEXITCODE -ne 0) { throw "No se pudo subir $f" }
           }
+
+          gh release edit $tag --notes-file $notesPath
+          if ($LASTEXITCODE -ne 0) { throw 'No se pudieron actualizar las notas de la release' }

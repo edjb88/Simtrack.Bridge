@@ -263,8 +263,9 @@ la app escribe tambien esa memoria a ~220 Hz.
 
 Requisitos:
 - .NET SDK 10 para la app.
-- `freenect.dll` y `libusb-1.0.dll` en `Simtrack.Kinect\deps\lib` (compiladas desde
-  OpenKinect/libfreenect; se pueden copiar de una instalacion que ya funcione).
+- `tools/Get-Deps.ps1` copia a `Simtrack.Kinect\deps\lib` OpenCV, los modelos y
+  los binarios nativos vendorizados `freenect.dll` y `libusb-1.0.dll`
+  (`Simtrack.Kinect\vendor`, con sus licencias).
 
 ```powershell
 # 1. dependencias del puente (OpenCV, modelos, System.*)
@@ -280,8 +281,13 @@ El puente NPClient (DLL de 64 y 32 bits) se compila con MSYS2: ver
 
 `Simtrack.Kinect\Simtrack.Kinect.csproj` permite abrir/compilar el host desde
 Visual Studio con `deps\lib` poblado; no entra en la solución, pero la CI
-compila el host con `Build-Kinect.ps1` en el job `host` (sin `freenect.dll`/
-`libusb`, que no se descargan). Tests: `dotnet run --project Simtrack.Tests`.
+compila el host con `Build-Kinect.ps1` en el job `host`. Tests:
+`dotnet run --project Simtrack.Tests`.
+
+CI (`.github/workflows/build.yml`): `app` (build + tests), `host` (host con
+csc) y `shim` (NPClient 64/32; tras compilar compara con `objdump -p` que los
+exports `NP*` coincidan exactamente con los de `Simtrack.App/TrackIR/`, y falla
+si difieren).
 
 
 ## Calidad y frecuencia real
@@ -322,9 +328,9 @@ El botón **DIAGNÓSTICO** abre una ventana con semáforos para puente/sensor,
 driver libusbK (leído del log del host), detección de cara, profundidad/USB,
 salida FreeTrack y registro TrackIR/NPClient, con botones para abrir el
 Administrador de dispositivos, la carpeta de datos, copiar el resumen y
-recomprobar. En el primer arranque (sin ajustes) se abre sola para guiar la
-puesta en marcha. El log del host se escribe compartido para poder leerlo
-mientras el puente está en marcha.
+recomprobar. En el primer arranque se abre el ASISTENTE (sensor, colocación,
+prueba, TrackIR y resumen). El log del host se escribe compartido para poder
+leerlo mientras el puente está en marcha.
 
 
 ## Herramientas
@@ -346,12 +352,16 @@ mientras el puente está en marcha.
 
 ## Releases
 
-- `.github/workflows/release.yml` (`workflow_dispatch`): compila app + tests y el
-  shim NPClient 64/32. Con `make_release=true` crea o actualiza un **borrador de
-  release** `v<versión>` y le adjunta `NPClient64.dll` y `NPClient.dll`.
-- El instalador se sigue generando en local con `tools\Build-Installer.ps1`
-  (necesita `freenect.dll`/`libusb-1.0.dll` e Inno Setup) y se adjunta al
-  borrador; el SHA256 va en las notas de la release.
+- `.github/workflows/release.yml` (`workflow_dispatch` o push de un tag `v*`):
+  compila app + tests, módulos NPClient 64/32 e **instalador** (job `installer`:
+  `Get-Deps` + `Build-Kinect` + Inno Setup por Chocolatey + `Build-Installer`,
+  que genera `dist/SHA256SUMS.txt`). Con `make_release=true` (o en push de tag)
+  crea o actualiza un **borrador de release** `v<versión>` y le adjunta
+  `NPClient64.dll`, `NPClient.dll`, `SimtrackBridge-<versión>-Setup.exe` y
+  `SHA256SUMS.txt`; las notas (`RELEASE_NOTES.md` + SHA256) se reescriben con el
+  hash del instalador generado.
+- En local: `tools\Build-Installer.ps1` (Inno Setup + deps vendorizadas) genera
+  el instalador y `dist/SHA256SUMS.txt`; mismo resultado que el job de CI.
 
 ## Referencias
 

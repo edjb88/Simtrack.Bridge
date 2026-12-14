@@ -392,3 +392,33 @@ Automation: el bloque avanzado no esta al abrir; al marcar la casilla aparecen
 "CURVA DE RESPUESTA", "CAMARA - FOCAL (px)" y "SALIDA UDP"; al desmarcarla se
 ocultan. SUAVE aplica y guarda 0,35/0,45 (textos `0,35`/`0,45` en la UI y en
 `simtrack.settings.json`); EQUILIBRADO vuelve a 0,15/0,25 y guarda.
+
+## 14. CI de exports NPClient, binarios vendorizados e instalador en CI (auditoria 2)
+
+**Exports NPClient (1.6).** El job `shim` de `build.yml` anade, tras compilar
+cada DLL, un paso msys2 que extrae con `objdump -p` los nombres `NP*` de los
+exports (ordenados y unicos) de la DLL compilada y de
+`Simtrack.App/TrackIR/<misma DLL>`, imprime ambas listas y hace `diff -u`; el
+paso falla si no hay exports o si las listas difieren. Se esperan 13 funciones
+(`NP_GetData`, `NP_GetDataEX`, `NP_GetSignature`, `NP_QueryVersion`,
+`NP_ReCenter`, `NP_RegisterProgramProfileID`, `NP_RegisterWindowHandle`,
+`NP_RequestData`, `NP_StartCursor`, `NP_StartDataTransmission`,
+`NP_StopCursor`, `NP_StopDataTransmission`, `NP_UnregisterWindowHandle`).
+
+**Binarios vendorizados.** `Simtrack.Kinect/vendor/` incluye `freenect.dll`
+(compilado de libfreenect; Apache-2.0/GPL-2.0), `libusb-1.0.dll` (libusb 1.0.30;
+LGPL-2.1) y sus textos de licencia. `tools/Get-Deps.ps1` los copia a
+`deps/lib` si faltan; con eso un clon limpio (y la CI) compila el host y el
+instalador sin pasos manuales. `LICENSE` y `vendor/README.md` lo documentan.
+
+**Instalador en CI.** `release.yml` anade el job `installer` (Get-Deps +
+Build-Kinect + Inno Setup por Chocolatey + `Build-Installer.ps1`, que deja
+`dist/SHA256SUMS.txt`) y lo sube como artefacto. `draft-release` (needs app,
+shim, installer) adjunta al borrador `NPClient.dll`, `NPClient64.dll`, el
+instalador y `SHA256SUMS.txt`, y reescribe las notas con `RELEASE_NOTES.md` y el
+SHA256 del instalador. Tambien se dispara al empujar un tag `v*`.
+
+**Verificacion.** Run de CI del PR (shim 64/32 con comparacion de exports) y
+ejecucion del workflow `release` sobre el tag `v1.3.1` (job installer + borrador
+actualizado); el resultado queda en las notas de la release y en el historial
+del workflow.
