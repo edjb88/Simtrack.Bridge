@@ -5,6 +5,7 @@ using System.Text.Json;
 using Simtrack.Communication;
 using Simtrack.Core;
 using Simtrack.Core.Models;
+using Simtrack.Core.Replay;
 using Simtrack.Core.Tracking;
 
 // Tests mínimos sin framework externo: se ejecutan con
@@ -274,6 +275,40 @@ double Deg(double rad) => rad * 180.0 / Math.PI;
         "{\"KinectMode\":\"ir\",\"RotationSmoothing\":0.2}")!;
 
     Check("ajustes viejos: KinectMode ignorado", loaded.RotationSmoothing == 0.2);
+}
+
+// Telemetría del host (UDP 4251): parser y recepción.
+{
+    HostTelemetry? parsed = HostTelemetry.TryParse(
+        "fps=30;poses=29;acc=29;noface=1;err=2;gate=0;range=0;spike=1;det50=2.10;det95=3.50;lbf50=8.00;lbf95=11.00;pnp50=0.40;pnp95=0.60;filt50=0.10;filt95=0.20;age50=4.50;age95=7.00;mode=RGB");
+
+    Check("telemetria: parseo", parsed is not null
+        && Math.Abs(parsed.Fps - 30) < 1e-9 && parsed.Accepted == 29 && parsed.NoFace == 1
+        && parsed.DetectP50Ms == 2.1 && parsed.LbfP95Ms == 11 && parsed.Mode == "RGB");
+    Check("telemetria: basura rechazada", HostTelemetry.TryParse("hola") is null);
+
+    using var receiver = new TelemetryReceiver(44251);
+    var got = new TaskCompletionSource<HostTelemetry>();
+    receiver.TelemetryReceived += t => got.TrySetResult(t);
+    receiver.Start();
+    using var sender = new UdpClient();
+    byte[] data = System.Text.Encoding.UTF8.GetBytes("fps=30;poses=28;acc=28;noface=0;mode=IR");
+    await sender.SendAsync(data, data.Length, new IPEndPoint(IPAddress.Loopback, 44251));
+    HostTelemetry received = await got.Task.WaitAsync(TimeSpan.FromSeconds(5));
+    Check("telemetria: UDP", Math.Abs(received.Fps - 30) < 1e-9 && received.Accepted == 28 && received.Mode == "IR");
+    receiver.Stop();
+}
+
+// Banco de regresión: lectores de rawlog y de poses.csv.
+{
+    bool rawOk = PoseLog.TryParseRawLogLine("1000.5;12.500;-3.250;1.000;0.85;140", out ReplaySample raw);
+    Check("replay: rawlog", rawOk && Math.Abs(raw.YawDeg - 12.5) < 1e-9 && Math.Abs(raw.PitchDeg + 3.25) < 1e-9 && raw.Quality == 0.85);
+
+    bool csvOk = PoseLog.TryParsePoseCsvLine(
+        "2026-12-14 12:00:00.000;20261214120000000;kinect;1.00;-2.00;120.00;10.00;-5.00;2.50;6.0;;;;;;", out ReplaySample csv);
+    Check("replay: poses.csv", csvOk && csv.X == 1 && csv.Z == 120 && csv.YawDeg == 10 && csv.RollDeg == 2.5);
+
+    Check("replay: cabecera ignorada", !PoseLog.TryParsePoseCsvLine("utc;ms;source;x_cm;y_cm;z_cm;yaw_deg;pitch_deg;roll_deg;latency_ms", out _));
 }
 
 Console.WriteLine(failures == 0 ? "\nTodos los tests OK." : $"\n{failures} test(s) fallando.");

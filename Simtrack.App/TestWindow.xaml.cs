@@ -280,6 +280,26 @@ public partial class TestWindow : Window
                           + (fresh ? "tracking activo" : "sin datos");
         SourceText.Foreground = fresh ? GreenBrush : AmberBrush;
 
+        Simtrack.Communication.HostTelemetry? host = _bridge.LastHostTelemetry;
+
+        if (host is not null && _bridge.HostTelemetryFresh)
+        {
+            TelemetryText.Text =
+                $"Host {host.Mode}: {host.Fps:F0} fps · det {host.DetectP50Ms:F1}/{host.DetectP95Ms:F1} ms · " +
+                $"LBF {host.LbfP50Ms:F1}/{host.LbfP95Ms:F1} ms · PnP {host.PnpP50Ms:F2}/{host.PnpP95Ms:F2} ms · " +
+                $"filtro {host.FilterP50Ms:F2}/{host.FilterP95Ms:F2} ms · edad {host.AgeP50Ms:F1}/{host.AgeP95Ms:F1} ms\n" +
+                $"Aceptadas {host.Accepted:F0} · sin cara {host.NoFace:F0} · error {host.Err:F0} · gate {host.Gate:F0} · " +
+                $"rango {host.Range:F0} · pico {host.Spike:F0}\n" +
+                $"App: {_bridge.KinectPoseHz:F1} poses/s · filtro {_bridge.AppFilterP50Ms:F2}/{_bridge.AppFilterP95Ms:F2} ms · " +
+                $"salida {_bridge.WriteRateHz:F0} Hz";
+        }
+        else
+        {
+            TelemetryText.Text =
+                $"App: {_bridge.KinectPoseHz:F1} poses/s · filtro {_bridge.AppFilterP50Ms:F2}/{_bridge.AppFilterP95Ms:F2} ms · " +
+                $"salida {_bridge.WriteRateHz:F0} Hz (sin telemetria del host)";
+        }
+
         // El punto sigue la cabeza: yaw a izquierda/derecha, pitch arriba/abajo,
         // roll inclina el óvalo.
         double nx = Clamp(yaw, -45, 45) / 45.0;

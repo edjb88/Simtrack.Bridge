@@ -45,6 +45,9 @@ namespace Simtrack.Kinect
         /// <summary>Calidad 0..1 de la última pose estables (según error de reproyección).</summary>
         public double LastQuality = 1.0;
 
+        /// <summary>Tiempos (ms) de la última estimación: detector, LBF y PnP.</summary>
+        public double LastDetectMs, LastLbfMs, LastPnpMs;
+
         /// <summary>Descomposicion ZYX (R = Rz*Ry*Rx) en vez de la historica.</summary>
         public static bool UseZyx = true;
 
@@ -131,8 +134,14 @@ namespace Simtrack.Kinect
             pitch = 0;
             roll = 0;
 
+            LastDetectMs = 0;
+            LastLbfMs = 0;
+            LastPnpMs = 0;
+
             if (_yunet == null || bgr == null || bgr.Length < _width * _height * 3)
                 return false;
+
+            var sw = System.Diagnostics.Stopwatch.StartNew();
 
             using (var img = new Mat(_height, _width, MatType.CV_8UC3))
             using (var small = new Mat())
@@ -141,6 +150,7 @@ namespace Simtrack.Kinect
                 System.Runtime.InteropServices.Marshal.Copy(bgr, 0, img.Data, _width * _height * 3);
                 Cv2.Resize(img, small, new Size(YunetWidth, YunetHeight), 0, 0, InterpolationFlags.Linear);
                 _yunet.Detect(small, faces);
+                LastDetectMs = sw.Elapsed.TotalMilliseconds;
 
                 if (faces.Rows < 1 || faces.Cols < 15)
                     return false;
@@ -225,6 +235,8 @@ namespace Simtrack.Kinect
                 using (var gray = new Mat())
                 using (var grayEq = new Mat())
                 {
+                    sw.Restart();
+
                     Cv2.CvtColor(img, gray, ColorConversionCodes.BGR2GRAY);
 
                     // Ecualizacion local (CLAHE): la cara suele estar a contraluz
@@ -243,6 +255,7 @@ namespace Simtrack.Kinect
                     using (InputArray faceArray = InputArray.Create(facesArray, MatType.CV_32SC4))
                     {
                         ok = _facemark.Fit(grayEq, faceArray, out landmarks);
+                        LastLbfMs = sw.Elapsed.TotalMilliseconds;
                     }
 
                     if (!ok || landmarks == null || landmarks.Length == 0 || landmarks[0] == null || landmarks[0].Length < 68)
@@ -309,7 +322,9 @@ namespace Simtrack.Kinect
                         Array.Copy(_lastTvec, tvec, 3);
                     }
 
+                    sw.Restart();
                     Cv2.SolvePnP(ModelPoints, imagePoints, _camera, _distortion, ref rvec, ref tvec, guess, SolvePnPMethod.Iterative);
+                    LastPnpMs = sw.Elapsed.TotalMilliseconds;
 
                     // Error de reproyeccion: cuanto se desvian los 6 puntos del
                     // modelo al proyectarlos con la pose calculada.
@@ -620,6 +635,12 @@ namespace Simtrack.Kinect
             pitch = 0;
             roll = 0;
 
+            LastDetectMs = 0;
+            LastLbfMs = 0;
+            LastPnpMs = 0;
+
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+
             Rect[] faces = _cascade.DetectMultiScale(
                 gray,
                 1.1,
@@ -637,6 +658,8 @@ namespace Simtrack.Kinect
                     HaarDetectionTypes.ScaleImage,
                     new Size(26, 26));
             }
+
+            LastDetectMs = sw.Elapsed.TotalMilliseconds;
 
             if (faces == null || faces.Length == 0)
                 return false;
@@ -661,6 +684,8 @@ namespace Simtrack.Kinect
             Point2f[][] landmarks;
             bool ok;
 
+            sw.Restart();
+
             try
             {
                 using (InputArray faceArray = InputArray.Create(faces, MatType.CV_32SC4))
@@ -675,6 +700,8 @@ namespace Simtrack.Kinect
 
             if (!ok || landmarks == null || landmarks.Length == 0 || landmarks[0] == null || landmarks[0].Length < 68)
                 return false;
+
+            LastLbfMs = sw.Elapsed.TotalMilliseconds;
 
             Point2f[] points = landmarks[0];
 
@@ -708,6 +735,7 @@ namespace Simtrack.Kinect
             var rvec = new double[3];
             var tvec = new double[3];
 
+            sw.Restart();
             Cv2.SolvePnP(
                 ModelPoints,
                 imagePoints,
@@ -717,6 +745,7 @@ namespace Simtrack.Kinect
                 ref tvec,
                 false,
                 SolvePnPMethod.Iterative);
+            LastPnpMs = sw.Elapsed.TotalMilliseconds;
 
             double[,] rotation = RodriguesToMatrix(rvec);
 

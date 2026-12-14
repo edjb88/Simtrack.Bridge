@@ -82,6 +82,7 @@
 
                 <TextBlock x:Name="ReadoutText" FontFamily="Consolas" FontSize="13" Margin="0,14,0,0" Foreground="#D7E0EA"/>
                 <TextBlock x:Name="SourceText" FontSize="12" Foreground="#91A0B5" Margin="0,6,0,0" TextWrapping="Wrap"/>
+                                    <TextBlock x:Name="TelemetryText" FontSize="11" Foreground="#91A0B5" Margin="0,4,0,0" TextWrapping="Wrap"/>
 
                 <Button Content="RECENTRAR" HorizontalAlignment="Left" Margin="0,16,0,0" Click="RecenterButton_Click"/>
             </StackPanel>

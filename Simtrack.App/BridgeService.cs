@@ -50,10 +50,20 @@ public sealed class BridgeService : IDisposable
     private System.Diagnostics.Process? _kinectProcess;
     private DateTime _lastKinectWatchdog = DateTime.MinValue;
 
+    // Telemetria (4.1): host por UDP 4251 y metricas propias de la app.
+    private readonly TelemetryReceiver _telemetry = new();
+    private readonly object _telemetryGate = new();
+    private readonly List<double> _appFilterMs = new();
+    private double _kinectPoseHz;
+    private long _poseRateCount;
+    private DateTime _poseRateWindowStart = DateTime.UtcNow;
+    private PoseSample _lastEmittedPose;
+
 
     public BridgeService()
     {
         LoadSettings();
+        _telemetry.Start();
     }
 
     public event Action<string>? LogReceived;
@@ -74,6 +84,17 @@ public sealed class BridgeService : IDisposable
     public double WriteRateHz { get { lock (_gate) { return _writeRateHz; } } }
     public PoseSample CurrentPose => ActiveFusion.CurrentPose;
     public bool KinectFresh => _fusionKinect.HasFreshPose;
+
+    /// <summary>Ultima telemetria del host del Kinect (UDP 4251) y metricas propias.</summary>
+    public HostTelemetry? LastHostTelemetry => _telemetry.Last;
+
+    public bool HostTelemetryFresh => LastHostTelemetry is not null && (DateTime.UtcNow - _telemetry.LastAt).TotalMilliseconds < 3000;
+
+    public double KinectPoseHz => _kinectPoseHz;
+
+    public double AppFilterP50Ms => AppFilterPercentile(0.5);
+
+    public double AppFilterP95Ms => AppFilterPercentile(0.95);
 
     public double CurrentQuality => ActiveFusion.CurrentQuality;
     public double CurrentQualityYaw => ActiveFusion.CurrentQualityYaw;
@@ -500,8 +521,6 @@ public sealed class BridgeService : IDisposable
 
     private void OnKinectPoseReceived(HeadPose pose)
     {
-        LogPoseCsv("kinect", pose);
-
         double latencia = pose.LatencyMs;
 
         if (!double.IsNaN(latencia) && latencia >= 0 && latencia < 1000)
@@ -520,7 +539,23 @@ public sealed class BridgeService : IDisposable
                 _latencyCount = 0;
             }
         }
+        var swFilter = System.Diagnostics.Stopwatch.StartNew();
         _fusionKinect.ApplySourcePose(pose);
+        AddAppFilterMs(swFilter.Elapsed.TotalMilliseconds);
+
+        PoseSample fused = _fusionKinect.CurrentPose;
+        LogPoseCsv("kinect", pose, fused, _lastEmittedPose);
+
+        _poseRateCount++;
+        DateTime rateNow = DateTime.UtcNow;
+        double rateSeconds = (rateNow - _poseRateWindowStart).TotalSeconds;
+
+        if (rateSeconds >= 1.0)
+        {
+            _kinectPoseHz = _poseRateCount / rateSeconds;
+            _poseRateCount = 0;
+            _poseRateWindowStart = rateNow;
+        }
 
         if (!_kinectConnectedLogged)
         {
@@ -531,8 +566,8 @@ public sealed class BridgeService : IDisposable
 
     private void OnExternalPoseReceived(HeadPose pose)
     {
-        LogPoseCsv("external", pose);
         _fusionExternal.ApplySourcePose(pose);
+        LogPoseCsv("external", pose, _fusionExternal.CurrentPose, null);
 
         lock (_gate)
         {
@@ -591,6 +626,7 @@ public sealed class BridgeService : IDisposable
                 PoseSample pose = source == "OpenTrack" ? externalPose : kinectPose;
 
                 _writer.Write(pose, ActiveFusion.RawPose);
+                _lastEmittedPose = pose;
 
                 // Latencia de punta a punta: captura del frame -> memoria de FreeTrack.
                 if (pose.CaptureAt is DateTime capturaPose)
@@ -767,7 +803,9 @@ private void OpenCsv()
             _csv = new StreamWriter(path, true) { AutoFlush = true };
 
             if (!exists)
-                _csv.WriteLine("utc;ms;source;x_cm;y_cm;z_cm;yaw_deg;pitch_deg;roll_deg;latency_ms");
+                _csv.WriteLine("utc;ms;source;x_cm;y_cm;z_cm;yaw_deg;pitch_deg;roll_deg;latency_ms;" +
+                               "fused_x_cm;fused_y_cm;fused_z_cm;fused_yaw_deg;fused_pitch_deg;fused_roll_deg;" +
+                               "emitted_x_cm;emitted_y_cm;emitted_z_cm;emitted_yaw_deg;emitted_pitch_deg;emitted_roll_deg");
         }
         catch (Exception ex)
         {
@@ -775,7 +813,20 @@ private void OpenCsv()
         }
     }
 
-    private void LogPoseCsv(string source, HeadPose pose)
+    private static string CsvPose(PoseSample? pose)
+    {
+        if (pose is null)
+            return ";;;;;;";
+
+        PoseSample p = pose.Value;
+
+        return string.Format(System.Globalization.CultureInfo.InvariantCulture,
+            "{0:F2};{1:F2};{2:F2};{3:F2};{4:F2};{5:F2}",
+            p.X, p.Y, p.Z,
+            p.Yaw * 180.0 / Math.PI, p.Pitch * 180.0 / Math.PI, p.Roll * 180.0 / Math.PI);
+    }
+
+    private void LogPoseCsv(string source, HeadPose pose, PoseSample? fused = null, PoseSample? emitted = null)
     {
         if (!_logCsv || _csv is null)
             return;
@@ -784,18 +835,45 @@ private void OpenCsv()
         {
             try
             {
-                _csv.WriteLine(string.Format(System.Globalization.CultureInfo.InvariantCulture,
+                string row = string.Format(System.Globalization.CultureInfo.InvariantCulture,
                     "{0:yyyy-MM-dd HH:mm:ss.fff};{1:yyyyMMddHHmmssfff};{2};{3:F2};{4:F2};{5:F2};{6:F2};{7:F2};{8:F2};{9}",
                     DateTime.UtcNow,
                     DateTime.UtcNow,
                     source,
                     pose.X, pose.Y, pose.Z,
                     pose.YawDeg, pose.PitchDeg, pose.RollDeg,
-                    double.IsNaN(pose.LatencyMs) ? "" : pose.LatencyMs.ToString("F1", System.Globalization.CultureInfo.InvariantCulture)));
+                    double.IsNaN(pose.LatencyMs) ? "" : pose.LatencyMs.ToString("F1", System.Globalization.CultureInfo.InvariantCulture));
+
+                _csv.WriteLine(row + ";" + CsvPose(fused) + ";" + CsvPose(emitted));
             }
             catch
             {
             }
+        }
+    }
+
+    private void AddAppFilterMs(double ms)
+    {
+        lock (_telemetryGate)
+        {
+            _appFilterMs.Add(ms);
+
+            if (_appFilterMs.Count > 300)
+                _appFilterMs.RemoveAt(0);
+        }
+    }
+
+    private double AppFilterPercentile(double p)
+    {
+        lock (_telemetryGate)
+        {
+            if (_appFilterMs.Count == 0)
+                return 0.0;
+
+            var copy = new List<double>(_appFilterMs);
+            copy.Sort();
+            int index = (int)Math.Min(copy.Count - 1, Math.Round((copy.Count - 1) * p));
+            return copy[index];
         }
     }
 
@@ -808,6 +886,7 @@ private void OpenCsv()
     {
         Stop();
         StopKinectHost();
+        _telemetry.Dispose();
         _kinect.Dispose();
         _external.Dispose();
         _writer.Dispose();

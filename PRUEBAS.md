@@ -49,3 +49,46 @@ Con **LogCsv** activo, 15 s por condición, y `tools/Analyze-Poses.ps1`:
   mover la cabeza de golpe y contar los frames entre el primer cambio en la
   cabeza y el primer cambio en la vista del juego. Anotar el resultado y el
   juego/configuración (resolución, VSync).
+
+## 4. Telemetría y banco de regresión (4.1)
+
+**Telemetría por etapas.** El host envía cada segundo un datagrama por UDP
+**4251** (loopback) con: `fps`, `poses`, `acc`, rechazos por motivo (`noface`,
+`err`, `gate`, `range`, `spike`), y p50/p95 de `det` (YuNet/Haar), `lbf`, `pnp`,
+`filtro` (host) y `age` (captura→envío). La misma línea se añade a `kinect.log`
+y la app la enseña en **PROBAR** (host + métricas propias: poses/s recibidas,
+filtro de la app y Hz de salida).
+
+Medición del host (14-12-2026, 45 s, RGB):
+
+| Etapa | p50 | p95 |
+| --- | --- | --- |
+| fps reales | 30-31 | — |
+| YuNet | ~4,2 ms | ~5,7 ms |
+| LBF | ~2,1 ms | ~2,6 ms |
+| solvePnP | ~1,0 ms | ~1,4 ms |
+| filtro del host (One Euro+EMA) | ~0,001 ms | ~0,001 ms |
+| edad captura → envío | ~8,5 ms | ~10 ms |
+| rechazos típicos | `err` 3-5/s, `gate`/`spike` 0-2/s | — |
+
+**CSV de poses.** Con `LogCsv: true`, `poses.csv` mantiene las 10 columnas de
+siempre (pose cruda recibida + latencia) y añade:
+`fused_x/y/z/yaw/pitch/roll` (salida de `PoseFusion`) y
+`emitted_x/y/z/yaw/pitch/roll` (última pose escrita en FreeTrack), en paralelo.
+
+**Banco de regresión (sin Kinect).** Replaya poses grabadas por `PoseFusion`
+sin tocar el sensor:
+
+```
+dotnet run --project Simtrack.Replay -- <rawlog|poses.csv> [--settings simtrack.settings.json] [--out salida.csv]
+```
+
+- `rawlog` (`Simtrack.KinectHost.exe --rawlog=crudo.csv`): `ms;yaw;pitch;roll;calidad;ancho_cara`.
+- `poses.csv`: filas `kinect`/`external` (pose cruda).
+- Saca media, sd, salto medio/p95/max de la salida por eje tras 2 s de
+  calentamiento; con `--settings` compara ajustes (suavizado, curvas, deadzone,
+  predicción) y con `--out` deja la salida para `Analyze-Poses.ps1`.
+
+Ejemplo (rawlog de 42 s, ajustes por defecto): yaw sd 6,94°, salto p95 4,71°;
+pitch sd 8,45°, p95 4,37°; roll sd 6,47°, p95 3,22° (incluye movimiento de la
+cabeza durante la grabación).

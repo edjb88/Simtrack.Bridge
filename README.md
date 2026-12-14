@@ -162,6 +162,11 @@ veces ni cerrar la app).
   de cara).
 - **Conflicto de salida**: si `FT_SharedMem` ya existía al abrirla se avisa en
   el registro (puede haber OpenTrack u otra app escribiendo la misma salida).
+- **Telemetría (4.1)**: el host manda cada segundo fps, ms por etapa (YuNet/Haar,
+  LBF, PnP, filtro, edad del frame) y rechazos por motivo por UDP 4251
+  (loopback); se ve en PROBAR y en `kinect.log`. `poses.csv` añade las poses
+  `fused_*` y `emitted_*` junto a la cruda. Detalles y banco de regresión
+  (`Simtrack.Replay`) en [PRUEBAS.md](PRUEBAS.md).
 
 
 - Cierre limpio del sensor al salir o al caer el proceso (evita el estado zombi
@@ -303,6 +308,7 @@ mientras el puente está en marcha.
 | `tools/Build-Kinect.ps1` | Compila el host del Kinect (csc 4.0) |
 | `tools/Build-Installer.ps1` | Genera el instalador Inno Setup |
 | `tools/RawNoise.ps1` | Ruido de alta frecuencia de la pose cruda (`--rawlog`) |
+| `Simtrack.Replay` | Banco de regresión: replaya `rawlog`/`poses.csv` por `PoseFusion` sin Kinect |
 | `tools/Analyze-Poses.ps1` | Métricas offline de `poses.csv` (tasa, temblor, intervalos entre poses) |
 | `tools/NPClientShim/` | Fuente y notas de compilación de las DLL NPClient |
 
