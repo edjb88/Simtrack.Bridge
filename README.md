@@ -167,6 +167,10 @@ veces ni cerrar la app).
   (loopback); se ve en PROBAR y en `kinect.log`. `poses.csv` añade las poses
   `fused_*` y `emitted_*` junto a la cruda. Detalles y banco de regresión
   (`Simtrack.Replay`) en [PRUEBAS.md](PRUEBAS.md).
+- **Calibración con profundidad (4.4)**: PROBAR muestra distancia y focal; la
+  focal se autocalibra con la profundidad y la malla (`--auto-focal`, casilla
+  "Focal automática") y se guarda en `focal_auto.txt`; aviso si la cara está
+  fuera de 80-150 cm. Detalles en [PRUEBAS.md](PRUEBAS.md).
 
 
 - Cierre limpio del sensor al salir o al caer el proceso (evita el estado zombi

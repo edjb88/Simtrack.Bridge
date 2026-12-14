@@ -52,6 +52,9 @@ public sealed class PoseSettings
     /// <summary>Focal efectiva (px) de la cámara del Kinect; 533 = valor por defecto.</summary>
     public double FocalPx { get; set; } = 533.0;
 
+    /// <summary>Calcular la focal automaticamente con la profundidad (host --auto-focal).</summary>
+    public bool FocalAuto { get; set; } = true;
+
     /// <summary>Unidades de posición del tracker externo (UDP 4247): "m" o "cm".</summary>
     public string ExternalPositionUnit { get; set; } = "m";
 

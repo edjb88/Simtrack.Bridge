@@ -281,11 +281,11 @@ double Deg(double rad) => rad * 180.0 / Math.PI;
 // Telemetría del host (UDP 4251): parser y recepción.
 {
     HostTelemetry? parsed = HostTelemetry.TryParse(
-        "fps=30;poses=29;acc=29;noface=1;err=2;gate=0;range=0;spike=1;det50=2.10;det95=3.50;lbf50=8.00;lbf95=11.00;pnp50=0.40;pnp95=0.60;filt50=0.10;filt95=0.20;age50=4.50;age95=7.00;mode=RGB");
+        "fps=30;poses=29;acc=29;noface=1;err=2;gate=0;range=0;spike=1;det50=2.10;det95=3.50;lbf50=8.00;lbf95=11.00;pnp50=0.40;pnp95=0.60;filt50=0.10;filt95=0.20;age50=4.50;age95=7.00;mode=RGB;dist=118;focal=506");
 
     Check("telemetria: parseo", parsed is not null
         && Math.Abs(parsed.Fps - 30) < 1e-9 && parsed.Accepted == 29 && parsed.NoFace == 1
-        && parsed.DetectP50Ms == 2.1 && parsed.LbfP95Ms == 11 && parsed.Mode == "RGB");
+        && parsed.DetectP50Ms == 2.1 && parsed.LbfP95Ms == 11 && parsed.Mode == "RGB" && parsed.DistanceCm == 118 && parsed.FocalPx == 506);
     Check("telemetria: basura rechazada", HostTelemetry.TryParse("hola") is null);
 
     using var receiver = new TelemetryReceiver(44251);
@@ -360,6 +360,37 @@ double Deg(double rad) => rad * 180.0 / Math.PI;
 
     double sd = Math.Sqrt(Math.Max(0, sum2 / n - (sum / n) * (sum / n)));
     Check("cuaternion: suaviza el temblor", sd < 0.5, $"sd {sd:F3}");
+}
+
+// Compensacion de inclinacion del motor (grados, R = Rx(tilt)*R).
+{
+    double y = 0, p = 0, r = 0;
+    RotationMath.CompensateTiltDeg(0.0, ref y, ref p, ref r);
+    Check("tilt: 0 grados no cambia", y == 0 && p == 0 && r == 0);
+
+    // Camara inclinada 20 grados hacia arriba y cabeza nivelada: la medida es
+    // pitch = -20 y la compensada debe volver a 0.
+    y = 0; p = -20; r = 0;
+    RotationMath.CompensateTiltDeg(20.0, ref y, ref p, ref r);
+    Near("tilt: cabeza nivelada (pitch)", p, 0.0, 1e-6);
+    Near("tilt: cabeza nivelada (yaw)", y, 0.0, 1e-6);
+    Near("tilt: cabeza nivelada (roll)", r, 0.0, 1e-6);
+
+    // Ida y vuelta con angulos combinados.
+    y = 25; p = -12; r = 8;
+    double y0 = y, p0 = p, r0 = r;
+    RotationMath.CompensateTiltDeg(20.0, ref y, ref p, ref r);
+    RotationMath.CompensateTiltDeg(-20.0, ref y, ref p, ref r);
+    Near("tilt: ida y vuelta yaw", y, y0, 1e-6);
+    Near("tilt: ida y vuelta pitch", p, p0, 1e-6);
+    Near("tilt: ida y vuelta roll", r, r0, 1e-6);
+
+    double px = 3, py = 10, pz = 100;
+    RotationMath.RotateTiltPositionDeg(20.0, ref px, ref py, ref pz);
+    double t = 20.0 * Math.PI / 180.0;
+    Near("tilt: posicion y", py, Math.Cos(t) * 10 - Math.Sin(t) * 100, 1e-9);
+    Near("tilt: posicion z", pz, Math.Sin(t) * 10 + Math.Cos(t) * 100, 1e-9);
+    Near("tilt: posicion x", px, 3.0, 1e-9);
 }
 
 Console.WriteLine(failures == 0 ? "\nTodos los tests OK." : $"\n{failures} test(s) fallando.");

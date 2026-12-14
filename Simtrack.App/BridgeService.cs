@@ -441,9 +441,16 @@ public sealed class BridgeService : IDisposable
             if (_kinectCamera == "rgb")
                 arguments += " --color";
 
-            double focal = _fusionKinect.Settings.FocalPx;
-            if (focal > 200 && focal < 2000)
-                arguments += " --focal=" + focal.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            if (_fusionKinect.Settings.FocalAuto)
+            {
+                arguments += " --auto-focal";
+            }
+            else
+            {
+                double focal = _fusionKinect.Settings.FocalPx;
+                if (focal > 200 && focal < 2000)
+                    arguments += " --focal=" + focal.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            }
 
             _kinectProcess = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(exe, arguments)
             {
@@ -773,6 +780,7 @@ public sealed class BridgeService : IDisposable
         to.DeadzoneRollDeg = from.DeadzoneRollDeg;
         to.PredictionMs = from.PredictionMs;
         to.FocalPx = from.FocalPx;
+        to.FocalAuto = from.FocalAuto;
         to.ExternalPositionUnit = from.ExternalPositionUnit;
         to.ExternalAngleUnit = from.ExternalAngleUnit;
         to.KinectCamera = from.KinectCamera;

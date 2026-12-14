@@ -151,3 +151,32 @@ saltos, suavizado del temblor.
 Pendiente de 4.3 (siguiente PR): One Euro tambien sobre landmarks antes del PnP,
 control de estabilidad en micro-movimientos separado, zona neutra suave/asimetrica
 y meseta central.
+
+## 7. Calibracion con profundidad (4.4)
+
+**Focal automatica.** Con `--auto-focal` (la app lo activa por defecto; casilla
+en PROBAR) el host estima f = z * px / 8,9 cm usando la profundidad real y la
+distancia en pixeles entre las esquinas externas de los ojos (malla 36-45), con
+una distancia real media adulta supuesta de 8,9 cm. Toma la mediana de 300
+frames de frente y centrados, limita el cambio a +-5% por lote y guarda el
+resultado en `focal_auto.txt` junto al log (se lee al arrancar). El valor viaja
+en la telemetria (`focal=`) y se ve en PROBAR.
+
+Medicion (host con `--auto-focal`, 60 s): de 506,0 a 512,7 px en el primer lote y
+estable despues; partiendo de 533 px converge a ~501-515 px. Sin el fichero
+previo, la primera medida fue 486 px y se estabilizo en ~506 px.
+
+**Aviso de distancia.** La telemetria lleva `dist=` en cm (profundidad de la cara)
+y la app avisa en PROBAR si <80 o >150 cm; DIAGNOSTICO tiene un semaforo
+"Distancia al sensor". En esta maquina la medida es ~69-74 cm (el aviso
+"demasiado cerca" es informativo; el seguimiento funciona).
+
+**Inclinacion del motor.** Corregido `CompensateTilt`: trataba grados como
+radianes y usaba R = Ry*Rx*Rz; ahora usa `RotationMath` (grados, R = Rx(t)·[Rz(roll)·Ry(yaw)·Rx(pitch)])
+y rota tambien la posicion. Tests: (0,-20,0) con 20 de inclinacion -> 0; ida y
+vuelta con angulos combinados; rotacion de posicion conocida. Nota: con el motor
+a 0 grados (uso normal) no hay cambio medible; la correccion elimina el error
+latente al inclinar el sensor.
+
+Pendiente de 4.4: pivote de cabeza, offset de camara respecto a la pantalla y
+calibracion multiframe persistente de la pose neutral.

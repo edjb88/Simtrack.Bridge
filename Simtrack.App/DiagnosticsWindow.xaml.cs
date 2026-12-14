@@ -123,6 +123,24 @@ public partial class DiagnosticsWindow : Window
         else
             AddCheck("Cara detectada", Red, "Sin pose. Colócate a 1-1,5 m, con la cara en el encuadre y buena luz.");
 
+        Simtrack.Communication.HostTelemetry? host = _bridge.LastHostTelemetry;
+
+        if (host is not null && _bridge.HostTelemetryFresh)
+        {
+            double dist = host.DistanceCm;
+
+            if (dist >= 80 && dist <= 150)
+                AddCheck("Distancia al sensor", Green, $"{dist:F0} cm (rango óptimo 80-150 cm).");
+            else if (dist > 0)
+                AddCheck("Distancia al sensor", Amber, $"{dist:F0} cm: " + (dist < 80 ? "demasiado cerca, aléjate." : "demasiado lejos, acércate (óptimo 80-150 cm)."));
+            else
+                AddCheck("Distancia al sensor", Amber, "Sin dato de profundidad.");
+        }
+        else
+        {
+            AddCheck("Distancia al sensor", Amber, "Sin telemetría del host.");
+        }
+
         // 4. Profundidad / USB
         string lastReport = tail.LastOrDefault(l => l.Contains("freenect frames=")) ?? string.Empty;
 
