@@ -16,7 +16,7 @@ Hecho = implementado y compilado; probado cuando se indica.
 | 2.1–2.3 Instalador mínimo, payload con lista blanca, tamaño | **Hecho**: fuera Kinect Runtime; payload con lista blanca y comprobación que falla si sobra/falta algo; tamaño medido en la PR. |
 | 3.1 Host Kinect en CI | **Hecho**: job `host` en `build.yml` (Get-Deps + Build-Kinect, sin SDK). |
 | 3.2 Host a .NET moderno | Evaluado: se mantiene net48/csc (OpenCvSharp sin paquetes extra y System.Drawing ya presente); migrar exigiría NuGet de System.Drawing.Common y más cambios. |
-| 3.3 Release reproducible | **Hecho**: `release.yml` (`workflow_dispatch` y push de tags `v*`) con app+tests, host, shim 64/32 (comparando exports NPClient), job `installer` (Inno Setup + freenect/libusb vendorizados, deja `SHA256SUMS.txt`) y `draft-release` (DLLs + instalador + SHA256SUMS + notas con SHA256). **v1.3.1 publicada** con instalador generado en CI (sha256 `3066966b…`); el aviso de versión de la app detecta v1.3.1 desde 1.3.0 (API `/releases/latest` = v1.3.1 y test de `UpdateCheck`). |
+| 3.3 Release reproducible | **Hecho**: `release.yml` (`workflow_dispatch` y push de tags `v*`) con app+tests, host, shim 64/32 (comparando exports NPClient), job `installer` (Inno Setup + freenect/libusb vendorizados, deja `SHA256SUMS.txt`) y `draft-release` (DLLs + instalador + SHA256SUMS + notas con SHA256). **v1.3.1 publicada** con instalador generado en CI (sha256 `b87ff056…`, tag en `0dc27ad`); el aviso de versión de la app detecta v1.3.1 desde 1.3.0 (API `/releases/latest` = v1.3.1 y test de `UpdateCheck`). |
 | 4.1 Telemetría por etapas y banco de regresión | **Hecho**: host con tiempos por etapa + rechazos por motivo + p50/p95 por UDP 4251 y en `kinect.log`; PROBAR los muestra; CSV con cruda/filtrada/emitida; `Simtrack.Replay` y lectores en Core con tests. |
 | 4.2 PnP unificado + gate de reproyección | **Probado, sin cambio de salida**: PnP ponderado en paralelo + grabación de landmarks + `Compare-Pnp.ps1`; el ponderado sale peor (ruido yaw 8,61° vs 3,02° 2D; pitch/roll 2,06/2,21° vs 1,68/1,66°) y no sustituye la salida. Gate err>9 ya existía; añadido warm-start con reinicio frío tras >300 ms. |
 | 4.3 Filtrado por cuaterniones / filtros | **Hecho (parcial)**: filtro adaptativo en cuaterniones por defecto (Euler con `--rotfilter=euler`), medido; **zona neutra suave** (smoothstep + meseta) en PoseFusion (auditoría 2, con test); faltan One Euro en landmarks antes del PnP, estabilidad en micro-movimientos separada del suavizado y curvas asimétricas. |
@@ -32,8 +32,9 @@ Hecho = implementado y compilado; probado cuando se indica.
 
 Hecho en esta pasada: exports NPClient en CI, freenect/libusb vendorizados con
 licencias, instalador en CI, release v1.3.1 publicada (instalador + SHA256SUMS +
-notas), version nueva detectable por la app, dispersion de la focal (`--eye-cm`,
-`focalerr`, PROBAR), datos crudos en `docs/mediciones/`, analisis del sesgo de
+notas; sha256 del asset `b87ff056…`), version nueva detectable por la app,
+dispersion de la focal (`--eye-cm`, `focalerr`, PROBAR), exportar/importar
+perfiles como JSON, datos crudos en `docs/mediciones/`, analisis del sesgo de
 yaw PnP y limpieza de ramas `mejoras/*` mergeadas.
 
 Pendiente (no se ha medido ni cambiado el tracking):
