@@ -339,7 +339,39 @@ namespace Simtrack.Kinect
                     double yawZyx = Math.Atan2(-r20, Math.Sqrt(r21 * r21 + r22 * r22)) * 180.0 / Math.PI;
                     double pitchZyx = Math.Atan2(r21, r22) * 180.0 / Math.PI;
 
-                    yaw = UseZyx ? yawZyx : yawOld;
+                    // El PnP de 6 puntos con este modelo da un giro de ~30 grados
+                    // en una cara simetrica (las proporciones verticales del modelo
+                    // no cuadran y el solver lo compensa girando). El giro (yaw)
+                    // se saca del desplazamiento de la nariz respecto al centro de
+                    // los ojos y de la boca, que depende solo de la geometria 2D y
+                    // es estable. Pitch y roll siguen viniendo del PnP.
+                    double yawPnpCheck = UseZyx ? yawZyx : yawOld;
+                    double eyeDx = points[45].X - points[36].X;
+                    double eyeDy = points[45].Y - points[36].Y;
+                    double mouthDx = points[54].X - points[48].X;
+                    double mouthDy = points[54].Y - points[48].Y;
+                    double eyeLen = Math.Sqrt(eyeDx * eyeDx + eyeDy * eyeDy);
+                    double mouthLen = Math.Sqrt(mouthDx * mouthDx + mouthDy * mouthDy);
+
+                    double sinEye = 0.0;
+                    double sinMouth = 0.0;
+
+                    if (eyeLen > 5)
+                    {
+                        double noseEye = (points[30].X - (points[36].X + points[45].X) / 2.0) / eyeLen;
+                        sinEye = -noseEye / (135.0 / 450.0);
+                    }
+
+                    if (mouthLen > 5)
+                    {
+                        double noseMouth = (points[30].X - (points[48].X + points[54].X) / 2.0) / mouthLen;
+                        sinMouth = -noseMouth / (125.0 / 300.0);
+                    }
+
+                    double sinYaw = (sinEye + sinMouth) / 2.0;
+                    sinYaw = Clamp(sinYaw, -1.0, 1.0);
+
+                    yaw = Math.Asin(sinYaw) * 180.0 / Math.PI;
                     pitch = UseZyx ? pitchZyx : pitchOld;
                     roll = Math.Atan2(r10, r00) * 180.0 / Math.PI;
 

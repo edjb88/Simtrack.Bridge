@@ -94,3 +94,15 @@ mención a Simtrack es un listado del Escritorio (26-11-2026) con
 head tracking son de **opentrack**/auriculares (Sony, Nothing), no del repo.
 Es decir: la copia no contiene la sesión que creó el repo, pero sí confirma que
 la app existía antes y que opentrack fue la referencia principal.
+
+## Afinado (14-12-2026): lecciones medidas
+
+- **LBF a contraluz:** fallaba y colocaba la malla dispersa. Con CLAHE previa +
+  validación geométrica del ajuste (proporción ojos/boca/nariz) desaparecen los
+  frames malos.
+- **Yaw:** el PnP de 6 puntos da ~30° de yaw en una cara simétrica con este
+  modelo (proporciones verticales incoherentes). El yaw se obtiene ahora de la
+  geometría 2D (nariz frente al centro de ojos y boca). Medido: yaw sd 1,2°.
+- **Calibración:** nunca fijar inversiones a ciegas; conmutar solo con dos
+  gestos opuestos y magnitud clara (medianas).
+- **NPClient:** Path con barra final; 64 y 32 bits; HKCU y HKLM (64/WOW6432).
