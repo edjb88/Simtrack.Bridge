@@ -4,7 +4,7 @@
 > no funcionaron: [PROBLEMAS.md](PROBLEMAS.md). Si quieres ayudar, ahí están
 > las tareas concretas.
 
-## Estado actual (1.3.0)
+## Estado actual (1.3.1)
 
 - **Captura por libfreenect** (driver libusbK en la cámara): RGB e infrarrojos
   conmutables + profundidad en mm, todo a la vez por el mismo USB.
@@ -18,7 +18,7 @@
   13° medidos frente a 90° reales).
 - **Guardas de pose**: profundidad solo 400-2000 mm, rechazo de yaw > 85°,
   pitch > 60° y roll > 60°, Z acotada 30-250 cm y suavizado α = 0,35.
-- **Instalador 1.3.0** (la versión sale del `.csproj` de la app) con `freenect.dll`, `libusb-1.0.dll`, YuNet, OpenCV,
+- **Instalador 1.3.1** (la versión sale del `.csproj` de la app) con `freenect.dll`, `libusb-1.0.dll`, YuNet, OpenCV,
   modelos Haar/LBF y el runtime de Kinect opcional.
 
 ### Requisito de driver (importante)
@@ -52,7 +52,7 @@ Simtrack.App  --NPClient64.dll/NPClient.dll-->  juegos TrackIR
 powershell -ExecutionPolicy Bypass -File .\tools\Build-Installer.ps1
 ```
 
-Genera `dist\SimtrackBridge-1.3.0-Setup.exe`, un unico ejecutable que
+Genera `dist\SimtrackBridge-1.3.1-Setup.exe`, un unico ejecutable que
 incluye **todo**:
 
 - la app self-contained (no hace falta instalar .NET),

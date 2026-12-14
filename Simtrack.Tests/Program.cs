@@ -1,7 +1,9 @@
 using System.Buffers.Binary;
 using System.Net;
 using System.Net.Sockets;
+using System.Text.Json;
 using Simtrack.Communication;
+using Simtrack.Core;
 using Simtrack.Core.Models;
 using Simtrack.Core.Tracking;
 
@@ -232,6 +234,38 @@ double Deg(double rad) => rad * 180.0 / Math.PI;
     Near("kinect: calidad pitch", pose?.QualityPitch ?? -1, 0.5);
     Near("kinect: calidad roll", pose?.QualityRoll ?? -1, 0.2);
     receiver.Stop();
+}
+
+// 10. Aviso de versión nueva: parseo de tag y comparación.
+{
+    Check("update: tag v1.3.1 > 1.3.0", UpdateCheck.IsNewer("v1.3.1", new Version(1, 3, 0)));
+    Check("update: tag v1.3.1 == 1.3.1.0", !UpdateCheck.IsNewer("v1.3.1", new Version(1, 3, 1, 0)));
+    Check("update: tag viejo no avisa", !UpdateCheck.IsNewer("v1.2.3", new Version(1, 3, 1)));
+    Check("update: tag basura no avisa", !UpdateCheck.IsNewer("simtrack", new Version(1, 3, 1)));
+    Check("update: extrae tag_name",
+        UpdateCheck.ExtractLatestTag("{\"tag_name\":\"v1.3.1\"}") == "v1.3.1");
+    Check("update: JSON roto -> null", UpdateCheck.ExtractLatestTag("no es json") is null);
+}
+
+// 11. Ajustes: ida y vuelta JSON sin perder valores.
+{
+    var settings = new PoseSettings
+    {
+        GainYaw = 1.7,
+        CurvePitch = 1.4,
+        DeadzoneRollDeg = 0.8,
+        PredictionMs = 40,
+        ExternalPositionUnit = "cm",
+        ExternalAngleUnit = "deg"
+    };
+    PoseSettings? back = JsonSerializer.Deserialize<PoseSettings>(JsonSerializer.Serialize(settings));
+    Check("ajustes JSON ida y vuelta", back is not null
+        && Math.Abs(back.GainYaw - 1.7) < 1e-9
+        && Math.Abs(back.CurvePitch - 1.4) < 1e-9
+        && Math.Abs(back.DeadzoneRollDeg - 0.8) < 1e-9
+        && Math.Abs(back.PredictionMs - 40) < 1e-9
+        && back.ExternalPositionUnit == "cm"
+        && back.ExternalAngleUnit == "deg");
 }
 
 Console.WriteLine(failures == 0 ? "\nTodos los tests OK." : $"\n{failures} test(s) fallando.");
