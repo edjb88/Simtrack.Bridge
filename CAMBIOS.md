@@ -17,7 +17,7 @@ Hecho = implementado y compilado; probado cuando se indica.
 | 3.1 Host Kinect en CI | **Hecho**: job `host` en `build.yml` (Get-Deps + Build-Kinect, sin SDK). |
 | 3.2 Host a .NET moderno | Evaluado: se mantiene net48/csc (OpenCvSharp sin paquetes extra y System.Drawing ya presente); migrar exigiría NuGet de System.Drawing.Common y más cambios. |
 | 3.3 Release reproducible | **Hecho (parcial)**: `release.yml` con `workflow_dispatch` (app + tests + shim, borrador opcional con DLL NPClient); el instalador sigue generándose en local porque freenect/libusb no son descargables. |
-| 4.1 Telemetría por etapas y banco de regresión | Pendiente. |
+| 4.1 Telemetría por etapas y banco de regresión | **Hecho**: host con tiempos por etapa + rechazos por motivo + p50/p95 por UDP 4251 y en `kinect.log`; PROBAR los muestra; CSV con cruda/filtrada/emitida; `Simtrack.Replay` y lectores en Core con tests. |
 | 4.2 PnP unificado + gate de reproyección | Pendiente. |
 | 4.3 Filtrado por cuaterniones / filtros | Pendiente. |
 | 4.4 Calibración con profundidad | Parcial: focal configurable, tilt compensado, gate de profundidad; falta calibración multipframe/autofocal/pivote/offset. |

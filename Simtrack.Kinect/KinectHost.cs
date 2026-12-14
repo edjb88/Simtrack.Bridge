@@ -79,6 +79,34 @@ namespace Simtrack.Kinect
         private static DateTime _lastPose = DateTime.MinValue;
         private static int _lastDepthSamples;
         private static double _lastDepthMad;
+
+        // ---- Telemetria (4.1): tiempos por etapa y rechazos ----
+        private static readonly System.Collections.Generic.List<double> _statDetectMs = new System.Collections.Generic.List<double>();
+        private static readonly System.Collections.Generic.List<double> _statLbfMs = new System.Collections.Generic.List<double>();
+        private static readonly System.Collections.Generic.List<double> _statPnpMs = new System.Collections.Generic.List<double>();
+        private static readonly System.Collections.Generic.List<double> _statFilterMs = new System.Collections.Generic.List<double>();
+        private static readonly System.Collections.Generic.List<double> _statAgeMs = new System.Collections.Generic.List<double>();
+        private static readonly UdpClient TelemetrySender = new UdpClient();
+        private static readonly IPEndPoint TelemetryTarget = new IPEndPoint(IPAddress.Loopback, 4251);
+
+        private static void AddStat(System.Collections.Generic.List<double> list, double value)
+        {
+            list.Add(value);
+
+            if (list.Count > 300)
+                list.RemoveAt(0);
+        }
+
+        private static double Percentile(System.Collections.Generic.List<double> list, double p)
+        {
+            if (list.Count == 0)
+                return 0.0;
+
+            var copy = new System.Collections.Generic.List<double>(list);
+            copy.Sort();
+            int index = (int)Math.Min(copy.Count - 1, Math.Round((copy.Count - 1) * p));
+            return copy[index];
+        }
         private static string _logPath;
         private static string _rawLogPath;
         private static System.IO.StreamWriter _rawLog;
@@ -910,6 +938,7 @@ namespace Simtrack.Kinect
             long frames = 0;
             long poses = 0;
             int spikes = 0;
+            long rejNoFace = 0, rejErr = 0, rejGate = 0, rejRange = 0, rejSpike = 0;
 
             while (!_quitRequested)
             {
@@ -944,6 +973,7 @@ namespace Simtrack.Kinect
 
                 frames++;
                 bool detected = false;
+                bool rejectedByErr = false;
                 double px = 0, py = 0, pz = 0, yaw = 0, pitch = 0, roll = 0;
 
                 if (!isIr)
@@ -1021,7 +1051,10 @@ namespace Simtrack.Kinect
                         // cara girada o puntos del LBF mal colocados: mejor no
                         // publicar esa pose (se mantiene la anterior 600 ms).
                         if (detected && lastErr > 9.0)
+                        {
                             detected = false;
+                            rejectedByErr = true;
+                        }
                     }
                     catch (Exception exReg)
                     {
@@ -1102,6 +1135,19 @@ namespace Simtrack.Kinect
                     }
                 }
 
+                // Telemetria: costo de deteccion de este frame y rechazos "sin cara".
+                AddStat(_statDetectMs, pose.LastDetectMs);
+                AddStat(_statLbfMs, pose.LastLbfMs);
+                AddStat(_statPnpMs, pose.LastPnpMs);
+
+                if (!detected)
+                {
+                    if (rejectedByErr)
+                        rejErr++;
+                    else
+                        rejNoFace++;
+                }
+
                 // Reacquisition gate: tras una perdida de deteccion (>300 ms) no
                 // se publica nada hasta tener 3 detecciones consecutivas. Asi la
                 // pose no salta de golpe al recuperar la cara.
@@ -1114,7 +1160,10 @@ namespace Simtrack.Kinect
                         reacquireFrames++;
 
                         if (reacquireFrames < 3)
+                        {
                             detected = false;
+                            rejGate++;
+                        }
                     }
                     else
                     {
@@ -1183,7 +1232,10 @@ namespace Simtrack.Kinect
                     // Poses imposibles (PnP inestable): se descartan ANTES de
                     // filtrar, para que un frame malo no contamine el suavizado.
                     if (Math.Abs(yaw) > 85 || Math.Abs(pitch) > 60 || Math.Abs(roll) > 60)
+                    {
                         detected = false;
+                        rejRange++;
+                    }
 
                     // Rechazo de picos: a 165 fps una cabeza no salta 12 grados
                     // entre dos frames. Si el salto es mayor se descarta el frame,
@@ -1205,6 +1257,7 @@ namespace Simtrack.Kinect
                             if (spikes < 4)
                             {
                                 detected = false;
+                                rejSpike++;
                             }
                             else
                             {
@@ -1228,6 +1281,7 @@ namespace Simtrack.Kinect
                     }
 
                     // Suavizado de angulos (One Euro) y posicion (EMA fija).
+                    var swFilter = System.Diagnostics.Stopwatch.StartNew();
                     const double alpha = 0.35;
 
                     {
@@ -1253,6 +1307,7 @@ namespace Simtrack.Kinect
 
                     xcm = lastX + (xcm - lastX) * alpha;
                     ycm = lastY + (ycm - lastY) * alpha;
+                    AddStat(_statFilterMs, swFilter.Elapsed.TotalMilliseconds);
 
                     // Se guardan los valores YA filtrados, no los crudos.
                     lastYaw = yaw;
@@ -1314,9 +1369,32 @@ namespace Simtrack.Kinect
                     string prof = _lastDepthSamples > 100 && _lastDepthMad < 40 ? "ok" : "inestable";
                     _lastFpsText = poses.ToString();
                     _lastProfText = prof;
-                    Console.WriteLine(string.Format("freenect frames={0} poses={1} modo={2} err={3:F1} prof={4}", frames, poses, isIr ? "IR" : "RGB", lastErr, prof));
+
+                    string telemetry = string.Format(System.Globalization.CultureInfo.InvariantCulture,
+                        "fps={0};poses={1};acc={2};noface={3};err={4};gate={5};range={6};spike={7};det50={8:F2};det95={9:F2};lbf50={10:F2};lbf95={11:F2};pnp50={12:F2};pnp95={13:F3};filt50={14:F3};filt95={15:F3};age50={16:F2};age95={17:F2};mode={18}",
+                        frames, poses, poses, rejNoFace, rejErr, rejGate, rejRange, rejSpike,
+                        Percentile(_statDetectMs, 0.5), Percentile(_statDetectMs, 0.95),
+                        Percentile(_statLbfMs, 0.5), Percentile(_statLbfMs, 0.95),
+                        Percentile(_statPnpMs, 0.5), Percentile(_statPnpMs, 0.95),
+                        Percentile(_statFilterMs, 0.5), Percentile(_statFilterMs, 0.95),
+                        Percentile(_statAgeMs, 0.5), Percentile(_statAgeMs, 0.95),
+                        isIr ? "IR" : "RGB");
+
+                    Console.WriteLine(string.Format("freenect frames={0} poses={1} modo={2} err={3:F1} prof={4} | {5}",
+                        frames, poses, isIr ? "IR" : "RGB", lastErr, prof, telemetry));
+
+                    try
+                    {
+                        byte[] tb = System.Text.Encoding.UTF8.GetBytes(telemetry);
+                        TelemetrySender.Send(tb, tb.Length, TelemetryTarget);
+                    }
+                    catch
+                    {
+                    }
+
                     frames = 0;
                     poses = 0;
+                    rejNoFace = 0; rejErr = 0; rejGate = 0; rejRange = 0; rejSpike = 0;
                     lastReport = DateTime.UtcNow;
                 }
             }
@@ -1527,6 +1605,9 @@ namespace Simtrack.Kinect
                 Sender.Send(data, data.Length, Target);
                 _poses++;
                 _lastPose = DateTime.UtcNow;
+
+                if (_captureTicks > 0)
+                    AddStat(_statAgeMs, (DateTime.UtcNow.Ticks - _captureTicks) / 10000.0);
 
                 if (_verbose && (_poses % 30) == 0)
                 {
