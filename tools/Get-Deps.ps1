@@ -42,14 +42,60 @@ foreach ($name in @('freenect.dll', 'libusb-1.0.dll')) {
     }
 }
 
-function Get-IfMissing([string]$Url, [string]$Path) {
-    if (Test-Path $Path) {
-        Write-Host "  ya existe $(Split-Path $Path -Leaf)"
+# Modelos con verificacion de integridad. YuNet se publica con Git LFS en
+# opencv_zoo: raw.githubusercontent.com sirve un puntero de 131 bytes en vez
+# del modelo real, hay que usar media.githubusercontent.com. La instalacion
+# v1.3.1 se publico con ese punteo roto porque Get-Deps solo comprobaba que
+# el fichero existiera. Ahora se verifica tamano (y hash en YuNet) tanto en
+# ficheros ya existentes como en descargas nuevas, y se falla en voz alta.
+$models = [ordered]@{
+    'face_detection_yunet_2023mar.onnx' = @{
+        Url     = 'https://media.githubusercontent.com/media/opencv/opencv_zoo/main/models/face_detection_yunet/face_detection_yunet_2023mar.onnx'
+        MinSize = 200000
+        Sha256  = '8f2383e4dd3cfbb4553ea8718107fc0423210dc964f9f4280604804ed2552fa4'
+    }
+    'haarcascade_frontalface_default.xml' = @{
+        Url     = 'https://raw.githubusercontent.com/opencv/opencv/4.x/data/haarcascades/haarcascade_frontalface_default.xml'
+        MinSize = 500000
+    }
+    'lbfmodel.yaml' = @{
+        Url     = 'https://raw.githubusercontent.com/kurnianggoro/GSOC2017/master/data/lbfmodel.yaml'
+        MinSize = 50000000
+    }
+}
+
+function Test-ModelOk($File, $Spec) {
+    if (-not $File) { return $false }
+    if ($File.Length -lt $Spec.MinSize) { return $false }
+    if ($Spec.Sha256) {
+        return ((Get-FileHash $File.FullName -Algorithm SHA256).Hash.ToLower() -eq $Spec.Sha256)
+    }
+    return $true
+}
+
+function Get-Model([string]$Name) {
+    $spec = $models[$Name]
+    $path = Join-Path $Destination $Name
+    $existing = if (Test-Path $path) { Get-Item $path } else { $null }
+
+    if ($existing -and (Test-ModelOk $existing $spec)) {
+        Write-Host "  ya existe y es valido $Name"
         return
     }
+    if ($existing) {
+        Write-Host "  $Name existente no pasa la verificacion (puntero LFS o descarga truncada); se rehace" -ForegroundColor Yellow
+    }
 
-    Write-Host "  bajando $(Split-Path $Path -Leaf) ..."
-    Invoke-WebRequest -Uri $Url -OutFile $Path -UseBasicParsing
+    Write-Host "  bajando $Name ..."
+    $tmpFile = Join-Path $tmp $Name
+    Invoke-WebRequest -Uri $spec.Url -OutFile $tmpFile -UseBasicParsing
+
+    if (-not (Test-ModelOk (Get-Item $tmpFile) $spec)) {
+        Remove-Item $tmpFile -Force
+        throw "$Name descargado no pasa la verificacion de integridad. URL: $($spec.Url)"
+    }
+
+    Move-Item $tmpFile $path -Force
 }
 
 function Get-Nuget([string]$Id, [string]$Version) {
@@ -71,9 +117,7 @@ function Get-Nuget([string]$Id, [string]$Version) {
 
 Write-Host '1. Modelos (YuNet, Haar, LBF)' -ForegroundColor Cyan
 
-Get-IfMissing 'https://raw.githubusercontent.com/opencv/opencv_zoo/main/models/face_detection_yunet/face_detection_yunet_2023mar.onnx' (Join-Path $Destination 'face_detection_yunet_2023mar.onnx')
-Get-IfMissing 'https://raw.githubusercontent.com/opencv/opencv/4.x/data/haarcascades/haarcascade_frontalface_default.xml' (Join-Path $Destination 'haarcascade_frontalface_default.xml')
-Get-IfMissing 'https://raw.githubusercontent.com/kurnianggoro/GSOC2017/master/data/lbfmodel.yaml' (Join-Path $Destination 'lbfmodel.yaml')
+foreach ($name in $models.Keys) { Get-Model $name }
 
 Write-Host '2. OpenCvSharp' -ForegroundColor Cyan
 
@@ -141,9 +185,21 @@ if (-not (Test-Path $netstandard)) {
 
 Write-Host '5. Comprobacion' -ForegroundColor Cyan
 
-foreach ($f in @('OpenCvSharp.dll', 'OpenCvSharpExtern.dll', 'face_detection_yunet_2023mar.onnx', 'haarcascade_frontalface_default.xml', 'lbfmodel.yaml', 'freenect.dll', 'libusb-1.0.dll')) {
+foreach ($f in @('OpenCvSharp.dll', 'OpenCvSharpExtern.dll', 'freenect.dll', 'libusb-1.0.dll')) {
     $ok = Test-Path (Join-Path $Destination $f)
     Write-Host ("  {0} {1}" -f $(if ($ok) { '[OK]' } else { '[--]' }), $f)
+}
+
+$modelosInvalidos = @()
+foreach ($name in $models.Keys) {
+    $file = Get-Item (Join-Path $Destination $name) -ErrorAction SilentlyContinue
+    $ok = Test-ModelOk $file $models[$name]
+    Write-Host ("  {0} {1}" -f $(if ($ok) { '[OK]' } else { '[FALLO]' }), $name)
+    if (-not $ok) { $modelosInvalidos += $name }
+}
+
+if ($modelosInvalidos.Count -gt 0) {
+    throw ('Modelos no validos en deps\lib: [' + ($modelosInvalidos -join ', ') + ']. Borra deps\lib y vuelve a ejecutar Get-Deps.ps1.')
 }
 
 Write-Host ''
