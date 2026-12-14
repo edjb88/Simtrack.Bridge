@@ -68,18 +68,21 @@ jobs:
       - name: Comparar exports NP* con la referencia
         shell: msys2 {0}
         run: |
-          set -euo pipefail
+          set -u
+          # Los nombres NP* solo aparecen en la tabla de exports de objdump -p;
+          # se extraen con grep -o para no depender del formato de la linea.
           extract() {
-            objdump -p "$1" | tr -d '\r' | grep -E '^[[:space:]]*\[[[:space:]]*[0-9]+\][[:space:]]+NP' | sed -E 's/^[[:space:]]*\[[[:space:]]*[0-9]+\][[:space:]]+//' | sort -u
+            objdump -p "$1" | tr -d '\r' | grep -oE 'NP_[A-Za-z0-9_]+' | sort -u
           }
-          extract "${{ matrix.output }}" > built.exports
-          extract "Simtrack.App/TrackIR/${{ matrix.output }}" > ref.exports
+          echo "objdump: $(command -v objdump || true)"
+          extract "${{ matrix.output }}" > built.exports || true
+          extract "Simtrack.App/TrackIR/${{ matrix.output }}" > ref.exports || true
           echo "Exports compilados (${{ matrix.output }}):"
           cat built.exports
           echo "Exports de referencia (Simtrack.App/TrackIR/${{ matrix.output }}):"
           cat ref.exports
-          if [ ! -s built.exports ]; then
-            echo "::error::No se encontraron exports NP* en ${{ matrix.output }}"
+          if [ ! -s built.exports ] || [ ! -s ref.exports ]; then
+            echo "::error::No se encontraron exports NP* en ${{ matrix.output }} o en la referencia"
             exit 1
           fi
           if ! diff -u ref.exports built.exports; then
