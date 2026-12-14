@@ -792,6 +792,16 @@ public sealed class BridgeService : IDisposable
                 File.WriteAllText(
                     path,
                     JsonSerializer.Serialize(template, new JsonSerializerOptions { WriteIndented = true }));
+
+                // Marca de asistente de primer arranque pendiente (5.1): MainWindow
+                // lo abre y se borra al cerrarlo.
+                try
+                {
+                    File.WriteAllText(SimtrackPaths.LogPath("wizard.pending"), DateTime.Now.ToString("s"));
+                }
+                catch
+                {
+                }
             }
             else
             {

@@ -43,6 +43,13 @@ Con eso el SDK de Microsoft deja de ver el sensor. Para volver: Administrador
 de dispositivos → desinstalar el dispositivo marcando *Eliminar software del
 controlador* → *Acción → Buscar cambios de hardware*.
 
+### Primer arranque
+
+La primera vez que se crean los ajustes se abre el **ASISTENTE**: comprueba el
+sensor (con botón para Zadig y DIAGNÓSTICO), la colocación y distancia, la prueba
+de ejes (con inversiones y recentrado), TrackIR/NPClient y un resumen. Se puede
+volver a abrir en cualquier momento desde **AJUSTES → ABRIR ASISTENTE**.
+
 Puente de tracking 6DOF para simracing. Recibe la pose de la cabeza del Kinect
 v1 (o de un tracker externo) y la publica a la vez en la memoria compartida de
 **FreeTrack 2.0** y en la interfaz **NPClient / TrackIR**, que es lo que leen

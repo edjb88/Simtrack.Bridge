@@ -1,0 +1,133 @@
+<Window x:Class="Simtrack.App.FirstRunWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Asistente · Simtrack Bridge"
+        Height="680"
+        Width="900"
+        WindowStartupLocation="CenterOwner"
+        Background="#0E1218"
+        ResizeMode="NoResize">
+
+    <Window.Resources>
+        <SolidColorBrush x:Key="PanelBrush" Color="#1B2330"/>
+
+        <Style TargetType="TextBlock">
+            <Setter Property="Foreground" Value="#F1F5F9"/>
+            <Setter Property="FontFamily" Value="Segoe UI"/>
+        </Style>
+
+        <Style TargetType="CheckBox">
+            <Setter Property="Foreground" Value="#F1F5F9"/>
+            <Setter Property="FontFamily" Value="Segoe UI"/>
+            <Setter Property="Margin" Value="0,0,18,0"/>
+        </Style>
+
+        <Style TargetType="Button">
+            <Setter Property="Background" Value="#253244"/>
+            <Setter Property="Foreground" Value="#F1F5F9"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="FontFamily" Value="Segoe UI"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="FontSize" Value="15"/>
+            <Setter Property="Padding" Value="18,12"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Chrome" Background="{TemplateBinding Background}" CornerRadius="10" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Chrome" Property="Background" Value="#31415A"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="Chrome" Property="Opacity" Value="0.45"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </Window.Resources>
+
+    <Grid Margin="28">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <StackPanel Grid.Row="0" Margin="0,0,0,14">
+            <TextBlock Text="ASISTENTE DE PUESTA EN MARCHA" FontSize="24" FontWeight="Bold" Foreground="#39D98A"/>
+            <TextBlock x:Name="StepCounterText" Text="Paso 1 de 5" FontSize="13" Foreground="#91A0B5" Margin="0,4,0,0"/>
+        </StackPanel>
+
+        <Border Grid.Row="1" Background="{StaticResource PanelBrush}" CornerRadius="12" Padding="24">
+            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                <Grid>
+                    <StackPanel x:Name="SensorPanel">
+                        <TextBlock Text="1. Sensor y driver" FontSize="20" FontWeight="Bold"/>
+                        <TextBlock TextWrapping="Wrap" FontSize="13" Foreground="#D7E0EA" Margin="0,12,0,0"
+                                   Text="El Kinect v1 necesita el driver libusbK en «Xbox NUI Camera» (y, si quieres mover el motor, también en «Xbox NUI Motor»). Instálalo con Zadig como administrador si aún no lo has hecho; al terminar, pulsa REINICIAR en la ventana principal para que se vuelva a abrir el puente."/>
+                        <TextBlock x:Name="SensorStatusText" FontSize="16" TextWrapping="Wrap" Margin="0,20,0,0"/>
+                        <StackPanel Orientation="Horizontal" Margin="0,18,0,0">
+                            <Button Content="ABRIR ZADIG" Click="ZadigButton_Click" Margin="0,0,10,0"/>
+                            <Button Content="ABRIR DIAGNÓSTICO" Click="DiagnosticsButton_Click"/>
+                        </StackPanel>
+                        <TextBlock x:Name="SensorHintText" FontSize="12" Foreground="#91A0B5" TextWrapping="Wrap" Margin="0,14,0,0"/>
+                    </StackPanel>
+
+                    <StackPanel x:Name="PlacementPanel" Visibility="Collapsed">
+                        <TextBlock Text="2. Colocación" FontSize="20" FontWeight="Bold"/>
+                        <TextBlock TextWrapping="Wrap" FontSize="13" Foreground="#D7E0EA" Margin="0,12,0,0"
+                                   Text="Colócate de frente al sensor, a unos 80-150 cm, con la cara despejada y sin nada que la tape (gorra, etc.). Con poca luz la app pasa sola a infrarrojos. El sensor debe quedar más o menos a la altura de tus ojos."/>
+                        <TextBlock x:Name="PlacementStatusText" FontSize="16" TextWrapping="Wrap" Margin="0,20,0,0"/>
+                        <TextBlock x:Name="PlacementHintText" FontSize="12" Foreground="#91A0B5" TextWrapping="Wrap" Margin="0,14,0,0"
+                                   Text="Si la distancia no es la ideal, el aviso es informativo: con 80-150 cm la detección y la profundidad son más estables. La distancia y la focal se ven en PROBAR."/>
+                    </StackPanel>
+
+                    <StackPanel x:Name="TestPanel" Visibility="Collapsed">
+                        <TextBlock Text="3. Prueba de movimiento" FontSize="20" FontWeight="Bold"/>
+                        <TextBlock TextWrapping="Wrap" FontSize="13" Foreground="#D7E0EA" Margin="0,12,0,0"
+                                   Text="Gira la cabeza a izquierda y derecha, arriba y abajo, y ladéala. Los valores de yaw, pitch y roll deben moverse. Si en el juego algún eje va al revés, marca su casilla de invertir. RECENTRAR deja la postura actual como centro."/>
+                        <TextBlock x:Name="ReadoutText" FontFamily="Consolas" FontSize="20" Foreground="#F1F5F9" Margin="0,20,0,0" Text="Yaw —   Pitch —   Roll —"/>
+                        <TextBlock x:Name="MotionText" FontSize="14" TextWrapping="Wrap" Margin="0,10,0,0"/>
+                        <StackPanel Orientation="Horizontal" Margin="0,16,0,0">
+                            <CheckBox x:Name="InvertYawCheck" Content="Invertir Yaw" Click="InvertCheck_Click"/>
+                            <CheckBox x:Name="InvertPitchCheck" Content="Invertir Pitch" Click="InvertCheck_Click"/>
+                            <CheckBox x:Name="InvertRollCheck" Content="Invertir Roll" Click="InvertCheck_Click"/>
+                            <Button Content="RECENTRAR" Click="RecenterButton_Click"/>
+                        </StackPanel>
+                    </StackPanel>
+
+                    <StackPanel x:Name="TrackirPanel" Visibility="Collapsed">
+                        <TextBlock Text="4. TrackIR / NPClient" FontSize="20" FontWeight="Bold"/>
+                        <TextBlock TextWrapping="Wrap" FontSize="13" Foreground="#D7E0EA" Margin="0,12,0,0"
+                                   Text="Para que los juegos con soporte TrackIR vean el tracking, instala el puente NPClient. Se registra solo para tu usuario (sin administrador) y guarda una copia del registro anterior por si quieres restaurarlo desde AJUSTES."/>
+                        <TextBlock x:Name="TrackIrStatusText" FontSize="16" TextWrapping="Wrap" Margin="0,20,0,0"/>
+                        <Button Content="INSTALAR TRACKIR" Click="InstallTrackIrButton_Click" HorizontalAlignment="Left" Margin="0,16,0,0"/>
+                        <TextBlock x:Name="TrackIrHintText" FontSize="12" Foreground="#91A0B5" TextWrapping="Wrap" Margin="0,14,0,0"/>
+                    </StackPanel>
+
+                    <StackPanel x:Name="SummaryPanel" Visibility="Collapsed">
+                        <TextBlock Text="5. Listo" FontSize="20" FontWeight="Bold"/>
+                        <TextBlock TextWrapping="Wrap" FontSize="13" Foreground="#D7E0EA" Margin="0,12,0,0"
+                                   Text="Ya está. Abre tu juego, elige el dispositivo TrackIR y pulsa F12 para recentrar cuando quieras. En PROBAR puedes ajustar ganancias, suavizado, curvas, zona muerta, predicción, confianza mínima, focal automática, salida UDP... y desde AJUSTES → ABRIR ASISTENTE puedes volver a ver esta guía."/>
+                        <TextBlock x:Name="SummaryStatusText" FontSize="14" TextWrapping="Wrap" Margin="0,20,0,0"/>
+                        <StackPanel Orientation="Horizontal" Margin="0,18,0,0">
+                            <Button Content="ABRIR PROBAR" Click="OpenTestButton_Click" Margin="0,0,10,0"/>
+                            <Button Content="ABRIR DIAGNÓSTICO" Click="DiagnosticsButton_Click"/>
+                        </StackPanel>
+                    </StackPanel>
+                </Grid>
+            </ScrollViewer>
+        </Border>
+
+        <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0">
+            <Button x:Name="BackButton" Content="ATRÁS" Click="BackButton_Click" Margin="0,0,10,0"/>
+            <Button x:Name="NextButton" Content="SIGUIENTE" Click="NextButton_Click"/>
+            <Button Content="CERRAR" Click="CloseButton_Click" Margin="10,0,0,0"/>
+        </StackPanel>
+    </Grid>
+</Window>

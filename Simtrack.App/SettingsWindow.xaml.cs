@@ -112,6 +112,13 @@ public partial class SettingsWindow : Window
         }
     }
 
+    private void WizardButton_Click(object sender, RoutedEventArgs e)
+    {
+        Window? owner = Owner;
+        Close();
+        new FirstRunWindow(_bridge) { Owner = owner }.Show();
+    }
+
     private void CloseButton_Click(object sender, RoutedEventArgs e)
     {
         Close();

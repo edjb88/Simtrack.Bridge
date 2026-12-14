@@ -25,7 +25,7 @@ Hecho = implementado y compilado; probado cuando se indica.
 | 4.6 Clip reflectante pasivo con IR | **Experimento instrumentado**: detector de blobs IR (`--ir-markers`) + `--markerlog` + `Analyze-Markers.ps1` + `--ir-video` fijo + dump IR; baseline sin clip (811 frames: 48 % con >=1 destello pequeno, 0,2 % con >=4) y protocolo; falta la prueba con clip fisico y, si procede, estimar la pose con los marcadores. |
 | 4.7 Modelo de landmarks ONNX | **Evaluado, no adoptado**: modelo de 68 puntos de yinguobing (28 MB) frente a LBF; OCV DNN 4.9 lo ejecuta, pero el ruido no mejora (peor en IR), los puntos difieren ~20 % y la licencia y el tamano no compensan. Se mantiene LBF; quedan `--dump-frames` (host) y `tools/Evaluate-OnnxLandmarks.py` para futuras pruebas. |
 | 4.8 Robustez de sesión larga (soak test) | **Hecho**: logs con rotación (`kinect.log` 2 MB, `latency.log` 1 MB, `poses.csv` 10 MB también en caliente), watchdog reinicia el host si se cierra o deja de mandar telemetría (>10 s, espera 60 s, recentrado), y `tools/Test-Soak.ps1` para medir memoria/handles/rotaciones; mediciones en PRUEBAS. |
-| 5.1 Asistente de primer arranque | Parcial: DIAGNÓSTICO en el primer arranque; wizard de driver/colocación/prueba pendiente. |
+| 5.1 Asistente de primer arranque | **Hecho**: asistente de 5 pasos (sensor/Zadig, colocación con distancia, prueba de ejes con inversiones y recentrado, TrackIR y resumen) con estado en vivo; se abre al crear los ajustes por primera vez (`wizard.pending`) y se relanza desde AJUSTES → ABRIR ASISTENTE; verificado con UI Automation. |
 | 5.2 Dos niveles de ajustes y presets | Pendiente. |
 
 ## Rescatado de los documentos retirados
@@ -120,7 +120,7 @@ está en el historial de lectura rápida:
 | 45 | Scripts mezclados | **Hecho**: scripts viejos y herramientas sueltas retirados en la limpieza. |
 | 48 | Documentacion desincronizada | **Hecho**: README/PRUEBAS/CAMBIOS; INFORME/PROBLEMAS/REFERENCIAS retirados del arbol (historial). |
 | 53 | Zadig manual | **Mejorado**: boton ZADIG en DIAGNOSTICO con guia. |
-| 54 | Sin asistente de primer arranque | **Parcial**: el primer arranque abre DIAGNOSTICO; el wizard guiado (Zadig/colocacion/prueba) queda pendiente. |
+| 54 | Sin asistente de primer arranque | **Hecho**: asistente guiado de 5 pasos en el primer arranque y relanzable desde AJUSTES. |
 | 55 | Diagnostico sin semaforos | **Hecho**: ventana DIAGNOSTICO. |
 | 56 | Privacidad | **Hecho**: documentada en README. |
 | 57 | Bandeja/autostart | **Hecho**: bandeja + inicio con Windows. |

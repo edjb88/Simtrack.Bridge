@@ -321,3 +321,45 @@ en 9 min y los handles quedan planos (ruido de GC). Crecimiento de ficheros:
 Nota: la app se calienta en el primer minuto (JIT + modelos + UI); la comparacion
 util es de 1 min al final. El host consume ~1,7 nucleos (OpenCV/LBF + preview)
 y la app ~17 s de CPU en 10 min.
+
+## 12. Asistente de primer arranque (5.1)
+
+**Flujo** (`FirstRunWindow`): 5 pasos con estado en vivo, botones ATRAS /
+SIGUIENTE (TERMINAR en el ultimo) y CERRAR; se puede cerrar en cualquier paso
+(se puede relanzar desde AJUSTES -> ABRIR ASISTENTE):
+
+1. **Sensor y driver**: dice si el puente responde (telemetria: modo y fps), si
+   usa tracker externo o si el motor esta detenido; botones ABRIR ZADIG (busca
+   zadig.exe o abre la web) y ABRIR DIAGNOSTICO.
+2. **Colocacion**: cara detectada y distancia en cm con aviso si esta fuera de
+   80-150 cm.
+3. **Prueba de movimiento**: yaw/pitch/roll en vivo y deteccion de amplitud
+   (>2,5 grados en algun eje) durante la visita al paso; casillas para invertir
+   yaw/pitch/roll (se aplican y guardan) y RECENTRAR.
+4. **TrackIR / NPClient**: estado real (instalado/pendiente) y INSTALAR TRACKIR.
+5. **Resumen**: sensor, TrackIR y salida FreeTrack; ABRIR PROBAR / ABRIR
+   DIAGNOSTICO; TERMINAR.
+
+**Cuando se abre**: al crear `simtrack.settings.json` por primera vez,
+`BridgeService` deja `wizard.pending` junto a los datos; `MainWindow` abre el
+asistente si existe esa marca. Al cerrarlo se borra `wizard.pending` y se escribe
+`wizard.done`. Unas instalaciones existentes (sin la marca) no lo ven
+automaticamente; lo relanzan desde AJUSTES. En AJUSTES se anadio la seccion
+ASISTENTE y el contenido paso a ScrollViewer (la ventana paso a 680 px).
+
+**Comprobacion** (app publicada + UI Automation): en este entorno la app no
+puede escribir fuera del workspace, asi que el primer arranque se simulo
+creando `wizard.pending` junto a los ajustes portables. Resultado:
+
+- Paso 1: "Sensor OK: el puente responde (modo RGB, 31 fps)."
+- Paso 2: "Cara detectada a 72 cm. Estas algo cerca: lo ideal son 80-150 cm."
+- Paso 3: "Yaw -0,3 Pitch 8,8 Roll -5,0" y "Movimiento detectado (amplitud yaw
+  3, pitch 3, roll 2)."
+- Paso 4: "Instalado: ... 64 bits OK - 32 bits OK."
+- Paso 5: "Sensor: Kinect respondiendo / TrackIR/NPClient instalado / Salida
+  FreeTrack abierta."; TERMINAR cerro el asistente, borro `wizard.pending` y
+  escribio `wizard.done`.
+- Al reiniciar la app no se abre solo; AJUSTES -> ABRIR ASISTENTE lo reabre
+  (AJUSTES se cierra) y CERRAR lo cierra.
+
+No hay tests unitarios nuevos (es UI); el parseo/estado de la app no cambio.
