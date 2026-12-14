@@ -20,6 +20,12 @@ namespace Simtrack.Kinect
     {
         private const int PosePort = 4246;
 
+        /// <summary>Focal efectiva (px) ajustada contra la profundidad del sensor.</summary>
+        private const double FaceFocalPx = 575.6;
+
+        /// <summary>Ancho de cara asumido (cm) para la Z por tamano.</summary>
+        private const double FaceWidthCm = 13.0;
+
         private static readonly UdpClient Sender = new UdpClient();
         private static readonly IPEndPoint Target = new IPEndPoint(IPAddress.Loopback, PosePort);
 
@@ -59,6 +65,9 @@ namespace Simtrack.Kinect
 
         /// <summary>Lo pone el hilo de control (orden "quit") para salir limpio.</summary>
         private static volatile bool _quitRequested;
+
+        /// <summary>Volcado de z por tamano de cara vs profundidad (calibracion).</summary>
+        private static System.IO.StreamWriter _depthDump;
 
         /// <summary>Ticks UTC del frame que se esta procesando (para medir latencia).</summary>
         private static long _captureTicks;
@@ -126,6 +135,20 @@ namespace Simtrack.Kinect
 
                     if (arg == "--no-depth")
                         FreenectHost.DepthEnabled = false;
+
+                    if (arg.StartsWith("--dump-depth="))
+                    {
+                        try
+                        {
+                            _depthDump = new System.IO.StreamWriter(
+                                arg.Substring("--dump-depth=".Length), false, System.Text.Encoding.UTF8);
+                            _depthDump.WriteLine("ticks;spanPx;zFaceCm;depthCm;mad;samples");
+                            _depthDump.AutoFlush = true;
+                        }
+                        catch
+                        {
+                        }
+                    }
 
                     if (arg == "--euler=legacy")
                         RgbHeadPose.UseZyx = false;
@@ -1380,15 +1403,17 @@ namespace Simtrack.Kinect
                         span = maxPx - minPx;
                     }
 
-                    double zFace = span > 20 ? 533.0 * 13.0 / span : pz;
-                    double zcm = zFace;
+                    // Z por tamano de cara. La constante es empirica: se ajusto
+                    // contra la profundidad del sensor (K = profundidad * span / 13),
+                    // que dio 575,6 de mediana (el 533 nominal dejaba la Z un 7 %
+                    // corta). Solo se usa cuando no hay profundidad fiable.
+                    double zFace = span > 20 ? FaceFocalPx * FaceWidthCm / span : pz;
                     double depthCm = depthMm / 10.0;
 
-                    if (quality != "baja" && depthCm > 60 && depthCm < 200 &&
-                        Math.Abs(depthCm - zFace) < 40)
-                    {
-                        zcm = (depthCm + zFace) / 2.0;
-                    }
+                    // La profundidad es mucho mas estable (sd 0,14 cm frente a
+                    // 1,31 cm del tamano de cara), asi que manda ella sola.
+                    bool depthOk = samplesUsed > 100 && mad < 40 && depthCm > 40 && depthCm < 200;
+                    double zcm = depthOk ? depthCm : zFace;
                     double xcm = (pose.LastCenterX - 320.0) * zcm / 533.0;
                     double ycm = (pose.LastCenterY - 240.0) * zcm / 533.0;
 
@@ -1396,6 +1421,13 @@ namespace Simtrack.Kinect
                     // (LastPitchGeo) nunca llega a calcularse y dejaba el eje
                     // clavado en 0, asi que no se puede usar.
                     // double pitch = pose.LastPitchGeo;  // <-- siempre 0
+
+                    if (_depthDump != null)
+                    {
+                        _depthDump.WriteLine(string.Format(System.Globalization.CultureInfo.InvariantCulture,
+                            "{0:F0};{1:F1};{2:F1};{3:F1};{4:F0};{5}",
+                            DateTime.UtcNow.Ticks / 10000.0, span, zFace, depthCm, mad, samplesUsed));
+                    }
 
                     // Poses imposibles (PnP inestable): se descartan ANTES de
                     // filtrar, para que un frame malo no contamine el suavizado.
