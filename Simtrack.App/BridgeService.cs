@@ -270,6 +270,73 @@ public sealed class BridgeService : IDisposable
         }
     }
 
+    /// <summary>Copia un perfil guardado a un fichero elegido (para compartirlo).</summary>
+    public string ExportProfile(string name, string targetPath)
+    {
+        try
+        {
+            string safe = SanitizeProfileName(name ?? string.Empty);
+            string path = Path.Combine(ProfilesDirectory, safe + ".json");
+
+            if (safe.Length == 0 || !File.Exists(path))
+                return "No existe el perfil " + safe;
+
+            File.Copy(path, targetPath, true);
+            string message = "Perfil exportado: " + safe + " -> " + targetPath;
+            Log(message);
+            return message;
+        }
+        catch (Exception ex)
+        {
+            return "Error exportando perfil: " + ex.Message;
+        }
+    }
+
+    /// <summary>
+    /// Importa un perfil JSON a la carpeta de perfiles (no lo aplica). Si el nombre
+    /// ya existe, anade -2, -3... en vez de sobrescribir.
+    /// </summary>
+    public string ImportProfile(string sourcePath)
+    {
+        try
+        {
+            if (!File.Exists(sourcePath))
+                return "No existe el fichero " + sourcePath;
+
+            string json = File.ReadAllText(sourcePath);
+
+            if (!ProfileFile.TryParse(json, out _))
+                return "El fichero no es un perfil valido de Simtrack.";
+
+            string baseName = SanitizeProfileName(Path.GetFileNameWithoutExtension(sourcePath));
+            if (baseName.Length == 0)
+                baseName = "importado";
+
+            string target = Path.Combine(ProfilesDirectory, baseName + ".json");
+
+            if (string.Equals(Path.GetFullPath(sourcePath), Path.GetFullPath(target), StringComparison.OrdinalIgnoreCase))
+                return "El perfil ya esta en tu carpeta de perfiles: " + baseName;
+
+            int n = 2;
+
+            while (File.Exists(target))
+            {
+                target = Path.Combine(ProfilesDirectory, baseName + "-" + n + ".json");
+                n++;
+            }
+
+            File.Copy(sourcePath, target);
+            string imported = Path.GetFileNameWithoutExtension(target);
+            string message = "Perfil importado: " + imported;
+            Log(message);
+            return message;
+        }
+        catch (Exception ex)
+        {
+            return "Error importando perfil: " + ex.Message;
+        }
+    }
+
     /// <summary>Reaplica en vivo sin escribir el archivo (sliders del modo prueba).</summary>
     public void ApplySettingsLive()
     {
