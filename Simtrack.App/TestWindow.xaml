@@ -99,6 +99,15 @@
                     <TextBlock Text="Los cambios se aplican en vivo al motor y a lo que recibe el juego."
                                FontSize="12" Foreground="#91A0B5" TextWrapping="Wrap" Margin="0,6,0,14"/>
 
+                    <TextBlock Text="PRESETS" FontSize="12" FontWeight="Bold" Foreground="#91A0B5" Margin="0,0,0,8"/>
+                    <WrapPanel Margin="0,0,0,4">
+                        <Button Content="SUAVE" Padding="10,6" Margin="0,0,6,6" Click="PresetSoothing_Click"/>
+                        <Button Content="EQUILIBRADO" Padding="10,6" Margin="0,0,6,6" Click="PresetBalanced_Click"/>
+                        <Button Content="ÁGIL" Padding="10,6" Margin="0,0,6,6" Click="PresetAgile_Click"/>
+                        <Button Content="SIMRACING" Padding="10,6" Margin="0,0,6,6" Click="PresetSimracing_Click"/>
+                    </WrapPanel>
+                    <CheckBox x:Name="AdvancedCheck" Content="Mostrar ajustes avanzados" Checked="AdvancedCheck_Changed" Unchecked="AdvancedCheck_Changed" Margin="0,2,0,10"/>
+
                     <TextBlock Text="GANANCIA YAW" FontSize="12" FontWeight="Bold" Foreground="#91A0B5"/>
                     <Grid>
                         <Grid.ColumnDefinitions>
@@ -159,18 +168,6 @@
                         <CheckBox x:Name="InvertZCheck" Content="Z" Click="InvertCheck_Click"/>
                     </WrapPanel>
 
-                    <TextBlock Text="CÁMARA · FOCAL (633/533 segun sensor)" FontSize="12" FontWeight="Bold" Foreground="#91A0B5" Margin="0,12,0,0"/>
-                    <Grid>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*"/>
-                            <ColumnDefinition Width="56"/>
-                        </Grid.ColumnDefinitions>
-                        <Slider x:Name="FocalSlider" Minimum="400" Maximum="800" SmallChange="5" LargeChange="20" ValueChanged="FocalSlider_ValueChanged"/>
-                        <TextBlock x:Name="FocalText" Grid.Column="1" VerticalAlignment="Center" Text="533"/>
-                    </Grid>
-                    <CheckBox x:Name="FocalAutoCheck" Content="Focal automática (con la profundidad)" Margin="0,8,0,0" Click="FocalAutoCheck_Click"/>
-                    <Button Content="REINICIAR KINECT (aplicar focal)" HorizontalAlignment="Left" Padding="12,7" Margin="0,8,0,0" Click="RestartKinectButton_Click"/>
-
                     <TextBlock Text="PERFILES POR JUEGO" FontSize="12" FontWeight="Bold" Foreground="#91A0B5" Margin="0,12,0,0"/>
                     <Grid>
                         <Grid.ColumnDefinitions>
@@ -188,6 +185,19 @@
                         <ComboBox x:Name="ProfilesCombo" VerticalContentAlignment="Center"/>
                         <Button Grid.Column="1" Content="CARGAR" Padding="12,7" Margin="8,0,0,0" Click="LoadProfileButton_Click"/>
                     </Grid>
+
+                    <StackPanel x:Name="AdvancedPanel" Visibility="Collapsed">
+                    <TextBlock Text="CÁMARA · FOCAL (px)" FontSize="12" FontWeight="Bold" Foreground="#91A0B5" Margin="0,12,0,0"/>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="56"/>
+                        </Grid.ColumnDefinitions>
+                        <Slider x:Name="FocalSlider" Minimum="400" Maximum="800" SmallChange="5" LargeChange="20" ValueChanged="FocalSlider_ValueChanged"/>
+                        <TextBlock x:Name="FocalText" Grid.Column="1" VerticalAlignment="Center" Text="533"/>
+                    </Grid>
+                    <CheckBox x:Name="FocalAutoCheck" Content="Focal automática (con la profundidad)" Margin="0,8,0,0" Click="FocalAutoCheck_Click"/>
+                    <Button Content="REINICIAR KINECT (aplicar focal)" HorizontalAlignment="Left" Padding="12,7" Margin="0,8,0,0" Click="RestartKinectButton_Click"/>
 
                     <TextBlock Text="CURVA DE RESPUESTA (1 = lineal)" FontSize="12" FontWeight="Bold" Foreground="#91A0B5" Margin="0,12,0,0"/>
                     <Grid>
@@ -284,6 +294,8 @@
                         <CheckBox x:Name="UdpOutputCheck" Content="Enviar pose" Click="UdpOutputCheck_Click" VerticalAlignment="Center"/>
                         <TextBlock Text="Puerto:" VerticalAlignment="Center" Margin="14,0,6,0" FontSize="12"/>
                         <TextBox x:Name="UdpPortBox" Width="64" VerticalContentAlignment="Center" TextChanged="UdpPortBox_TextChanged"/>
+                    </StackPanel>
+
                     </StackPanel>
 
                     <TextBlock x:Name="StatusText" FontSize="12" Foreground="#39D98A" Margin="0,12,0,0" TextWrapping="Wrap"/>

@@ -488,5 +488,34 @@ double Deg(double rad) => rad * 180.0 / Math.PI;
     Check("marcadores IR: umbral descarta gris", IrMarkerDetector.Detect(low, 640, 480, 230, 3, 4000, buf) == 0);
 }
 
+// Presets de ajustes (5.2).
+{
+    PoseSettings s = new();
+    s.InvertX = true;
+    s.FocalPx = 612;
+    s.FocalAuto = false;
+    s.UdpOutputEnabled = true;
+    s.UdpOutputPort = 4300;
+    s.LogCsv = true;
+
+    PresetLibrary.Apply(s, PresetKind.Equilibrado);
+    Near("preset equilibrado: giro", s.RotationSmoothing, 0.15, 1e-9);
+    Near("preset equilibrado: posicion", s.PositionSmoothing, 0.25, 1e-9);
+
+    PresetLibrary.Apply(s, PresetKind.Suave);
+    Check("preset suave", Math.Abs(s.RotationSmoothing - 0.35) < 1e-9 && Math.Abs(s.PositionSmoothing - 0.45) < 1e-9);
+
+    PresetLibrary.Apply(s, PresetKind.Agil);
+    Check("preset agil", Math.Abs(s.RotationSmoothing - 0.04) < 1e-9 && Math.Abs(s.PositionSmoothing - 0.10) < 1e-9);
+
+    PresetLibrary.Apply(s, PresetKind.Simracing);
+    Check("preset simracing", Math.Abs(s.GainYaw - 1.15) < 1e-9 && Math.Abs(s.CurveYaw - 1.5) < 1e-9
+        && Math.Abs(s.PredictionMs - 8.0) < 1e-9 && Math.Abs(s.MinQuality - 0.15) < 1e-9);
+
+    Check("presets: no tocan inversiones/focal/salida", s.InvertX && Math.Abs(s.FocalPx - 612) < 1e-9
+        && !s.FocalAuto && s.UdpOutputEnabled && s.UdpOutputPort == 4300 && s.LogCsv);
+    Check("presets: cuatro nombres", PresetLibrary.Names.Count == 4);
+}
+
 Console.WriteLine(failures == 0 ? "\nTodos los tests OK." : $"\n{failures} test(s) fallando.");
 return failures == 0 ? 0 : 1;

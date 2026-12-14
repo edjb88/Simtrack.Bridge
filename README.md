@@ -122,6 +122,10 @@ software del controlador" → Acción → Buscar cambios de hardware.
 
 ## Ajuste fino sin juego (ventana PROBAR)
 
+- **Presets** (Suave, Equilibrado, Ágil, Simracing) y dos niveles: el bloque
+  **básico** (ganancias, suavizado, invertir, perfiles) y el **avanzado**
+  colapsable (focal, curvas, zona muerta, predicción, confianza mínima, tracker
+  externo y salida UDP), que se recuerda en `AdvancedMode`.
 - Ganancias por eje (yaw/pitch/roll), **curvas de respuesta** (exponente 0,3-3;
   >1 = más fino en movimientos pequeños) y **zona muerta** de giro por eje en
   grados.

@@ -363,3 +363,32 @@ creando `wizard.pending` junto a los ajustes portables. Resultado:
   (AJUSTES se cierra) y CERRAR lo cierra.
 
 No hay tests unitarios nuevos (es UI); el parseo/estado de la app no cambio.
+
+## 13. Ajustes simple/avanzado y presets (5.2)
+
+**Niveles.** En PROBAR (columna de configuracion) la casilla "Mostrar ajustes
+avanzados" (guardada en `AdvancedMode`) oculta o muestra el bloque avanzado. En
+**basico** quedan PRESETS, ganancias yaw/pitch/roll, suavizado de rotacion y
+posicion, invertir ejes y perfiles por juego. En **avanzado** aparecen focal
+(manual/automatica + reiniciar Kinect), curvas, zona muerta, prediccion,
+confianza minima, unidades del tracker externo y salida UDP. El bloque avanzado
+empieza colapsado; la casilla recuerda el estado al guardar.
+
+**Presets** (`PresetLibrary`, con tests): botones SUAVE, EQUILIBRADO, AGIL y
+SIMRACING aplican valores de partida y se guardan al momento. Solo tocan
+ganancias, suavizado, curvas, zona muerta, prediccion y confianza minima; no
+cambian inversiones, focal, unidades, salida UDP ni perfiles.
+
+| Preset | Suavizado giro/pos | Ganancias | Curvas yaw/pitch/roll | Zona muerta | Prediccion | Confianza min |
+| --- | --- | --- | --- | --- | --- | --- |
+| Suave | 0,35 / 0,45 | 1 / 1 / 1 | 1 / 1 / 1 | 0 | 0 | 0 |
+| Equilibrado | 0,15 / 0,25 | 1 / 1 / 1 | 1 / 1 / 1 | 0 | 0 | 0 |
+| Agil | 0,04 / 0,10 | 1 / 1 / 1 | 1 / 1 / 1 | 0 | 0 | 0 |
+| Simracing | 0,12 / 0,20 | 1,15 / 1 / 1 | 1,5 / 1,2 / 1,2 | 0,15 | 8 ms | 0,15 |
+
+**Comprobacion.** Tests: **95/95 OK** (8 nuevos: valores de cada preset, que no
+tocan inversiones/focal/salida y los cuatro nombres). Con la app publicada y UI
+Automation: el bloque avanzado no esta al abrir; al marcar la casilla aparecen
+"CURVA DE RESPUESTA", "CAMARA - FOCAL (px)" y "SALIDA UDP"; al desmarcarla se
+ocultan. SUAVE aplica y guarda 0,35/0,45 (textos `0,35`/`0,45` en la UI y en
+`simtrack.settings.json`); EQUILIBRADO vuelve a 0,15/0,25 y guarda.

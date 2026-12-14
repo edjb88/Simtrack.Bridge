@@ -890,6 +890,7 @@ public sealed class BridgeService : IDisposable
         to.PredictionMs = from.PredictionMs;
         to.FocalPx = from.FocalPx;
         to.FocalAuto = from.FocalAuto;
+        to.AdvancedMode = from.AdvancedMode;
         to.MinQuality = from.MinQuality;
         to.UdpOutputEnabled = from.UdpOutputEnabled;
         to.UdpOutputHost = from.UdpOutputHost;

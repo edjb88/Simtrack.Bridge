@@ -55,6 +55,9 @@ public sealed class PoseSettings
     /// <summary>Calcular la focal automaticamente con la profundidad (host --auto-focal).</summary>
     public bool FocalAuto { get; set; } = true;
 
+    /// <summary>Mostrar tambien los ajustes avanzados en la ventana PROBAR (5.2).</summary>
+    public bool AdvancedMode { get; set; } = false;
+
     /// <summary>Umbral de confianza (0..1): las poses por debajo se descartan.</summary>
     public double MinQuality { get; set; } = 0.0;
 
