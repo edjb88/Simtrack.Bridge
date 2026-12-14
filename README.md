@@ -299,8 +299,14 @@ redistribuyen. Tests: `dotnet run --project Simtrack.Tests`.
 - La traslación X/Y se toma del **centro de la malla** (ojos + boca), no del
   centro de la caja de detección, que se desplaza al girar la cara.
 - Cada paquete lleva una **calidad 0..1** (error de reproyección + tamaño de
-  cara). En PROBAR se ve como "calidad NN%". Con calidad baja, `PoseFusion`
-  aumenta automáticamente el suavizado de rotación.
+  cara) y **confianza por eje** de rotación (paquete de 96 B). En PROBAR se ve
+  como `calidad NN% (y xx p xx r xx)`. Con confianza baja por eje, `PoseFusion`
+  aumenta el suavizado solo de ese eje (el yaw aguanta mejor los giros que el
+  roll).
+- El yaw 2D promedia los **centros de ojos, boca y nariz** sobre la malla: el
+  ruido crudo baja de ~5,0° a ~3,2° (sin latencia añadida). Medición y tabla de
+  pruebas en [PRUEBAS.md](PRUEBAS.md); ruido crudo con
+  `--rawlog=crudo.csv` + `tools/RawNoise.ps1`.
 
 ## Bandeja, inicio con Windows y privacidad
 
@@ -334,6 +340,7 @@ mientras el puente está en marcha.
 | `tools/Get-Deps.ps1` | Descarga OpenCV, modelos y System.* para compilar el puente |
 | `tools/Build-Kinect.ps1` | Compila el host del Kinect (csc 4.0) |
 | `tools/Build-Installer.ps1` | Genera el instalador Inno Setup |
+| `tools/RawNoise.ps1` | Ruido de alta frecuencia de la pose cruda (`--rawlog`) |
 | `tools/Analyze-Poses.ps1` | Métricas offline de `poses.csv` (tasa, temblor, intervalos entre poses) |
 | `tools/Diagnose-Network.ps1` | Diagnóstico de puertos, registro y log |
 | `tools/Allow-Firewall.ps1` | Abre solo UDP 4247 en el firewall |

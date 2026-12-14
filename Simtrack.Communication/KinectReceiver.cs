@@ -24,6 +24,9 @@ public sealed class KinectReceiver : IDisposable
     /// <summary>Paquete actual con calidad: 6 doubles + marca + secuencia + calidad.</summary>
     public const int PacketSizeWithQuality = 72;
 
+    /// <summary>Paquete actual con calidad por eje: 72 + yaw + pitch + roll.</summary>
+    public const int PacketSizeWithAxisQuality = 96;
+
     private double _lastSeq;
 
     private readonly object _gate = new();
@@ -143,9 +146,17 @@ public sealed class KinectReceiver : IDisposable
         }
     }
 
+    private static double ReadQuality(byte[] data, int offset)
+    {
+        double q = BitConverter.Int64BitsToDouble(BinaryPrimitives.ReadInt64LittleEndian(data.AsSpan(offset, 8)));
+
+        return double.IsFinite(q) ? Math.Clamp(q, 0.0, 1.0) : double.NaN;
+    }
+
     private HeadPose? TryParse(byte[] data)
     {
-        bool conMarca = data.Length == PacketSizeWithStamp || data.Length == PacketSizeWithSeq || data.Length == PacketSizeWithQuality;
+        bool conMarca = data.Length == PacketSizeWithStamp || data.Length == PacketSizeWithSeq
+                        || data.Length == PacketSizeWithQuality || data.Length == PacketSizeWithAxisQuality;
 
         if (data.Length != PacketSize && !conMarca)
             return null;
@@ -187,7 +198,7 @@ public sealed class KinectReceiver : IDisposable
         }
 
         // Numero de secuencia: se descartan duplicados y paquetes fuera de orden.
-        if (data.Length == PacketSizeWithSeq || data.Length == PacketSizeWithQuality)
+        if (data.Length == PacketSizeWithSeq || data.Length == PacketSizeWithQuality || data.Length == PacketSizeWithAxisQuality)
         {
             long seqBits = BinaryPrimitives.ReadInt64LittleEndian(data.AsSpan(56, 8));
             double seq = BitConverter.Int64BitsToDouble(seqBits);
@@ -202,14 +213,22 @@ public sealed class KinectReceiver : IDisposable
         }
 
         double quality = 1.0;
+        double qYaw = double.NaN, qPitch = double.NaN, qRoll = double.NaN;
 
-        if (data.Length == PacketSizeWithQuality)
+        if (data.Length == PacketSizeWithQuality || data.Length == PacketSizeWithAxisQuality)
         {
             long qualityBits = BinaryPrimitives.ReadInt64LittleEndian(data.AsSpan(64, 8));
             double q = BitConverter.Int64BitsToDouble(qualityBits);
 
             if (double.IsFinite(q))
                 quality = Math.Clamp(q, 0.0, 1.0);
+        }
+
+        if (data.Length == PacketSizeWithAxisQuality)
+        {
+            qYaw = ReadQuality(data, 72);
+            qPitch = ReadQuality(data, 80);
+            qRoll = ReadQuality(data, 88);
         }
 
         return new HeadPose
@@ -223,7 +242,10 @@ public sealed class KinectReceiver : IDisposable
             ReceivedAt = DateTime.UtcNow,
             CaptureAt = captura,
             Source = "Kinect",
-            Quality = quality
+            Quality = quality,
+            QualityYaw = qYaw,
+            QualityPitch = qPitch,
+            QualityRoll = qRoll
         };
     }
 

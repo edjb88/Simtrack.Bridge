@@ -380,15 +380,30 @@ namespace Simtrack.Kinect
                     double sinEye = 0.0;
                     double sinMouth = 0.0;
 
+                    // Centros promediados sobre varios puntos de la malla (antes:
+                    // una sola punta de nariz y las esquinas de ojos/boca). El
+                    // yaw 2D amplifica mucho el ruido de 1 punto: ~0,5 px de
+                    // temblor ya son ~1,6 grados. Las distancias (eyeLen/mouthLen)
+                    // se dejan en las esquinas para no cambiar la calibracion.
+                    double eyeCenterX = 0, mouthCenterX = 0, noseCenterX = 0;
+
+                    for (var k = 36; k <= 47; k++) eyeCenterX += points[k].X;
+                    for (var k = 48; k <= 67; k++) mouthCenterX += points[k].X;
+                    for (var k = 30; k <= 35; k++) noseCenterX += points[k].X;
+
+                    eyeCenterX /= 12.0;
+                    mouthCenterX /= 20.0;
+                    noseCenterX /= 6.0;
+
                     if (eyeLen > 5)
                     {
-                        double noseEye = (points[30].X - (points[36].X + points[45].X) / 2.0) / eyeLen;
+                        double noseEye = (noseCenterX - eyeCenterX) / eyeLen;
                         sinEye = -noseEye / (135.0 / 450.0);
                     }
 
                     if (mouthLen > 5)
                     {
-                        double noseMouth = (points[30].X - (points[48].X + points[54].X) / 2.0) / mouthLen;
+                        double noseMouth = (noseCenterX - mouthCenterX) / mouthLen;
                         sinMouth = -noseMouth / (125.0 / 300.0);
                     }
 

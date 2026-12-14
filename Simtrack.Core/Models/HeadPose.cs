@@ -30,6 +30,17 @@ public sealed class HeadPose
     /// <summary>Calidad 0..1 de la pose (1 = perfecta).</summary>
     public double Quality { get; init; } = 1.0;
 
+    /// <summary>Calidad 0..1 por eje de rotación; NaN = usar Quality.</summary>
+    public double QualityYaw { get; init; } = double.NaN;
+    public double QualityPitch { get; init; } = double.NaN;
+    public double QualityRoll { get; init; } = double.NaN;
+
+    /// <summary>Confianza efectiva de un eje (cae a Quality si no viene).</summary>
+    public double QualityFor(double perAxis)
+    {
+        return double.IsFinite(perAxis) ? Math.Clamp(perAxis, 0.0, 1.0) : Math.Clamp(Quality, 0.0, 1.0);
+    }
+
     public override string ToString()
     {
         return $"X: {X:F2} cm | Y: {Y:F2} cm | Z: {Z:F2} cm | " +

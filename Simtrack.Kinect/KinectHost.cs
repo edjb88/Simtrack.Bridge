@@ -116,6 +116,8 @@ namespace Simtrack.Kinect
         private static long _depthFrames;
         private static string _mode = "seated";
         private static string _logPath;
+        private static string _rawLogPath;
+        private static System.IO.StreamWriter _rawLog;
         private static string _frameDumpPath;
         private static int _freenectAngle;
         private static double _focalPx = 533.0;
@@ -257,6 +259,9 @@ namespace Simtrack.Kinect
 
                     if (arg.StartsWith("--log="))
                         _logPath = arg.Substring("--log=".Length);
+
+                    if (arg.StartsWith("--rawlog="))
+                        _rawLogPath = arg.Substring("--rawlog=".Length);
 
                     if (arg.StartsWith("--mode="))
                         _mode = arg.Substring("--mode=".Length);
@@ -1422,6 +1427,7 @@ namespace Simtrack.Kinect
             int reacquireFrames = 0;
             long lastVideoFrame = -1;
             double lastQuality = 1.0;
+            double lastQYaw = 1.0, lastQPitch = 1.0, lastQRoll = 1.0;
             double lastYaw = 0, lastPitch = 0, lastRoll = 0;
             double lastX = 0, lastY = 0, lastZ = 150;
             double lastFaceCx = 0, lastFaceCy = 0;
@@ -1429,6 +1435,21 @@ namespace Simtrack.Kinect
             var hasFaceRef = false;
 
             Console.WriteLine("Freenect abierto (RGB/IR + profundidad). Enviando pose a 127.0.0.1:" + PosePort + ".");
+
+            if (_rawLogPath != null)
+            {
+                try
+                {
+                    _rawLog = new System.IO.StreamWriter(_rawLogPath, false);
+                    _rawLog.AutoFlush = true;
+                    Console.WriteLine("Rawlog: " + _rawLogPath);
+                }
+                catch (Exception ex)
+                {
+                    Console.WriteLine("Rawlog: " + ex.Message);
+                    _rawLog = null;
+                }
+            }
 
             var lastReport = DateTime.UtcNow;
             long frames = 0;
@@ -1744,6 +1765,13 @@ namespace Simtrack.Kinect
                     if (zcm < 30) zcm = 30;
                     if (zcm > 250) zcm = 250;
 
+                    if (_rawLog != null)
+                    {
+                        _rawLog.WriteLine(string.Format(System.Globalization.CultureInfo.InvariantCulture,
+                            "{0:F1};{1:F3};{2:F3};{3:F3};{4:F2};{5:F0}",
+                            DateTime.UtcNow.Ticks / 10000.0, yaw, pitch, roll, pose.LastQuality, pose.LastFaceWidth));
+                    }
+
                     // Suavizado de angulos (One Euro) y posicion (EMA fija).
                     const double alpha = 0.35;
 
@@ -1792,10 +1820,20 @@ namespace Simtrack.Kinect
                     if (pose.LastFaceRect.Width > 0)
                         qualityNow *= Clamp((pose.LastFaceRect.Width - 30) / 60.0, 0.3, 1.0);
 
+                    // Confianza por eje: el yaw 2D aguanta mejor los giros que el
+                    // pitch/roll de PnP, y el roll es el mas debil.
+                    double yawDegNow = Math.Abs(yaw) * 180.0 / Math.PI;
+                    double qYawNow = qualityNow;
+                    double qPitchNow = qualityNow * Clamp(1.0 - yawDegNow / 75.0, 0.25, 1.0);
+                    double qRollNow = qualityNow * 0.85 * Clamp(1.0 - yawDegNow / 60.0, 0.15, 1.0);
+
                     lastQuality = qualityNow;
+                    lastQYaw = qYawNow;
+                    lastQPitch = qPitchNow;
+                    lastQRoll = qRollNow;
 
                     if (detected)
-                        SendPoseAt(xcm, ycm, zcm, yaw, pitch, roll, true, qualityNow);
+                        SendPoseAt(xcm, ycm, zcm, yaw, pitch, roll, true, qualityNow, qYawNow, qPitchNow, qRollNow);
                 }
                 else if (lastPoseAt != DateTime.MinValue &&
                          (DateTime.UtcNow - lastPoseAt).TotalMilliseconds < 600)
@@ -1804,7 +1842,7 @@ namespace Simtrack.Kinect
                     int depthMm = CentralDepthMm(depth, pose.LastFaceRect, out madHold, out samplesHold);
                     double zcm = depthMm > 400 ? depthMm / 10.0 : lastZ;
 
-                    SendPoseAt(lastX, lastY, zcm, lastYaw, lastPitch, lastRoll, true, lastQuality);
+                    SendPoseAt(lastX, lastY, zcm, lastYaw, lastPitch, lastRoll, true, lastQuality, lastQYaw, lastQPitch, lastQRoll);
                 }
 
                 // La vista de camara se compone en CADA frame nuevo (haya cara o
@@ -1837,6 +1875,12 @@ namespace Simtrack.Kinect
             }
             catch
             {
+            }
+
+            if (_rawLog != null)
+            {
+                try { _rawLog.Dispose(); } catch { }
+                _rawLog = null;
             }
 
             Console.WriteLine("Freenect: cerrado.");
@@ -2422,10 +2466,16 @@ namespace Simtrack.Kinect
 
         private static void SendPoseAt(double x, double y, double z, double yaw, double pitch, double roll, bool absoluteRotation)
         {
-            SendPoseAt(x, y, z, yaw, pitch, roll, absoluteRotation, 1.0);
+            SendPoseAt(x, y, z, yaw, pitch, roll, absoluteRotation, 1.0, 1.0, 1.0, 1.0);
         }
 
         private static void SendPoseAt(double x, double y, double z, double yaw, double pitch, double roll, bool absoluteRotation, double quality)
+        {
+            SendPoseAt(x, y, z, yaw, pitch, roll, absoluteRotation, quality, quality, quality, quality);
+        }
+
+        private static void SendPoseAt(double x, double y, double z, double yaw, double pitch, double roll, bool absoluteRotation,
+            double quality, double qYaw, double qPitch, double qRoll)
         {
             // Primera pose = cero de rotacion (para que el juego arranque centrado).
             if (!_hasRotationBase)
@@ -2451,16 +2501,19 @@ namespace Simtrack.Kinect
 
             // 56 bytes: los 6 doubles de siempre + el instante de captura en ms
             // (ticks UTC / 10000), para poder medir la latencia de punta a punta.
-            // 72 bytes: 6 doubles (pose) + instante de captura (ms) + numero de
-            // secuencia + calidad 0..1 de la deteccion.
-            var data = new byte[72];
+            // 96 bytes: 6 doubles (pose) + instante de captura (ms) + numero de
+            // secuencia + calidad 0..1 + calidad por eje (yaw, pitch, roll).
+            var data = new byte[96];
             _poseSeq++;
             var values = new double[]
             {
                 x, y, z, outYaw, outPitch, outRoll,
                 _captureTicks > 0 ? _captureTicks / 10000.0 : 0.0,
                 _poseSeq,
-                Clamp(quality, 0.0, 1.0)
+                Clamp(quality, 0.0, 1.0),
+                Clamp(qYaw, 0.0, 1.0),
+                Clamp(qPitch, 0.0, 1.0),
+                Clamp(qRoll, 0.0, 1.0)
             };
 
             for (var i = 0; i < values.Length; i++)

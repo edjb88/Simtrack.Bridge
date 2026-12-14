@@ -77,6 +77,9 @@ public sealed class BridgeService : IDisposable
     public bool KinectFresh => _fusionKinect.HasFreshPose;
 
     public double CurrentQuality => ActiveFusion.CurrentQuality;
+    public double CurrentQualityYaw => ActiveFusion.CurrentQualityYaw;
+    public double CurrentQualityPitch => ActiveFusion.CurrentQualityPitch;
+    public double CurrentQualityRoll => ActiveFusion.CurrentQualityRoll;
 
     /// <summary>Latencia captura -> ahora (ms), o -1 si la fuente no manda instante.</summary>
     public double CurrentLatencyMs

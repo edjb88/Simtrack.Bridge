@@ -200,5 +200,39 @@ double Deg(double rad) => rad * 180.0 / Math.PI;
     receiver.Stop();
 }
 
+// 10. Paquete de 96 B: calidad por eje de rotación.
+{
+    using var receiver = new KinectReceiver();
+    var poses = new List<HeadPose>();
+    receiver.PoseReceived += pose => { lock (poses) poses.Add(pose); };
+    receiver.Start();
+
+    using var sender = new UdpClient();
+    byte[] data = new byte[KinectReceiver.PacketSizeWithAxisQuality];
+    double[] values = { 1, 2, 120, 10, -5, 3 };
+    for (int i = 0; i < values.Length; i++)
+        BinaryPrimitives.WriteInt64LittleEndian(data.AsSpan(i * 8, 8),
+            BitConverter.DoubleToInt64Bits(values[i]));
+    BinaryPrimitives.WriteInt64LittleEndian(data.AsSpan(48, 8), BitConverter.DoubleToInt64Bits(0));
+    BinaryPrimitives.WriteInt64LittleEndian(data.AsSpan(56, 8), BitConverter.DoubleToInt64Bits(1));
+    BinaryPrimitives.WriteInt64LittleEndian(data.AsSpan(64, 8), BitConverter.DoubleToInt64Bits(0.9));
+    BinaryPrimitives.WriteInt64LittleEndian(data.AsSpan(72, 8), BitConverter.DoubleToInt64Bits(0.8));
+    BinaryPrimitives.WriteInt64LittleEndian(data.AsSpan(80, 8), BitConverter.DoubleToInt64Bits(0.5));
+    BinaryPrimitives.WriteInt64LittleEndian(data.AsSpan(88, 8), BitConverter.DoubleToInt64Bits(0.2));
+
+    await sender.SendAsync(data, data.Length, new IPEndPoint(IPAddress.Loopback, KinectReceiver.PosePort));
+    await Task.Delay(400);
+
+    HeadPose? pose;
+    lock (poses) pose = poses.Count > 0 ? poses[^1] : null;
+
+    Check("kinect: paquete de 96 B recibido", pose is not null);
+    Near("kinect: calidad global", pose?.Quality ?? -1, 0.9);
+    Near("kinect: calidad yaw", pose?.QualityYaw ?? -1, 0.8);
+    Near("kinect: calidad pitch", pose?.QualityPitch ?? -1, 0.5);
+    Near("kinect: calidad roll", pose?.QualityRoll ?? -1, 0.2);
+    receiver.Stop();
+}
+
 Console.WriteLine(failures == 0 ? "\nTodos los tests OK." : $"\n{failures} test(s) fallando.");
 return failures == 0 ? 0 : 1;

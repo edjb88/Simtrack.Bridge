@@ -93,6 +93,7 @@ public sealed class PoseFusion
     private PoseSample _recenterOffset = PoseSample.Zero;
     private bool _baselineCaptured;
     private double _quality = 1.0;
+    private double _qualityYaw = 1.0, _qualityPitch = 1.0, _qualityRoll = 1.0;
 
     // Velocidad de la pose ya suavizada (para la predicción corta de salida).
     private double _velYaw, _velPitch, _velRoll, _velX, _velY, _velZ;
@@ -141,6 +142,21 @@ public sealed class PoseFusion
     public double CurrentQuality
     {
         get { lock (_gate) { return _quality; } }
+    }
+
+    public double CurrentQualityYaw
+    {
+        get { lock (_gate) { return _qualityYaw; } }
+    }
+
+    public double CurrentQualityPitch
+    {
+        get { lock (_gate) { return _qualityPitch; } }
+    }
+
+    public double CurrentQualityRoll
+    {
+        get { lock (_gate) { return _qualityRoll; } }
     }
 
     public bool HasFreshPose
@@ -326,7 +342,14 @@ public sealed class PoseFusion
             // Calidad baja = más suavizado en rotación (se confía menos en el PnP).
             double quality = Math.Clamp(pose.Quality, 0.05, 1.0);
             _quality = quality;
-            rotationWeight *= quality;
+
+            // Confianza por eje (cae a la global si la fuente no la manda).
+            double yawQuality = Math.Clamp(pose.QualityFor(pose.QualityYaw), 0.05, 1.0);
+            double pitchQuality = Math.Clamp(pose.QualityFor(pose.QualityPitch), 0.05, 1.0);
+            double rollQuality = Math.Clamp(pose.QualityFor(pose.QualityRoll), 0.05, 1.0);
+            _qualityYaw = yawQuality;
+            _qualityPitch = pitchQuality;
+            _qualityRoll = rollQuality;
 
             if (!_baselineCaptured)
             {
@@ -347,9 +370,9 @@ public sealed class PoseFusion
             else
             {
                 _smoothed = new PoseSample(
-                    SmoothAngle(_smoothed.Yaw, sample.Yaw, rotationWeight),
-                    SmoothAngle(_smoothed.Pitch, sample.Pitch, rotationWeight),
-                    SmoothAngle(_smoothed.Roll, sample.Roll, rotationWeight),
+                    SmoothAngle(_smoothed.Yaw, sample.Yaw, rotationWeight * yawQuality),
+                    SmoothAngle(_smoothed.Pitch, sample.Pitch, rotationWeight * pitchQuality),
+                    SmoothAngle(_smoothed.Roll, sample.Roll, rotationWeight * rollQuality),
                     _smoothed.X + (sample.X - _smoothed.X) * positionWeight,
                     _smoothed.Y + (sample.Y - _smoothed.Y) * positionWeight,
                     _smoothed.Z + (sample.Z - _smoothed.Z) * positionWeight);
