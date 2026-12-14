@@ -113,6 +113,11 @@ namespace Simtrack.Kinect
         private static string _landmarkLogPath;
         private static System.IO.StreamWriter _landmarkLog;
         private static bool _irMarkers;
+        private static string _dumpFramesDir;
+        private static int _dumpEvery = 1;
+        private static int _dumpMax = 120;
+        private static int _dumpCount;
+        private static int _dumpFrameCounter;
         private static string _markerLogPath;
         private static System.IO.StreamWriter _markerLog;
         private static readonly IrMarker[] _markerBuffer = new IrMarker[8];
@@ -164,6 +169,44 @@ namespace Simtrack.Kinect
         private static double _basePitch;
         private static double _baseRoll;
         private static bool _hasRotationBase;
+
+        private static void MaybeDumpFrame(byte[] data, bool isIr, int width, int height)
+        {
+            if (_dumpFramesDir == null || _dumpCount >= _dumpMax || data == null)
+                return;
+
+            _dumpFrameCounter++;
+
+            if (_dumpEvery > 1 && _dumpFrameCounter % _dumpEvery != 0)
+                return;
+
+            try
+            {
+                if (!System.IO.Directory.Exists(_dumpFramesDir))
+                    System.IO.Directory.CreateDirectory(_dumpFramesDir);
+
+                string path = System.IO.Path.Combine(_dumpFramesDir,
+                    (isIr ? "ir_" : "rgb_") + (DateTime.UtcNow.Ticks / 10000.0).ToString("F0", System.Globalization.CultureInfo.InvariantCulture) + ".png");
+
+                using (var mat = new OpenCvSharp.Mat(height, width, isIr ? OpenCvSharp.MatType.CV_8UC1 : OpenCvSharp.MatType.CV_8UC3))
+                {
+                    int bytes = isIr ? width * height : width * height * 3;
+                    if (data.Length < bytes) return;
+                    System.Runtime.InteropServices.Marshal.Copy(data, 0, mat.Data, bytes);
+                    OpenCvSharp.Cv2.ImWrite(path, mat);
+                }
+
+                _dumpCount++;
+
+                if (_dumpCount == 1)
+                    Console.WriteLine("Dump de frames: " + _dumpFramesDir + " (" + _dumpMax + " max, cada " + _dumpEvery + ")");
+            }
+            catch (Exception ex)
+            {
+                _dumpFramesDir = null;
+                Console.WriteLine("Dump de frames: " + ex.Message);
+            }
+        }
 
         private static string AutoFocalPath()
         {
@@ -256,6 +299,15 @@ namespace Simtrack.Kinect
 
                     if (arg == "--ir-markers")
                         _irMarkers = true;
+
+                    if (arg.StartsWith("--dump-frames="))
+                        _dumpFramesDir = arg.Substring("--dump-frames=".Length);
+
+                    if (arg.StartsWith("--dump-every="))
+                        int.TryParse(arg.Substring("--dump-every=".Length), out _dumpEvery);
+
+                    if (arg.StartsWith("--dump-max="))
+                        int.TryParse(arg.Substring("--dump-max=".Length), out _dumpMax);
 
                     if (arg.StartsWith("--markerlog="))
                     {
@@ -1155,6 +1207,8 @@ namespace Simtrack.Kinect
                         _frameDumpPath = null;
                     }
 
+                    MaybeDumpFrame(bgr, false, 640, 480);
+
                     try
                     {
                         detected = pose.TryEstimateYuNet(bgr, out px, out py, out pz, out yaw, out pitch, out roll);
@@ -1220,6 +1274,8 @@ namespace Simtrack.Kinect
                             _markerLog.WriteLine(mb.ToString());
                         }
                     }
+
+                    MaybeDumpFrame(gray, true, width, height);
 
                     // Conversion de mm al formato de 16 bits que usa FindHeadBox.
                     for (var i = 0; i < 640 * 480; i++)

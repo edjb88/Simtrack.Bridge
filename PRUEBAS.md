@@ -239,3 +239,38 @@ cumple, se descarta el clip (el modo IR facial ya cubre baja luz).
 **Estado:** detector, registro, analisis, protocolo y linea base hechos; **falta
 la medicion con clip fisico** (no hay material reflectante en esta maquina).
 Tests sinteticos del detector (6); total 88.
+
+## 10. Landmarks ONNX frente a LBF (4.7)
+
+**Candidato.** `assets/face_landmarks.onnx` de yinguobing/head-pose-estimation
+(repositorio MIT; 28 MB; entrenado con 300-W, LFPW, HELEN, AFW e IBUG, cada
+dataset con su propia licencia). Entrada float [N,128,128,3] RGB 0..255 (NHWC),
+salida [N,136] con 68 puntos (x,y) en 0..1. Recorte como su codigo: caja de la
+cara desplazada 15 % en Y, cuadrada al lado mayor y escalada a 128x128.
+
+**Como se probo.** Captura con el host: `--dump-frames=carpeta --landmarklog=...`
+(150 frames RGB en ~5 s y 120 frames con `--ir-video`), emparejando cada frame
+con la pose LBF por marca de tiempo. Inferencia con ONNX Runtime 1.32 (CPU);
+tambien se comprobo que OpenCV DNN 4.9 carga y ejecuta el modelo con entrada
+NHWC (el host usa OpenCvSharp 4.13; no se llego a integrar). Script:
+`tools/Evaluate-OnnxLandmarks.py` (herramienta de desarrollo: necesita Python
+con numpy, Pillow y onnxruntime; no forma parte de la app). El modelo no se
+incluye en el repositorio.
+
+| Metrica | RGB LBF | RGB ONNX | IR LBF | IR ONNX |
+| --- | --- | --- | --- | --- |
+| ruido HF (px) X/Y, 6 pts de PnP | 1,63 / 1,99 | 1,85 / 1,52 | **0,67 / 0,66** | 0,90 / 0,94 |
+| inferencia (mediana) | ~2,1 ms | 1,3 ms | ~1,4 ms | 1,3 ms |
+
+Diferencia ONNX-LBF (media / distancia entre ojos): RGB 0,207 (6 pts) y 0,212
+(68 pts), ratio de ojos 1,087 +/- 0,084; IR 0,144 y 0,132, ratio 0,835 +/- 0,027.
+
+**Conclusion.** No hay mejora de ruido: en RGB queda mezclado (ONNX algo mejor
+en Y, peor en X) y en IR el ONNX es peor en los dos ejes. Los puntos difieren
+un ~20 % (RGB) o ~14 % (IR) de la distancia entre ojos de LBF y sin verdad de
+referencia no se puede demostrar que sean mas correctos; el PnP ingenuo con
+los puntos ONNX no es comparable sin replicar el filtro y el gate del host. El
+modelo anade 28 MB, su licencia de datos no es clara y sustituir LBF obligaria
+a validar IR, donde sale peor. **No se adopta**: se mantiene LBF (compartido
+RGB/IR, ~2 ms). Queda `--dump-frames` y el script para repetir la evaluacion con
+otros modelos (p. ej. PFLD 68, 112x112) o con verdad de referencia.
