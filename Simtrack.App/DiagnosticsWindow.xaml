@@ -65,6 +65,7 @@
 
         <StackPanel Grid.Row="2" Orientation="Horizontal" Margin="0,14,0,0">
             <Button Content="RECOMPROBAR" Click="RecheckButton_Click" Margin="0,0,8,0"/>
+            <Button Content="ZADIG (DRIVER USB)" Click="ZadigButton_Click" Margin="0,0,8,0"/>
             <Button Content="ABRIR ADMINISTRADOR DE DISPOSITIVOS" Click="DevicesButton_Click" Margin="0,0,8,0"/>
             <Button Content="ABRIR CARPETA DE DATOS" Click="FolderButton_Click" Margin="0,0,8,0"/>
             <Button Content="COPIAR" Click="CopyButton_Click" Margin="0,0,8,0"/>

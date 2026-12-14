@@ -165,6 +165,37 @@ public partial class DiagnosticsWindow : Window
         Refresh();
     }
 
+    private void ZadigButton_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            // Buscar zadig.exe en sitios habituales o junto a la app.
+            var candidates = new[]
+            {
+                System.IO.Path.Combine(AppContext.BaseDirectory, "zadig.exe"),
+                System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads", "zadig.exe"),
+                System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Desktop), "zadig.exe")
+            };
+
+            string? found = candidates.FirstOrDefault(File.Exists);
+
+            if (found is not null)
+            {
+                Process.Start(new ProcessStartInfo(found) { UseShellExecute = true });
+                SummaryText.Text = "Zadig abierto. Elige \"Xbox NUI Camera\", driver libusbK y Replace Driver. Para volver al driver de Microsoft: Administrador de dispositivos, desinstalar el dispositivo (marcar borrar software) y Buscar cambios de hardware.";
+                return;
+            }
+
+            // Si no esta, abrir la web oficial de Zadig.
+            Process.Start(new ProcessStartInfo("https://zadig.akeo.ie/") { UseShellExecute = true });
+            SummaryText.Text = "No encontre zadig.exe en este PC; se abrio la web oficial para descargarlo. Instalalo y vuelve a pulsar ZADIG.";
+        }
+        catch (Exception ex)
+        {
+            SummaryText.Text = "No se pudo abrir Zadig: " + ex.Message;
+        }
+    }
+
     private void DevicesButton_Click(object sender, RoutedEventArgs e)
     {
         try

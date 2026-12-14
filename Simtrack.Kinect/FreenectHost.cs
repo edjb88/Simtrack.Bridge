@@ -342,6 +342,30 @@ namespace Simtrack.Kinect
             return false;
         }
 
+        /// <summary>Antigüedad del último frame de vídeo (ms).</summary>
+        public double VideoAgeMs
+        {
+            get
+            {
+                lock (Gate)
+                {
+                    return _videoRead < 0 ? 999.0 : (DateTime.UtcNow - _videoAt).TotalMilliseconds;
+                }
+            }
+        }
+
+        /// <summary>Antigüedad del último frame de profundidad (ms).</summary>
+        public double DepthAgeMs
+        {
+            get
+            {
+                lock (Gate)
+                {
+                    return !DepthEnabled || _depthRead < 0 ? 999.0 : (DateTime.UtcNow - _depthAt).TotalMilliseconds;
+                }
+            }
+        }
+
         public double GetTilt()
         {
             if (_dev == IntPtr.Zero)

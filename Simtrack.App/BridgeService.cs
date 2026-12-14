@@ -269,6 +269,10 @@ public sealed class BridgeService : IDisposable
         try
         {
             _writer.Open();
+
+            if (_writer.ExistedBeforeOpen)
+                Log("AVISO: FT_SharedMem ya existia antes de abrirla; puede haber otro programa (OpenTrack, antiguo Simtrack...) escribiendo la misma salida.");
+
             Log($"Memoria compartida {FreeTrackLayout.SharedMemoryName} abierta " +
                 $"({FreeTrackLayout.HeapSize} bytes, FTData {FreeTrackLayout.DataSize} bytes).");
 

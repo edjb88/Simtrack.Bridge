@@ -193,6 +193,11 @@ veces ni cerrar la app).
   (`kinect_angle.txt` junto al log).
 - El log del host indica `prof=ok|inestable` según la profundidad; sirve para
   detectar el USB 3.0.
+- **Sincronía vídeo/profundidad**: si los frames de color y profundidad tienen
+  más de 80 ms de diferencia de antigüedad, no se mezclan (la Z cae al tamaño
+  de cara).
+- **Conflicto de salida**: si `FT_SharedMem` ya existía al abrirla se avisa en
+  el registro (puede haber OpenTrack u otra app escribiendo la misma salida).
 
 
 - Cierre limpio del sensor al salir o al caer el proceso (evita el estado zombi

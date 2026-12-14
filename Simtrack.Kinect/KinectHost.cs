@@ -1390,6 +1390,10 @@ namespace Simtrack.Kinect
                     continue;
                 }
 
+                // Diferencia de antiguedad entre el frame de video y el de
+                // profundidad: si son de instantes distintos no se mezclan.
+                double depthSkewMs = Math.Abs(freenect.DepthAgeMs - freenect.VideoAgeMs);
+
                 _captureTicks = DateTime.UtcNow.Ticks;
 
                 frames++;
@@ -1611,7 +1615,7 @@ namespace Simtrack.Kinect
 
                     // La profundidad es mucho mas estable (sd 0,14 cm frente a
                     // 1,31 cm del tamano de cara), asi que manda ella sola.
-                    bool depthOk = samplesUsed > 100 && mad < 40 && depthCm > 40 && depthCm < 200;
+                    bool depthOk = depthSkewMs < 80 && samplesUsed > 100 && mad < 40 && depthCm > 40 && depthCm < 200;
                     _lastDepthSamples = samplesUsed;
                     _lastDepthMad = mad;
                     double zcm = depthOk ? depthCm : zFace;

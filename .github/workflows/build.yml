@@ -15,3 +15,25 @@ jobs:
           dotnet-version: '10.0.x'
       - name: Build app
         run: dotnet build Simtrack.Bridge.slnx -c Release
+
+  shim:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          update: true
+          install: mingw-w64-ucrt-x86_64-gcc mingw-w64-i686-gcc
+      - name: Build NPClient64.dll (64 bits)
+        shell: msys2 {0}
+        run: gcc -shared -O2 -o NPClient64.dll tools/NPClientShim/npclient_shim.c -static-libgcc -lm
+      - name: Build NPClient.dll (32 bits)
+        shell: msys2 {0}
+        run: /mingw32/bin/gcc.exe -shared -O2 -o NPClient.dll tools/NPClientShim/npclient_shim.c -static-libgcc -lm
+      - uses: actions/upload-artifact@v4
+        with:
+          name: npclient-dlls
+          path: |
+            NPClient64.dll
+            NPClient.dll

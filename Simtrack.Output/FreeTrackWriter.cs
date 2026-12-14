@@ -40,6 +40,9 @@ public sealed class FreeTrackWriter : IDisposable
         get { lock (_gate) { return _view is not null; } }
     }
 
+    /// <summary>True si FT_SharedMem ya existía antes de abrirla (otro programa).</summary>
+    public bool ExistedBeforeOpen { get; private set; }
+
     public long WriteCount => Interlocked.Read(ref _writeCount);
 
     public DateTime LastWriteAt
@@ -63,6 +66,16 @@ public sealed class FreeTrackWriter : IDisposable
                 throw new InvalidOperationException(
                     $"FTHeap mide {FreeTrackLayout.HeapSizeNormalized} bytes y FreeTrack espera " +
                     $"{FreeTrackLayout.HeapSize}. Revisa FTTypes.cs.");
+            }
+
+            try
+            {
+                using MemoryMappedFile test = MemoryMappedFile.OpenExisting(FreeTrackLayout.SharedMemoryName);
+                ExistedBeforeOpen = true;
+            }
+            catch
+            {
+                ExistedBeforeOpen = false;
             }
 
             _file = MemoryMappedFile.CreateOrOpen(FreeTrackLayout.SharedMemoryName, FreeTrackLayout.HeapSize);
