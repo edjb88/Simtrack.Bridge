@@ -320,6 +320,7 @@ mientras el puente está en marcha.
 | `tools/Compare-Pnp.ps1` | Compara el PnP actual con el ponderado (`--alt-pnp`) en un rawlog |
 | `tools/Compare-Filters.ps1` | Compara el filtro Euler con el de cuaterniones en un rawlog |
 | `tools/Analyze-Markers.ps1` | Resume un `--markerlog` del experimento de marcadores IR |
+| `tools/Evaluate-OnnxLandmarks.py` | Evalúa un modelo ONNX de 68 landmarks frente a LBF sobre frames de `--dump-frames` (desarrollo; requiere onnxruntime) |
 | `tools/Analyze-Poses.ps1` | Métricas offline de `poses.csv` (tasa, temblor, intervalos entre poses) |
 | `tools/NPClientShim/` | Fuente y notas de compilación de las DLL NPClient |
 

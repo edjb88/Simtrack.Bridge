@@ -23,7 +23,7 @@ Hecho = implementado y compilado; probado cuando se indica.
 | 4.4 Calibración con profundidad | **Hecho (parcial)**: focal automática con profundidad y malla (`--auto-focal`, persistida en `focal_auto.txt`, medido ~501-515 px), tilt del motor corregido (grados + convención; con tests), aviso de distancia 80-150 cm en PROBAR y DIAGNÓSTICO; faltan pivote, offset de cámara y calibración neutral persistente. |
 | 4.5 Salida y continuidad | **Hecho (parcial)**: salida UDP 48 B opcional (~111 Hz medida), umbral de confianza como slider (`MinQuality`, mantiene la última pose), continuidad por descarte y recentrado rápido por grupo (giro/posición) con tests; faltan vistas guardadas tipo Snap View y hotkeys. |
 | 4.6 Clip reflectante pasivo con IR | **Experimento instrumentado**: detector de blobs IR (`--ir-markers`) + `--markerlog` + `Analyze-Markers.ps1` + `--ir-video` fijo + dump IR; baseline sin clip (811 frames: 48 % con >=1 destello pequeno, 0,2 % con >=4) y protocolo; falta la prueba con clip fisico y, si procede, estimar la pose con los marcadores. |
-| 4.7 Modelo de landmarks ONNX | Pendiente (tras 4.1). |
+| 4.7 Modelo de landmarks ONNX | **Evaluado, no adoptado**: modelo de 68 puntos de yinguobing (28 MB) frente a LBF; OCV DNN 4.9 lo ejecuta, pero el ruido no mejora (peor en IR), los puntos difieren ~20 % y la licencia y el tamano no compensan. Se mantiene LBF; quedan `--dump-frames` (host) y `tools/Evaluate-OnnxLandmarks.py` para futuras pruebas. |
 | 4.8 Robustez de sesión larga (soak test) | Pendiente. |
 | 5.1 Asistente de primer arranque | Parcial: DIAGNÓSTICO en el primer arranque; wizard de driver/colocación/prueba pendiente. |
 | 5.2 Dos niveles de ajustes y presets | Pendiente. |
