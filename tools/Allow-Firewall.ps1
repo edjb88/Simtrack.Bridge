@@ -1,4 +1,4 @@
-# Reglas de firewall para Simtrack Bridge (UDP 4242 / 4243 / 4245 / 4246 / 4247)
+# Reglas de firewall para Simtrack Bridge (UDP 4246 / 4247)
 #
 # EJECUTAR COMO ADMINISTRADOR:
 #   Doble clic en Permitir-Firewall.cmd, o:
@@ -66,9 +66,6 @@ foreach ($program in @($exe, $kinectExe)) {
 Write-Host '=== 3. Permiso por puerto ===' -ForegroundColor Cyan
 
 $rules = @(
-    @{ Name = 'Simtrack Bridge - UDP 4242 (tracking)'; Port = 4242 },
-    @{ Name = 'Simtrack Bridge - UDP 4243 (control)';  Port = 4243 },
-    @{ Name = 'Simtrack Bridge - UDP 4245 (descubrimiento)'; Port = 4245 },
     @{ Name = 'Simtrack Bridge - UDP 4246 (Kinect)'; Port = 4246 },
     @{ Name = 'Simtrack Bridge - UDP 4247 (tracker externo)'; Port = 4247 }
 )
@@ -84,7 +81,7 @@ foreach ($rule in $rules) {
         -Protocol UDP `
         -LocalPort $rule.Port `
         -Profile Any `
-        -Description 'Permite el tracking UDP de Simtrack desde el iPhone' | Out-Null
+        -Description 'Permite el tracking UDP local de Simtrack' | Out-Null
 
     Write-Host "  Permitido UDP $($rule.Port)"
 }
@@ -99,4 +96,4 @@ Get-NetFirewallRule -ErrorAction SilentlyContinue |
 Write-Host 'Perfiles de red del PC:' -ForegroundColor Green
 Get-NetConnectionProfile | Select-Object Name, InterfaceAlias, NetworkCategory | Format-Table -AutoSize
 
-Write-Host 'Si el iPhone sigue sin conectar, ejecuta Diagnostico-Red.ps1 y revisa el .txt.' -ForegroundColor Yellow
+Write-Host 'Si el Kinect no envia pose, ejecuta Diagnostico-Red.ps1 y revisa el .txt.' -ForegroundColor Yellow

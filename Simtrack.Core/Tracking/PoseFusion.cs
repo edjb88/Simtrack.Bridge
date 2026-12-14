@@ -2,14 +2,10 @@ using Simtrack.Core.Models;
 
 namespace Simtrack.Core.Tracking;
 
-/// <summary>Ajustes de mapeo entre ARKit (iPhone) y la convención de TrackIR.</summary>
+/// <summary>Ajustes de mapeo entre la pose del sensor y la convención de TrackIR.</summary>
 public sealed class PoseSettings
 {
-    /// <summary>
-    /// ARKit usa "X a la derecha de la cámara": al girar la cabeza hacia tu
-    /// derecha la X disminuye. TrackIR espera lo contrario, así que por
-    /// defecto se invierte.
-    /// </summary>
+    /// <summary>Invierte la X de salida (por defecto se invierte).</summary>
     public bool InvertX { get; set; } = true;
 
     public bool InvertY { get; set; }
@@ -20,8 +16,8 @@ public sealed class PoseSettings
 
     /// <summary>
     /// Ganancia por eje (1 = sin cambios). El signo se controla con Invert*;
-    /// esto corrige ejes que miden de menos o de más (en la comparación con
-    /// ARKit la X daba 0,55 de la real). Se aplica antes del suavizado.
+    /// esto corrige ejes que miden de menos o de más. Se aplica antes del
+    /// suavizado.
     /// </summary>
     public double GainX { get; set; } = 1.0;
     public double GainY { get; set; } = 1.0;
@@ -40,16 +36,6 @@ public sealed class PoseSettings
     /// <summary>Suavizado exponencial aplicado a la posición (misma convención que el de rotación).</summary>
     public double PositionSmoothing { get; set; } = 0.25;
 
-    /// <summary>
-    /// Modo de fusión: "auto" (posición del Kinect + rotación del iPhone si
-    /// están los dos), "kinect" (todo del Kinect) o "iphone" (todo del iPhone).
-    /// </summary>
-    public string FusionMode { get; set; } = "auto";
-
-    /// <summary>
-    /// Fuente del Kinect: "sdk" (esqueleto + color) o "ir" (infrarrojos por API
-    /// nativa, funciona a oscuras).
-    /// </summary>
     public string KinectMode { get; set; } = "freenect";
 
     /// <summary>Camara del Kinect: "ir" (infrarrojos) o "rgb" (color).</summary>
@@ -60,9 +46,9 @@ public sealed class PoseSettings
 }
 
 /// <summary>
-/// Convierte y normaliza la pose del iPhone.
+/// Convierte y normaliza la pose de la fuente.
 ///
-/// El paquete del iPhone trae grados + centímetros ya relativos a su propia
+/// El paquete de la fuente trae grados + centímetros ya relativos a su propia
 /// referencia de recentrado, así que aquí solo hay que:
 ///   1. pasar grados a radianes,
 ///   2. aplicar inversiones y ganancias de eje,
@@ -70,7 +56,7 @@ public sealed class PoseSettings
 ///   4. suavizar para quitar el temblor del tracking facial.
 ///
 /// El suavizado es exponencial con constante de tiempo FIJA: el factor por
-/// muestra se calcula a partir del tiempo transcurrido, así que a 60 Hz (iPhone)
+/// muestra se calcula a partir del tiempo transcurrido, así que a 60 Hz
 /// y a 7 Hz (Kinect en infrarrojos) la latencia percibida es la misma.
 ///
 /// La fusión real con la IMU de los auriculares (filtro complementario) se
@@ -88,6 +74,14 @@ public sealed class PoseFusion
     private PoseSample _recenterOffset = PoseSample.Zero;
     private bool _baselineCaptured;
 
+    // Recentrado promediado: el offset se calcula con ~0,5 s de muestras,
+    // no con la muestra suelta del instante del clic (que puede estar en un
+    // pico y dejar la vista torcida para siempre).
+    private bool _recenterPending;
+    private int _recenterCount;
+    private DateTime _recenterStart;
+    private double _rYaw, _rPitch, _rRoll, _rX, _rY, _rZ;
+
     private DateTime _lastSampleAt = DateTime.MinValue;
     private DateTime? _lastCaptureAt;
     private bool _hasPreviousSample;
@@ -96,7 +90,7 @@ public sealed class PoseFusion
 
     public PoseSettings Settings { get; } = new();
 
-    /// <summary>Se considera que el iPhone está conectado si llegó algo en este margen.</summary>
+    /// <summary>Se considera que la fuente está conectada si llegó algo en este margen.</summary>
     /// <remarks>
     /// 600 ms cubre el Kinect en infrarrojos (6-8 Hz = 125-166 ms entre pose y
     /// pose) con margen para dos fotogramas perdidos. Por debajo de 300 ms el
@@ -151,23 +145,23 @@ public sealed class PoseFusion
         }
     }
 
-    /// <summary>Pose del iPhone tal cual (radianes + cm), sin recentrado ni suavizado.</summary>
+    /// <summary>Pose de la fuente tal cual (radianes + cm), sin recentrado ni suavizado.</summary>
     public PoseSample RawPose
     {
         get { lock (_gate) { return _raw; } }
     }
 
-    public void ApplyIphonePose(HeadPose pose)
+    public void ApplySourcePose(HeadPose pose)
     {
         ApplyPose(pose, null);
     }
 
     /// <summary>
-    /// Igual que <see cref="ApplyIphonePose(HeadPose)"/> pero con un paso de
+    /// Igual que <see cref="ApplySourcePose(HeadPose)"/> pero con un paso de
     /// tiempo explícito. Solo para pruebas: permite simular 7 Hz o 60 Hz sin
     /// depender del reloj.
     /// </summary>
-    public void ApplyIphonePose(HeadPose pose, TimeSpan elapsed)
+    public void ApplySourcePose(HeadPose pose, TimeSpan elapsed)
     {
         ApplyPose(pose, elapsed);
     }
@@ -222,6 +216,8 @@ public sealed class PoseFusion
                 _smoothed = sample;
                 _recenterOffset = sample;
                 _baselineCaptured = true;
+                _recenterCount = 0;
+                _recenterStart = DateTime.MinValue;
             }
             else
             {
@@ -232,6 +228,36 @@ public sealed class PoseFusion
                     _smoothed.X + (sample.X - _smoothed.X) * positionWeight,
                     _smoothed.Y + (sample.Y - _smoothed.Y) * positionWeight,
                     _smoothed.Z + (sample.Z - _smoothed.Z) * positionWeight);
+            }
+
+            // Primer arranque: el offset inicial tambien se promedia.
+            if (_baselineCaptured && !_recenterPending && _recenterCount == 0 && _recenterStart == DateTime.MinValue)
+            {
+                _recenterPending = true;
+                _recenterStart = now;
+            }
+
+            if (_recenterPending)
+            {
+                _rYaw += sample.Yaw;
+                _rPitch += sample.Pitch;
+                _rRoll += sample.Roll;
+                _rX += sample.X;
+                _rY += sample.Y;
+                _rZ += sample.Z;
+                _recenterCount++;
+
+                bool enoughSamples = _recenterCount >= 40;
+                bool enoughTime = _recenterCount >= 5 && (now - _recenterStart).TotalMilliseconds >= 500;
+
+                if (enoughSamples || enoughTime)
+                {
+                    double n = _recenterCount;
+                    _recenterOffset = new PoseSample(
+                        _rYaw / n, _rPitch / n, _rRoll / n,
+                        _rX / n, _rY / n, _rZ / n);
+                    _recenterPending = false;
+                }
             }
 
             _sampleCount++;
@@ -252,18 +278,12 @@ public sealed class PoseFusion
     {
         lock (_gate)
         {
-            _recenterOffset = _smoothed;
+            _recenterPending = true;
+            _recenterCount = 0;
+            _recenterStart = DateTime.UtcNow;
+            _rYaw = _rPitch = _rRoll = _rX = _rY = _rZ = 0.0;
             _baselineCaptured = true;
         }
-    }
-
-    /// <summary>
-    /// Reservado para la fase Sony: rotación de la IMU de baja latencia.
-    /// Sin fuente real todavía, no altera la salida.
-    /// </summary>
-    public void ApplyImu(ImuData imu)
-    {
-        _ = imu;
     }
 
     /// <summary>

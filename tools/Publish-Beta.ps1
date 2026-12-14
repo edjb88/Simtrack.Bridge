@@ -76,45 +76,37 @@ SIMTRACK BRIDGE $Version  ($Runtime)
 ========================================
 
 Que es
-  Puente de head tracking 6DOF: recibe la pose del iPhone por UDP y la
-  escribe en la memoria compartida de FreeTrack 2.0, que es lo que leen
-  Assetto Corsa EVO y otros simuladores con soporte TrackIR.
+  Puente de head tracking 6DOF: recibe la pose del Kinect v1 por UDP y la
+  escribe en la memoria compartida de FreeTrack 2.0 y en la interfaz NPClient
+  (TrackIR), que es lo que leen Assetto Corsa EVO y otros simuladores.
 
-Puesta en marcha en este PC (5 minutos)
+Puesta en marcha en este PC
   1. Copia esta carpeta al PC que quieras (no hace falta instalar .NET).
-  2. Doble clic en Permitir-Firewall.cmd  -> aceptar el aviso de administrador.
-     (Sin esto Windows bloquea los paquetes del iPhone.)
+  2. Doble clic en Permitir-Firewall.cmd -> aceptar el aviso de administrador.
   3. Ejecuta Simtrack.App.exe. Si Windows SmartScreen avisa de que es una
      aplicacion desconocida: "Mas informacion" -> "Ejecutar de todas formas".
-  4. Abre la app del iPhone en la pestaÃ±a Tracking.
-     La app se anuncia sola por la red (UDP 4245): no hay que escribir IPs.
-     Deberia pasar a IPHONE CONECTADO en unos segundos.
+  4. El Kinect necesita el driver libusbK (Zadig) puesto en "Xbox NUI Camera"
+     y, si es posible, un puerto USB 2.0.
   5. Arranca el simulador DESPUES de esta app.
 
-Requisitos de red
-  - El iPhone y este PC tienen que estar en la misma red (mismo router) o el
-    iPhone compartiendo datos por el cable USB.
-  - No hace falta IP fija: el PC dice su IP a la app del iPhone cada vez que
-    esta arranca o vuelve a primer plano.
-
-Dashboard de SimHub (opcional)
-  - Si SimHub esta instalado y en marcha en este PC, la pestaÃ±a Dashboard del
-    iPhone carga sola contra la IP correcta (se detecta el puerto).
+Ajuste y prueba sin juego
+  - Boton PROBAR: ventana de prueba en vivo (punto que sigue la cabeza,
+    valores de los 6 ejes, ganancias, suavizado, invertir, recentrar).
+  - AJUSTES: calibracion guiada y motor de la camara.
+  - Boton INSTALAR TRACKIR: registra el puente NPClient en Windows (HKCU y,
+    con permisos, HKLM) para todos los juegos que usen el protocolo TrackIR.
 
 Si algo no funciona
-  1. Ejecuta Diagnostico-Red.ps1 como administrador (captura 30 s y dice si
-     llegan paquetes UDP al 4242 y desde que IP).
-  2. Revisa el registro de la ventana: dice la IP del iPhone, los paquetes
-     recibidos y el estado de FT_SharedMem.
-  3. Ajuste de ejes: edita simtrack.settings.json y reinicia la app.
-     InvertX/InvertY/InvertZ/InvertYaw/InvertPitch/InvertRoll a true o false.
+  1. Ejecuta Diagnostico-Red.ps1 como administrador.
+  2. Revisa el registro de la ventana: paquetes del Kinect recibidos y estado
+     de FT_SharedMem.
+  3. Ajuste de ejes: en la ventana PROBAR o en simtrack.settings.json.
 
 Que incluye esta beta
-  - Receptor UDP 4242 (pose) y 4243 (ordenes de recentrado).
+  - Receptor UDP 4246 (pose del Kinect).
   - Salida FreeTrack 2.0: FT_SharedMem de 108 bytes, DataID 1, ~250 Hz.
-  - Descubrimiento automatico del PC por UDP 4245.
-  - Telemetria al iPhone por 4244.
-  - Aun sin integrar: Sony Head Tracker (IMU) y filtro complementario.
+  - Tracker externo OpenTrack por UDP 4247.
+  - Puente NPClient/TrackIR (64 y 32 bits) registrado en Windows.
 "@
 Set-Content -Path (Join-Path $target 'LEEME.txt') -Value $leeme -Encoding UTF8
 

@@ -327,7 +327,7 @@ public partial class CalibrationWindow : Window
         if (tooLittleMotion)
         {
             InstructionText.Text = "CALIBRACIÓN NO VÁLIDA";
-            DetailText.Text = "No se detectó movimiento suficiente en algún eje. Comprueba que la fuente de tracking (Kinect o iPhone) está enviando y repite.";
+            DetailText.Text = "No se detectó movimiento suficiente en algún eje. Comprueba que la fuente de tracking (el Kinect) está enviando y repite.";
             CountdownText.Text = "!";
             ResultMessage = "Calibración no válida: movimiento insuficiente.";
             Tone(420, 350);

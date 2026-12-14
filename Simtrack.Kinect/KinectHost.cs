@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Drawing;
 using System.Drawing.Imaging;
 using System.IO;
@@ -16,8 +16,39 @@ namespace Simtrack.Kinect
     /// con el hueso de la cabeza como respaldo.
     /// Envia 48 bytes (6 double) por UDP 4246: X, Y, Z, Yaw, Pitch, Roll.
     /// </summary>
+
     internal static class KinectHost
     {
+    // ---- Filtro One Euro para las rotaciones (yaw/pitch/roll) ----
+    // Al estar quieto la frecuencia de corte es baja (suaviza el temblor del
+    // PnP); al moverse la sube segun la velocidad, asi que no mete retardo en
+    // los giros rapidos. La posicion va por su EMA de siempre.
+    static double _oeYawP, _oeYawD;
+    static double _oePitchP, _oePitchD;
+    static double _oeRollP, _oeRollD;
+    static bool _oeReady;
+    static DateTime _oeLast;
+
+    static double OneEuroAlpha(double cutoff, double dt)
+    {
+        double tau = 1.0 / (2.0 * Math.PI * cutoff);
+        return 1.0 / (1.0 + tau / dt);
+    }
+
+    static double OneEuro(double x, ref double xPrev, ref double dxPrev,
+                          double dt, double minCutoff, double beta, double dCutoff)
+    {
+        double dx = (x - xPrev) / dt;
+        double aD = OneEuroAlpha(dCutoff, dt);
+        double dxHat = dxPrev + aD * (dx - dxPrev);
+        double cutoff = minCutoff + beta * Math.Abs(dxHat);
+        double a = OneEuroAlpha(cutoff, dt);
+        double xHat = xPrev + a * (x - xPrev);
+        xPrev = xHat;
+        dxPrev = dxHat;
+        return xHat;
+    }
+
         private const int PosePort = 4246;
 
         /// <summary>Focal efectiva (px) ajustada contra la profundidad del sensor.</summary>
@@ -80,6 +111,8 @@ namespace Simtrack.Kinect
         private static long _depthFrames;
         private static string _mode = "seated";
         private static string _logPath;
+        private static string _frameDumpPath;
+        private static int _freenectAngle;
         private static bool _irMode;
         private static NativeIr _ir;
         private static System.Net.Sockets.UdpClient _control;
@@ -189,6 +222,9 @@ namespace Simtrack.Kinect
 
                     if (arg.StartsWith("--depth="))
                         _depthPath = arg.Substring("--depth=".Length);
+
+                    if (arg.StartsWith("--dump-frame="))
+                        _frameDumpPath = arg.Substring("--dump-frame=".Length);
 
                     if (arg.StartsWith("--log="))
                         _logPath = arg.Substring("--log=".Length);
@@ -1124,6 +1160,10 @@ namespace Simtrack.Kinect
                 {
                     current = _sensor.ElevationAngle;
                 }
+                else if (_freenect != null)
+                {
+                    current = (int)_freenect.GetTilt();
+                }
             }
             catch
             {
@@ -1140,6 +1180,11 @@ namespace Simtrack.Kinect
                     _ir.SetAngle(target);
                 else if (_sensor != null)
                     _sensor.ElevationAngle = target;
+                else if (_freenect != null)
+                {
+                    _freenect.SetTilt(target);
+                    _freenectAngle = target;
+                }
             }
             catch (Exception ex)
             {
@@ -1288,6 +1333,24 @@ namespace Simtrack.Kinect
                         bgra[i * 4 + 3] = 255;
                     }
 
+                    if (_frameDumpPath != null)
+                    {
+                        try
+                        {
+                            using (var fm = new OpenCvSharp.Mat(480, 640, OpenCvSharp.MatType.CV_8UC3))
+                            {
+                                System.Runtime.InteropServices.Marshal.Copy(bgr, 0, fm.Data, bgr.Length);
+                                OpenCvSharp.Cv2.ImWrite(_frameDumpPath, fm);
+                            }
+                            Console.WriteLine("Frame guardado " + _frameDumpPath);
+                        }
+                        catch (Exception exF)
+                        {
+                            Console.WriteLine("Frame: " + exF.Message);
+                        }
+                        _frameDumpPath = null;
+                    }
+
                     try
                     {
                         detected = pose.TryEstimateYuNet(bgr, out px, out py, out pz, out yaw, out pitch, out roll);
@@ -1299,8 +1362,9 @@ namespace Simtrack.Kinect
                         if (detected && lastErr > 9.0)
                             detected = false;
                     }
-                    catch (Exception)
+                    catch (Exception exReg)
                     {
+                        Console.WriteLine("TryEstimateYuNet excepcion: " + exReg.Message);
                     }
                 }
                 else
@@ -1469,12 +1533,30 @@ namespace Simtrack.Kinect
                     if (zcm < 30) zcm = 30;
                     if (zcm > 250) zcm = 250;
 
-                    // Suavizado exponencial de angulos y posicion.
+                    // Suavizado de angulos (One Euro) y posicion (EMA fija).
                     const double alpha = 0.35;
 
-                    yaw = lastYaw + (yaw - lastYaw) * alpha;
-                    pitch = lastPitch + (pitch - lastPitch) * alpha;
-                    roll = lastRoll + (roll - lastRoll) * alpha;
+                    {
+                        DateTime nowRot = DateTime.UtcNow;
+                        double dtRot = _oeReady ? (nowRot - _oeLast).TotalSeconds : 0.0067;
+                        if (dtRot < 0.001) dtRot = 0.001;
+                        if (dtRot > 0.2) dtRot = 0.2;
+
+                        if (!_oeReady)
+                        {
+                            _oeYawP = yaw; _oePitchP = pitch; _oeRollP = roll;
+                            _oeReady = true;
+                            _oeLast = nowRot;
+                        }
+                        else
+                        {
+                            yaw = OneEuro(yaw, ref _oeYawP, ref _oeYawD, dtRot, 0.5, 0.06, 1.0);
+                            pitch = OneEuro(pitch, ref _oePitchP, ref _oePitchD, dtRot, 0.5, 0.06, 1.0);
+                            roll = OneEuro(roll, ref _oeRollP, ref _oeRollD, dtRot, 0.5, 0.06, 1.0);
+                            _oeLast = nowRot;
+                        }
+                    }
+
                     xcm = lastX + (xcm - lastX) * alpha;
                     ycm = lastY + (ycm - lastY) * alpha;
 

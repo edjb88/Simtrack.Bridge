@@ -1,12 +1,7 @@
-# Diagnóstico de red de Simtrack Bridge
+# Diagnóstico de Simtrack Bridge (Kinect + puente TrackIR/NPClient)
 #
-# EJECUTAR COMO ADMINISTRADOR (pktmon lo necesita). Al terminar deja el
-# resultado en "diagnostico.txt", en esta misma carpeta.
-#
-# Captura 30 segundos de tráfico y dice si llegan paquetes UDP a los puertos
-# 4242/4243/4245 y desde qué IP. Sirve para distinguir:
-#   - "llegan y la app no los ve"   -> firewall
-#   - "no llega nada"               -> el iPhone envía a otra IP / otra red
+# EJECUTAR COMO ADMINISTRADOR. Al terminar deja el resultado en
+# "diagnostico.txt", en esta misma carpeta.
 
 #Requires -RunAsAdministrator
 
@@ -26,126 +21,68 @@ function Write-Section($text) {
     Write-Host "=== $text ===" -ForegroundColor Cyan
 }
 
-Write-Section '1. Red del PC'
+Write-Section '1. Procesos de Simtrack'
 
-Get-NetIPAddress -AddressFamily IPv4 |
-    Where-Object { $_.IPAddress -notmatch '^127\.|^169\.254' } |
-    Select-Object IPAddress, InterfaceAlias, PrefixLength | Format-Table -AutoSize
+Get-Process -Name 'Simtrack.App', 'Simtrack.KinectHost' -ErrorAction SilentlyContinue |
+    Select-Object ProcessName, Id, StartTime, MainWindowTitle | Format-Table -AutoSize
 
-Get-NetConnectionProfile |
-    Select-Object Name, InterfaceAlias, NetworkCategory | Format-Table -AutoSize
+Write-Section '2. Puertos UDP en uso (4246 Kinect, 4247 externo, 4248 motor)'
 
-Write-Section '2. Firewall de Simtrack (permitir y bloquear)'
+Get-NetUDPEndpoint -ErrorAction SilentlyContinue |
+    Where-Object { $_.LocalPort -in 4246, 4247, 4248 } |
+    Select-Object LocalAddress, LocalPort, OwningProcess | Format-Table -AutoSize
 
-$fw = Get-NetFirewallRule -ErrorAction SilentlyContinue |
-    Where-Object { $_.DisplayName -like '*simtrack*' }
+Write-Section '3. Registro TrackIR / NPClient (lo que buscan los juegos)'
 
-if ($fw) {
-    $fw | Select-Object DisplayName, Enabled, Direction, Action, Profile | Format-Table -AutoSize
+foreach ($key in @(
+    'HKLM:\SOFTWARE\NaturalPoint\NATURALPOINT\NPClient Location',
+    'HKLM:\SOFTWARE\WOW6432Node\NaturalPoint\NATURALPOINT\NPClient Location',
+    'HKCU:\Software\NaturalPoint\NATURALPOINT\NPClient Location')) {
 
-    $blocked = $fw | Where-Object { $_.Action -eq 'Block' -and $_.Enabled -eq 'True' }
+    $path = (Get-ItemProperty -Path $key -ErrorAction SilentlyContinue).Path
 
-    if ($blocked) {
-        Write-Host 'ATENCION: hay reglas de BLOQUEO para Simtrack. Ejecuta Allow-Firewall.ps1.' -ForegroundColor Red
+    if ($path) {
+        $dll64 = Test-Path (Join-Path $path 'NPClient64.dll')
+        $dll32 = Test-Path (Join-Path $path 'NPClient.dll')
+        Write-Host "$key -> $path  (64 bits: $dll64 · 32 bits: $dll32)"
+    }
+    else {
+        Write-Host "$key -> (no existe)" -ForegroundColor Yellow
+    }
+}
+
+Write-Section '4. Reglas de firewall de Simtrack'
+
+Get-NetFirewallRule -ErrorAction SilentlyContinue |
+    Where-Object { $_.DisplayName -like 'Simtrack Bridge*' } |
+    Select-Object DisplayName, Enabled, Direction, Action, Profile | Format-Table -AutoSize
+
+Write-Section '5. Últimas líneas del log del Kinect'
+
+$candidates = @(
+    (Join-Path $PSScriptRoot 'kinect.log'),
+    (Join-Path $env:LOCALAPPDATA 'Simtrack\kinect.log'),
+    (Join-Path (Split-Path $PSScriptRoot -Parent) 'kinect.log')
+) | Where-Object { Test-Path $_ }
+
+if ($candidates) {
+    foreach ($log in $candidates) {
+        Write-Host "--- $log"
+        Get-Content $log -Tail 8 -ErrorAction SilentlyContinue
     }
 }
 else {
-    Write-Host 'NO hay reglas de firewall para Simtrack.' -ForegroundColor Yellow
-    Write-Host 'Ejecuta Allow-Firewall.ps1 como administrador.' -ForegroundColor Yellow
+    Write-Host 'No se encontró kinect.log.' -ForegroundColor Yellow
 }
 
-Write-Section '3. Puertos UDP escuchando (4242/4243/4244/4245)'
+Write-Section '6. Resumen'
 
-Get-NetUDPEndpoint -ErrorAction SilentlyContinue |
-    Where-Object { $_.LocalPort -in 4242, 4243, 4244, 4245 } |
-    Select-Object LocalAddress, LocalPort, OwningProcess | Format-Table -AutoSize
+Write-Host 'Si "KINECT" no aparece en la app:'
+Write-Host '  - Comprueba que el Kinect tiene el driver libusbK (Zadig) en "Xbox NUI Camera".'
+Write-Host '  - Prueba un puerto USB 2.0 y que el sensor tenga corriente.'
+Write-Host '  - La app debe arrancarse ANTES que el juego.'
+Write-Host 'Si el Kinect funciona pero el juego no te detecta:'
+Write-Host '  - Pulsa INSTALAR TRACKIR en la app (o ejecuta el instalador).'
+Write-Host '  - Comprueba que las rutas del punto 3 apuntan a la carpeta TrackIR con las dos DLL.'
 
-Write-Section '4. Prueba local del descubrimiento (127.0.0.1:4245)'
-
-try {
-    $probe = New-Object System.Net.Sockets.UdpClient
-    $probe.Client.ReceiveTimeout = 2000
-    $bytes = [System.Text.Encoding]::UTF8.GetBytes('{"protocol":"simtrack.bridge.v1","type":"bridge.discover"}')
-    [void]$probe.Send($bytes, $bytes.Length, [System.Net.IPEndPoint]::new([System.Net.IPAddress]::Loopback, 4245))
-    $remote = [System.Net.IPEndPoint]::new([System.Net.IPAddress]::Any, 0)
-    $reply = $probe.Receive([ref]$remote)
-    Write-Host ('Respuesta: ' + [System.Text.Encoding]::UTF8.GetString($reply)) -ForegroundColor Green
-    $probe.Dispose()
-}
-catch {
-    Write-Host "No hubo respuesta del puerto 4245: $($_.Exception.Message)" -ForegroundColor Red
-    Write-Host 'La app de Simtrack parece no estar en marcha (o el puerto esta ocupado).'
-}
-
-$temp = Join-Path $env:TEMP 'simtrack-diag'
-New-Item -ItemType Directory -Force -Path $temp | Out-Null
-
-$etl = Join-Path $temp 'captura.etl'
-$txt = Join-Path $temp 'captura.txt'
-
-Remove-Item $etl, $txt -ErrorAction SilentlyContinue
-
-Write-Section '5. Capturando 30 segundos de tráfico'
-Write-Host 'AHORA: abre la app del iPhone en la pestaña Tracking y mueve la cabeza.'
-
-try {
-    pktmon filter remove 2>$null | Out-Null
-
-    $filtersOk = $true
-    foreach ($port in 4242, 4245) {
-        pktmon filter add -p $port -t UDP 2>&1 | Out-Null
-        if ($LASTEXITCODE -ne 0) { $filtersOk = $false }
-    }
-
-    if (-not $filtersOk) {
-        Write-Host 'No se pudo filtrar por puerto; se captura todo el tráfico.' -ForegroundColor Yellow
-        pktmon filter remove 2>$null | Out-Null
-    }
-
-    pktmon start --capture --comp nics --pkt-size 128 -f $etl | Out-Null
-
-    for ($i = 30; $i -gt 0; $i--) {
-        Write-Host -NoNewline ("`rQuedan {0,2} s..." -f $i)
-        Start-Sleep -Seconds 1
-    }
-
-    Write-Host ''
-    pktmon stop | Out-Null
-    pktmon etl2txt $etl -o $txt | Out-Null
-
-    Write-Section '6. Resultado de la captura'
-
-    $lineas = Get-Content $txt -ErrorAction SilentlyContinue
-    $u4242 = @($lineas | Select-String -Pattern 'UDP.*4242|4242.*UDP')
-    $u4245 = @($lineas | Select-String -Pattern 'UDP.*4245|4245.*UDP')
-
-    Write-Host "Paquetes UDP al 4242 (tracking): $($u4242.Count)"
-    Write-Host "Paquetes UDP al 4245 (descubrimiento): $($u4245.Count)"
-
-    if ($u4242.Count -gt 0) {
-        Write-Host 'SI llegan paquetes de tracking. Mostrando 5:' -ForegroundColor Green
-        $u4242 | Select-Object -First 5 | ForEach-Object { Write-Host ('  ' + $_.Line.Trim()) }
-        Write-Host 'El problema estaria en la app Windows (o en el firewall).' -ForegroundColor Yellow
-    }
-    else {
-        Write-Host 'NO ha llegado ni un paquete de tracking al 4242.' -ForegroundColor Red
-        Write-Host 'Posibles causas:' -ForegroundColor Yellow
-        Write-Host '  - El iPhone esta en otra red (o compartiendo datos por cable).'
-        Write-Host '  - La app del iPhone no ha podido descubrir este PC.'
-        Write-Host '  - Una regla de BLOQUEO del firewall (mira el apartado 2).'
-    }
-
-    if ($u4245.Count -gt 0) {
-        Write-Host ''
-        Write-Host 'El iPhone SI esta preguntando por el PC (4245). El fallo esta en la respuesta.' -ForegroundColor Yellow
-    }
-}
-finally {
-    pktmon stop 2>$null | Out-Null
-    pktmon filter remove 2>$null | Out-Null
-    try { Stop-Transcript | Out-Null } catch { }
-}
-
-Write-Host ''
-Write-Host "Diagnostico guardado en: $logPath" -ForegroundColor Green
-Write-Host 'Copia ese archivo o pegalo en el chat.'
+try { Stop-Transcript | Out-Null } catch { }

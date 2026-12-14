@@ -78,9 +78,11 @@
 
             <StackPanel Grid.Column="1" VerticalAlignment="Center" Orientation="Horizontal">
                 <Ellipse x:Name="ConnectionIndicator" Width="12" Height="12" Fill="#E05252" Margin="0,0,8,0"/>
-                <TextBlock x:Name="ConnectionText" Text="ESPERANDO IPHONE" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                <TextBlock x:Name="ConnectionText" Text="ESPERANDO SENSOR" FontWeight="SemiBold" VerticalAlignment="Center"/>
                 <Button x:Name="PreviewButton" Content="VER CÁMARA" Margin="18,0,0,0" Click="PreviewButton_Click"/>
-                            <Button x:Name="SettingsButton" Content="AJUSTES" Margin="8,0,0,0" Click="SettingsButton_Click"/>
+                <Button x:Name="TestButton" Content="PROBAR" Margin="8,0,0,0" Click="TestButton_Click"/>
+                <Button x:Name="InstallButton" Content="INSTALAR TRACKIR" Margin="8,0,0,0" Click="InstallButton_Click"/>
+                <Button x:Name="SettingsButton" Content="AJUSTES" Margin="8,0,0,0" Click="SettingsButton_Click"/>
                 <Button x:Name="RecenterButton" Content="RECENTRAR" Margin="8,0,0,0" Click="RecenterButton_Click"/>
                 <Button x:Name="ToggleButton" Content="DETENER" Margin="8,0,0,0" Click="ToggleButton_Click"/>
             </StackPanel>
@@ -95,17 +97,17 @@
 
             <Border Grid.Column="0" Style="{StaticResource PanelStyle}">
                 <StackPanel>
-                    <TextBlock Text="IPHONE / TRUEDEPTH" Foreground="#91A0B5" FontSize="12" FontWeight="Bold"/>
-                    <TextBlock x:Name="IphoneStatus" Text="Sin conexión" FontSize="19" FontWeight="SemiBold" Margin="0,10,0,4"/>
-                    <TextBlock x:Name="IphoneAddress" Text="IP: desconocida" Foreground="#91A0B5"/>
+                    <TextBlock Text="KINECT" Foreground="#91A0B5" FontSize="12" FontWeight="Bold"/>
+                    <TextBlock x:Name="KinectStatus" Text="Sin conexión" FontSize="19" FontWeight="SemiBold" Margin="0,10,0,4"/>
+                    <TextBlock x:Name="KinectDetail" Text="Kinect v1 · libfreenect" Foreground="#91A0B5"/>
                 </StackPanel>
             </Border>
 
             <Border Grid.Column="1" Style="{StaticResource PanelStyle}">
                 <StackPanel>
-                    <TextBlock Text="AURICULARES / IMU" Foreground="#91A0B5" FontSize="12" FontWeight="Bold"/>
-                    <TextBlock x:Name="HeadphonesStatus" Text="No conectado" FontSize="19" FontWeight="SemiBold" Margin="0,10,0,4"/>
-                    <TextBlock x:Name="HeadphonesDetail" Text="Esperando dispositivo" Foreground="#91A0B5"/>
+                    <TextBlock Text="TRACKIR / NPCLIENT" Foreground="#91A0B5" FontSize="12" FontWeight="Bold"/>
+                    <TextBlock x:Name="ShimStatus" Text="Comprobando…" FontSize="19" FontWeight="SemiBold" Margin="0,10,0,4"/>
+                    <TextBlock x:Name="ShimDetail" Text="Registro de Windows" Foreground="#91A0B5" TextWrapping="Wrap"/>
                 </StackPanel>
             </Border>
 
@@ -126,7 +128,7 @@
 
             <Border Grid.Column="0" Style="{StaticResource PanelStyle}">
                 <StackPanel>
-                    <TextBlock Text="POSE RECIBIDA DEL IPHONE" FontSize="14" FontWeight="Bold" Foreground="#39D98A" Margin="0,0,0,18"/>
+                    <TextBlock Text="POSE DE LA CABEZA" FontSize="14" FontWeight="Bold" Foreground="#39D98A" Margin="0,0,0,18"/>
                     <TextBlock Text="POSICIÓN" Foreground="#91A0B5" FontWeight="Bold"/>
 
                     <Grid Margin="0,10,0,24">
@@ -178,8 +180,8 @@
                 <StackPanel>
                     <TextBlock Text="MOTOR DE TRACKING" FontSize="14" FontWeight="Bold" Foreground="#39D98A" Margin="0,0,0,18"/>
 
-                    <TextBlock Text="FUSIÓN DE SENSORES" Foreground="#91A0B5" FontWeight="Bold"/>
-                    <TextBlock x:Name="FusionStatus" Text="iPhone (sin IMU)" FontSize="15" Margin="0,6,0,16"/>
+                    <TextBlock Text="FUENTE ACTIVA" Foreground="#91A0B5" FontWeight="Bold"/>
+                    <TextBlock x:Name="FusionStatus" Text="Sin fuente de tracking" FontSize="15" Margin="0,6,0,16"/>
 
                     <TextBlock Text="SALIDA FREETRACK 2.0" Foreground="#91A0B5" FontWeight="Bold"/>
                     <TextBlock x:Name="OutputStatus" Text="FT_SharedMem cerrada" FontSize="15" Margin="0,6,0,4"/>

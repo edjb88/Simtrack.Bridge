@@ -1,7 +1,7 @@
 namespace Simtrack.Core.Models;
 
 /// <summary>
-/// Pose tal y como la envía la app del iPhone.
+/// Pose tal y como la envía el puente del sensor.
 /// Unidades del paquete UDP de 48 bytes:
 ///   X, Y, Z  → centímetros
 ///   Yaw, Pitch, Roll → GRADOS (no radianes)
@@ -25,7 +25,7 @@ public sealed class HeadPose
     /// <summary>Captura -> recepcion, en ms. NaN si la fuente no marca la hora.</summary>
     public double LatencyMs => CaptureAt is DateTime c ? (ReceivedAt - c).TotalMilliseconds : double.NaN;
 
-    public string Source { get; init; } = "iPhone";
+    public string Source { get; init; } = "sensor";
 
     public override string ToString()
     {

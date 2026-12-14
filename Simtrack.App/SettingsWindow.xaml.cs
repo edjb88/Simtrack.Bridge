@@ -20,10 +20,8 @@ public partial class SettingsWindow : Window
     {
         return _bridge.ActiveSource switch
         {
-            "Kinect+iPhone" => "Kinect (posición) + iPhone (rotación)",
-            "Kinect" => "Kinect v1 (esqueleto)",
-            "OpenTrack" => "OpenTrack / KinectCam (IR)",
-            "iPhone" => "iPhone TrueDepth",
+            "Kinect" => "Kinect v1",
+            "OpenTrack" => "Tracker externo (OpenTrack / UDP 4247)",
             _ => "sin datos de tracking"
         };
     }
@@ -36,9 +34,9 @@ public partial class SettingsWindow : Window
             return;
         }
 
-        if (!_bridge.IphoneFresh && !_bridge.KinectFresh && !_bridge.ExternalFresh)
+        if (!_bridge.KinectFresh && !_bridge.ExternalFresh)
         {
-            StatusText.Text = "No hay datos de tracking. Colócate frente al sensor (o abre la app del iPhone) y vuelve a intentarlo.";
+            StatusText.Text = "No hay datos de tracking. Colócate frente al sensor y vuelve a intentarlo.";
             return;
         }
 

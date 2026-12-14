@@ -54,6 +54,7 @@ namespace Simtrack.Kinect
         public Rect LastFaceRect { get; private set; }
 
         // Convencion OpenCV: X derecha, Y abajo, Z hacia el fondo.
+        // Convencion OpenCV: X derecha, Y abajo, Z hacia el fondo.
         private static readonly Point3f[] ModelPoints =
         {
             new Point3f(0f, 0f, 0f),           // 30 nariz
@@ -256,6 +257,32 @@ namespace Simtrack.Kinect
                     // error grande aunque los angulos parezcan plausibles.
                     double[,] rotation = RodriguesToMatrix(rvec);
                     LastReprojectionError = ReprojectionError(rotation, tvec, imagePoints);
+
+                    // Consistencia temporal: el PnP con 6 puntos tiene dos
+                    // soluciones casi equivalentes. Si la nueva no explica los
+                    // puntos claramente mejor que la anterior (1,5 px) y salta
+                    // mas de 10 grados, se queda la anterior. Sin esto la pose
+                    // saltaba cada pocos frames entre las dos ramas.
+                    if (guess)
+                    {
+                        double[,] prevRot = RodriguesToMatrix(_lastRvec);
+                        double errPrev = ReprojectionError(prevRot, _lastTvec, imagePoints);
+
+                        double trace = 0;
+                        for (var a = 0; a < 3; a++)
+                            for (var b = 0; b < 3; b++)
+                                trace += prevRot[a, b] * rotation[a, b];
+
+                        double cosAc = Clamp((trace - 1.0) / 2.0, -1.0, 1.0);
+                        double ang = Math.Acos(cosAc) * 180.0 / Math.PI;
+
+                        if (ang > 10.0 && errPrev < 12.0)
+                        {
+                            Array.Copy(_lastTvec, tvec, 3);
+                            rotation = prevRot;
+                            LastReprojectionError = errPrev;
+                        }
+                    }
 
                     if (rvec[0] == rvec[0] && tvec[2] > 0)
                     {

@@ -97,7 +97,7 @@ repetir los mismos caminos.
 
 ### 3.1 Calibración de ejes y de cámara (P1)
 
-Comparación con el iPhone (ARKit) como referencia, 86 s de rotación
+Comparación de ejes, 86 s de rotación
 (`poses.csv`, script de comparación incluido más abajo):
 
 | Eje | Correlación | Ganancia | Estado |
@@ -145,7 +145,7 @@ Comparación con el iPhone (ARKit) como referencia, 86 s de rotación
    `intrinsics_depth.yml` con tablero (OpenCV `calibrateCamera`) y abrir un PR
    con los valores + tamaño del patrón. Con eso se sustituye el 533 fijo.
 2. **Mapa de ejes**: ejecutar `LogCsv` con la secuencia de rotación y adjuntar
-   `poses.csv` (o solo las líneas `iphone` y `kinect`) para ajustar signo y
+   `poses.csv` (o solo las líneas `kinect` y `external`) para ajustar signo y
    ganancia por eje.
 3. **Modelo de detección para IR**: un detector entrenado con infrarrojos
    (o fine-tuning de YuNet con pares IR) resolvería la detección en oscuridad
@@ -161,10 +161,10 @@ Comparación con el iPhone (ARKit) como referencia, 86 s de rotación
 ## 5. Cómo medimos
 
 - Ajuste `"LogCsv": true` en `%LocalAppData%\Simtrack\simtrack.settings.json`
-  → `poses.csv` con una línea por pose cruda de `iphone`, `kinect` o
+  → `poses.csv` con una línea por pose cruda de `kinect` o
   `external`, con el mismo reloj.
 - Formato: `utc;ms;source;x_cm;y_cm;z_cm;yaw_deg;pitch_deg;roll_deg`.
-- El iPhone (ARKit) se usa como referencia independiente de rotación y
+- El tracker externo (OpenTrack) se usa como referencia independiente de rotación y
   desplazamiento relativo.
 - Scripts de comparación usados en el análisis: correlación con barrido de
   lag sobre rejilla de 50 ms (disponibles en el historial de la sesión de

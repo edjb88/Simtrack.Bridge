@@ -7,7 +7,7 @@ namespace Simtrack.Communication;
 
 /// <summary>
 /// Recibe la pose del puente Kinect (Simtrack.KinectHost.exe) por UDP 4246.
-/// Mismo formato de 48 bytes que el iPhone: 6 double little-endian
+/// Formato de 48 bytes: 6 double little-endian
 /// (X, Y, Z en centímetros y Yaw, Pitch, Roll en grados).
 /// </summary>
 public sealed class KinectReceiver : IDisposable

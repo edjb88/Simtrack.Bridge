@@ -1,0 +1,171 @@
+<Window x:Class="Simtrack.App.TestWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Prueba y configuración · Simtrack"
+        Height="700"
+        Width="1040"
+        MinHeight="600"
+        MinWidth="900"
+        WindowStartupLocation="CenterOwner"
+        Background="#10141C">
+
+    <Window.Resources>
+        <SolidColorBrush x:Key="PanelBrush" Color="#1B2330"/>
+        <Style TargetType="TextBlock">
+            <Setter Property="Foreground" Value="#F1F5F9"/>
+            <Setter Property="FontFamily" Value="Segoe UI"/>
+        </Style>
+        <Style TargetType="CheckBox">
+            <Setter Property="Foreground" Value="#F1F5F9"/>
+            <Setter Property="FontFamily" Value="Segoe UI"/>
+            <Setter Property="Margin" Value="0,0,18,8"/>
+        </Style>
+        <Style TargetType="Slider">
+            <Setter Property="Foreground" Value="#39D98A"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="Margin" Value="8,0"/>
+        </Style>
+        <Style TargetType="Button">
+            <Setter Property="Background" Value="#253244"/>
+            <Setter Property="Foreground" Value="#F1F5F9"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="FontFamily" Value="Segoe UI"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Padding" Value="16,9"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Chrome" Background="{TemplateBinding Background}" CornerRadius="8" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Chrome" Property="Background" Value="#31415A"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </Window.Resources>
+
+    <Grid Margin="18">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="1.15*"/>
+            <ColumnDefinition Width="*"/>
+        </Grid.ColumnDefinitions>
+
+        <Border Grid.Column="0" Background="{StaticResource PanelBrush}" CornerRadius="12" Padding="18" Margin="0,0,6,0">
+            <StackPanel>
+                <TextBlock Text="PRUEBA EN VIVO" FontSize="20" FontWeight="Bold" Foreground="#39D98A"/>
+                <TextBlock Text="Sin juego: mueve la cabeza y comprueba que el punto sigue el movimiento. No hace falta abrir ningún juego."
+                           FontSize="12" Foreground="#91A0B5" TextWrapping="Wrap" Margin="0,6,0,12"/>
+
+                <Border Background="#111925" CornerRadius="10" Padding="8">
+                    <Canvas x:Name="HeadCanvas" Width="420" Height="300" Background="#111925" ClipToBounds="True">
+                        <Line X1="210" Y1="0" X2="210" Y2="300" Stroke="#223047" StrokeThickness="1"/>
+                        <Line X1="0" Y1="150" X2="420" Y2="150" Stroke="#223047" StrokeThickness="1"/>
+                        <Ellipse Width="90" Height="90" Stroke="#2A3547" StrokeThickness="1" Canvas.Left="165" Canvas.Top="105"/>
+
+                        <Ellipse x:Name="HeadDot" Width="64" Height="64" Fill="#39D98A" Opacity="0.9" Canvas.Left="178" Canvas.Top="118" RenderTransformOrigin="0.5,0.5">
+                            <Ellipse.RenderTransform>
+                                <TransformGroup>
+                                    <ScaleTransform x:Name="HeadScale"/>
+                                    <RotateTransform x:Name="HeadRotate"/>
+                                    <TranslateTransform x:Name="HeadTranslate"/>
+                                </TransformGroup>
+                            </Ellipse.RenderTransform>
+                        </Ellipse>
+                    </Canvas>
+                </Border>
+
+                <TextBlock x:Name="ReadoutText" FontFamily="Consolas" FontSize="13" Margin="0,14,0,0" Foreground="#D7E0EA"/>
+                <TextBlock x:Name="SourceText" FontSize="12" Foreground="#91A0B5" Margin="0,6,0,0" TextWrapping="Wrap"/>
+
+                <Button Content="RECENTRAR" HorizontalAlignment="Left" Margin="0,16,0,0" Click="RecenterButton_Click"/>
+            </StackPanel>
+        </Border>
+
+        <Border Grid.Column="1" Background="{StaticResource PanelBrush}" CornerRadius="12" Padding="18" Margin="6,0,0,0">
+            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                <StackPanel>
+                    <TextBlock Text="CONFIGURACIÓN" FontSize="20" FontWeight="Bold" Foreground="#39D98A"/>
+                    <TextBlock Text="Los cambios se aplican en vivo al motor y a lo que recibe el juego."
+                               FontSize="12" Foreground="#91A0B5" TextWrapping="Wrap" Margin="0,6,0,14"/>
+
+                    <TextBlock Text="GANANCIA YAW" FontSize="12" FontWeight="Bold" Foreground="#91A0B5"/>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="56"/>
+                        </Grid.ColumnDefinitions>
+                        <Slider x:Name="GainYawSlider" Minimum="0.2" Maximum="3.0" SmallChange="0.05" LargeChange="0.2" ValueChanged="GainSlider_ValueChanged"/>
+                        <TextBlock x:Name="GainYawText" Grid.Column="1" VerticalAlignment="Center" Text="1.00"/>
+                    </Grid>
+
+                    <TextBlock Text="GANANCIA PITCH" FontSize="12" FontWeight="Bold" Foreground="#91A0B5" Margin="0,8,0,0"/>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="56"/>
+                        </Grid.ColumnDefinitions>
+                        <Slider x:Name="GainPitchSlider" Minimum="0.2" Maximum="3.0" SmallChange="0.05" LargeChange="0.2" ValueChanged="GainSlider_ValueChanged"/>
+                        <TextBlock x:Name="GainPitchText" Grid.Column="1" VerticalAlignment="Center" Text="1.00"/>
+                    </Grid>
+
+                    <TextBlock Text="GANANCIA ROLL" FontSize="12" FontWeight="Bold" Foreground="#91A0B5" Margin="0,8,0,0"/>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="56"/>
+                        </Grid.ColumnDefinitions>
+                        <Slider x:Name="GainRollSlider" Minimum="0.2" Maximum="3.0" SmallChange="0.05" LargeChange="0.2" ValueChanged="GainSlider_ValueChanged"/>
+                        <TextBlock x:Name="GainRollText" Grid.Column="1" VerticalAlignment="Center" Text="1.00"/>
+                    </Grid>
+
+                    <TextBlock Text="SUAVIZADO DE ROTACIÓN" FontSize="12" FontWeight="Bold" Foreground="#91A0B5" Margin="0,12,0,0"/>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="56"/>
+                        </Grid.ColumnDefinitions>
+                        <Slider x:Name="RotationSmoothingSlider" Minimum="0" Maximum="0.95" SmallChange="0.01" LargeChange="0.05" ValueChanged="SmoothingSlider_ValueChanged"/>
+                        <TextBlock x:Name="RotationSmoothingText" Grid.Column="1" VerticalAlignment="Center" Text="0.15"/>
+                    </Grid>
+
+                    <TextBlock Text="SUAVIZADO DE POSICIÓN" FontSize="12" FontWeight="Bold" Foreground="#91A0B5" Margin="0,12,0,0"/>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="56"/>
+                        </Grid.ColumnDefinitions>
+                        <Slider x:Name="PositionSmoothingSlider" Minimum="0" Maximum="0.95" SmallChange="0.01" LargeChange="0.05" ValueChanged="SmoothingSlider_ValueChanged"/>
+                        <TextBlock x:Name="PositionSmoothingText" Grid.Column="1" VerticalAlignment="Center" Text="0.25"/>
+                    </Grid>
+
+                    <TextBlock Text="INVERTIR EJES" FontSize="12" FontWeight="Bold" Foreground="#91A0B5" Margin="0,14,0,8"/>
+                    <WrapPanel>
+                        <CheckBox x:Name="InvertYawCheck" Content="Yaw" Click="InvertCheck_Click"/>
+                        <CheckBox x:Name="InvertPitchCheck" Content="Pitch" Click="InvertCheck_Click"/>
+                        <CheckBox x:Name="InvertRollCheck" Content="Roll" Click="InvertCheck_Click"/>
+                        <CheckBox x:Name="InvertXCheck" Content="X" Click="InvertCheck_Click"/>
+                        <CheckBox x:Name="InvertYCheck" Content="Y" Click="InvertCheck_Click"/>
+                        <CheckBox x:Name="InvertZCheck" Content="Z" Click="InvertCheck_Click"/>
+                    </WrapPanel>
+
+                    <TextBlock x:Name="StatusText" FontSize="12" Foreground="#39D98A" Margin="0,12,0,0" TextWrapping="Wrap"/>
+
+                    <StackPanel Orientation="Horizontal" Margin="0,16,0,0">
+                        <Button Content="GUARDAR" Click="SaveButton_Click" Margin="0,0,10,0"/>
+                        <Button Content="VALORES POR DEFECTO" Click="ResetButton_Click" Margin="0,0,10,0"/>
+                        <Button Content="CERRAR" Click="CloseButton_Click"/>
+                    </StackPanel>
+
+                    <TextBlock Text="Consejo: si al girar la cabeza a la izquierda la vista del juego gira a la derecha, marca Invertir Yaw. Si al mirar arriba la vista baja, marca Invertir Pitch."
+                               FontSize="11" Foreground="#91A0B5" TextWrapping="Wrap" Margin="0,14,0,0"/>
+                </StackPanel>
+            </ScrollViewer>
+        </Border>
+    </Grid>
+</Window>

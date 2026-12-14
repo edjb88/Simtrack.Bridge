@@ -1,5 +1,4 @@
 using System.Collections.ObjectModel;
-using System.Net;
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Threading;
@@ -18,6 +17,9 @@ public partial class MainWindow : Window
     private readonly DispatcherTimer _uiTimer = new();
 
     private const int MaxLogLines = 400;
+    private DateTime _lastShimCheck = DateTime.MinValue;
+    private string _shimState = "";
+    private string _shimDetail = "";
 
     public MainWindow()
     {
@@ -42,6 +44,13 @@ public partial class MainWindow : Window
 
     private void OnLoaded(object sender, RoutedEventArgs e)
     {
+        // Deja el puente TrackIR/NPClient registrado para el usuario actual
+        // (sin UAC). Asi cualquier juego que use el SDK de NaturalPoint lo ve.
+        string shim = TrackIRInstaller.EnsureUserInstall();
+
+        if (!shim.StartsWith("error", StringComparison.OrdinalIgnoreCase))
+            Log("TrackIR/NPClient instalado para este usuario: " + shim);
+
         // Arranca solo: si algo falla se queda el botón en INICIAR y el log
         // explica el motivo (puerto ocupado, etc.).
         try
@@ -81,6 +90,20 @@ public partial class MainWindow : Window
     {
         var window = new PreviewWindow { Owner = this };
         window.Show();
+    }
+
+    private void TestButton_Click(object sender, RoutedEventArgs e)
+    {
+        var window = new TestWindow(_bridge) { Owner = this };
+        window.Show();
+    }
+
+    private void InstallButton_Click(object sender, RoutedEventArgs e)
+    {
+        string result = TrackIRInstaller.Install();
+        Log("TrackIR: " + result);
+        _lastShimCheck = DateTime.MinValue;
+        RefreshUi();
     }
 
     private void SettingsButton_Click(object sender, RoutedEventArgs e)
@@ -131,10 +154,9 @@ public partial class MainWindow : Window
     private void RefreshUi()
     {
         PoseSample pose = _bridge.CurrentPose;
-        bool iphoneFresh = _bridge.IphoneFresh;
         bool kinectFresh = _bridge.KinectFresh;
         bool externalFresh = _bridge.ExternalFresh;
-        bool fresh = iphoneFresh || kinectFresh || externalFresh;
+        bool fresh = kinectFresh || externalFresh;
         bool running = _bridge.IsRunning;
 
         ValueX.Text = $"{pose.X,6:F2} cm";
@@ -152,9 +174,7 @@ public partial class MainWindow : Window
         else if (fresh)
         {
             ConnectionIndicator.Fill = GreenBrush;
-            if (kinectFresh && iphoneFresh) ConnectionText.Text = "KINECT + IPHONE";
-            else if (kinectFresh) ConnectionText.Text = "KINECT CONECTADO";
-            else ConnectionText.Text = "IPHONE CONECTADO";
+            ConnectionText.Text = externalFresh ? "TRACKER EXTERNO" : "KINECT CONECTADO";
         }
         else
         {
@@ -162,36 +182,30 @@ public partial class MainWindow : Window
             ConnectionText.Text = "ESPERANDO SENSOR";
         }
 
-        IphoneStatus.Text = iphoneFresh ? "Recibiendo pose" : "Sin conexión";
-        IphoneAddress.Text = $"IP: {_bridge.RemoteAddress?.ToString() ?? "desconocida"}";
+        KinectStatus.Text = kinectFresh ? "Recibiendo pose" : (running ? "Sin datos" : "Detenido");
+        KinectDetail.Text = $"Kinect v1 · UDP 4246 · {_bridge.KinectPackets:N0} paquetes";
 
-        HeadphonesStatus.Text = "No integrado todavía";
-        HeadphonesDetail.Text = "Falta Sony Head Tracker (fase 2)";
-
-        PacketCount.Text = _bridge.PacketsReceived.ToString("N0");
+        PacketCount.Text = _bridge.KinectPackets.ToString("N0");
 
         bool waitingTooLong = running &&
-                              _bridge.PacketsReceived == 0 &&
                               _bridge.KinectPackets == 0 &&
                               DateTime.UtcNow - _bridge.StartedAt > TimeSpan.FromSeconds(8);
 
         if (waitingTooLong)
         {
-            PacketDetail.Text = "Sin paquetes: revisa firewall (tools\\Allow-Firewall.ps1) e IP";
+            PacketDetail.Text = "Sin paquetes del Kinect: revisa el puente y el sensor";
             PacketDetail.Foreground = AmberBrush;
         }
         else
         {
-            PacketDetail.Text = $"{_bridge.PacketsRejected:N0} descartados · iPhone {_bridge.PacketsReceived:N0} · Kinect {_bridge.KinectPackets:N0}";
+            PacketDetail.Text = $"Kinect {_bridge.KinectPackets:N0} · externo {(externalFresh ? "activo" : "—")}";
             PacketDetail.Foreground = (Brush)FindResource("MutedBrush");
         }
 
         FusionStatus.Text = _bridge.ActiveSource switch
         {
-            "OpenTrack" => "OpenTrack / KinectCam (IR)",
-            "Kinect+iPhone" => "Kinect (posición) + iPhone (rotación)",
-            "Kinect" => "Kinect v1 (esqueleto) · prioridad",
-            "iPhone" => "iPhone TrueDepth",
+            "OpenTrack" => "Tracker externo (OpenTrack / UDP 4247)",
+            "Kinect" => "Kinect v1 · prioridad",
             _ => "Sin fuente de tracking"
         };
         FusionStatus.Foreground = _bridge.ActiveSource == "ninguna" ? AmberBrush : GreenBrush;
@@ -207,6 +221,17 @@ public partial class MainWindow : Window
             OutputStatus.Text = "FT_SharedMem cerrada";
             OutputStatus.Foreground = RedBrush;
             WriteRateText.Text = "0 Hz";
+        }
+
+        if ((DateTime.UtcNow - _lastShimCheck).TotalSeconds >= 1.0)
+        {
+            _lastShimCheck = DateTime.UtcNow;
+            TrackIRInstaller.Status status = TrackIRInstaller.GetStatus();
+            _shimState = status.Installed ? "Instalado" : "No instalado";
+            _shimDetail = status.Detail;
+            ShimStatus.Text = _shimState;
+            ShimStatus.Foreground = status.Installed ? GreenBrush : AmberBrush;
+            ShimDetail.Text = _shimDetail;
         }
     }
 }

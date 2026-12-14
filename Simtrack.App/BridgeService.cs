@@ -10,40 +10,18 @@ using Simtrack.Output;
 namespace Simtrack.App;
 
 /// <summary>
-/// Une todas las piezas: recibe del iPhone, normaliza la pose, escribe en
-/// FreeTrack 2.0 a 250 Hz y devuelve telemetrÃ­a al iPhone.
-///
-/// Sin fusionar todavÃ­a con los Sony: la rotaciÃ³n y la posiciÃ³n vienen del
-/// iPhone (TrueDepth), que es la primera fase prevista.
+/// Une todas las piezas: recibe la pose del Kinect (o de un tracker externo),
+/// la normaliza y la escribe en FreeTrack 2.0 a 250 Hz.
 /// </summary>
 public sealed class BridgeService : IDisposable
 {
     private readonly object _gate = new();
 
-    private readonly IphoneReceiver _receiver = new();
     private readonly KinectReceiver _kinect = new();
     private readonly ExternalPoseReceiver _external = new();
-    private readonly PoseFusion _fusionIphone = new();
     private readonly PoseFusion _fusionKinect = new();
     private readonly PoseFusion _fusionExternal = new();
     private readonly FreeTrackWriter _writer = new();
-    private readonly TelemetrySender _telemetry = new();
-    private readonly DiscoveryResponder _discovery = new();
-
-    private readonly SensorStatus _headphones = new()
-    {
-        Connected = false,
-        DeviceName = "Sony ULT WEAR (sin integrar)",
-        ImuAvailable = false,
-        SampleRateHz = 0
-    };
-
-    private readonly SensorStatus _iphone = new()
-    {
-        Connected = false,
-        DeviceName = "iPhone X / TrueDepth",
-        SampleRateHz = 0
-    };
 
     private CancellationTokenSource? _cancellation;
     private Task? _loopTask;
@@ -53,14 +31,10 @@ public sealed class BridgeService : IDisposable
     private DateTime _rateWindowStart = DateTime.UtcNow;
     private long _rateWindowCount;
 
-    private DateTime _lastTelemetry = DateTime.MinValue;
-    private IPAddress? _lastAddress;
-
     private string _activeSource = "ninguna";
     private HeadPose? _externalPose;
     private DateTime _externalAt = DateTime.MinValue;
     private bool _externalLogged;
-    private string _fusionMode = "auto";
     private string _kinectMode = "freenect";
     private string _kinectCamera = "ir";
     private bool _logCsv;
@@ -85,7 +59,7 @@ public sealed class BridgeService : IDisposable
 
     public event Action<string>? LogReceived;
 
-    /// <summary>Avisa de una orden ejecutada ("Windows" o "iPhone") para la interfaz.</summary>
+    /// <summary>Avisa de una orden ejecutada para la interfaz.</summary>
     public event Action<string>? CommandReceived;
 
     public DateTime StartedAt { get; private set; }
@@ -94,13 +68,9 @@ public sealed class BridgeService : IDisposable
     public bool IsRunning => _loopTask is { IsCompleted: false };
     public bool FreeTrackOpen => _writer.IsOpen;
 
-    public long PacketsReceived => _receiver.PacketsReceived;
-    public long PacketsRejected => _receiver.PacketsRejected;
     public long KinectPackets => _kinect.PacketsReceived;
     public double WriteRateHz { get { lock (_gate) { return _writeRateHz; } } }
-    public IPAddress? RemoteAddress => _lastAddress;
     public PoseSample CurrentPose => ActiveFusion.CurrentPose;
-    public bool IphoneFresh => _fusionIphone.HasFreshPose;
     public bool KinectFresh => _fusionKinect.HasFreshPose;
     public bool ExternalFresh => _fusionExternal.HasFreshPose;
 
@@ -120,8 +90,8 @@ public sealed class BridgeService : IDisposable
 
     public DateTime LastWriteAt => _writer.LastWriteAt;
 
-    /// <summary>Ajustes en uso (los mismos para Kinect e iPhone).</summary>
-    public PoseSettings Settings => _fusionIphone.Settings;
+    /// <summary>Ajustes en uso.</summary>
+    public PoseSettings Settings => _fusionKinect.Settings;
 
     /// <summary>Copia los ajustes a todas las fuentes y los guarda en disco.</summary>
     /// <summary>Mueve el motor de la camara del Kinect (grados, + arriba / - abajo).</summary>
@@ -147,9 +117,22 @@ public sealed class BridgeService : IDisposable
     }
     public void ApplyCalibration()
     {
-        CopySettings(_fusionIphone.Settings, _fusionKinect.Settings);
+        CopySettings(_fusionKinect.Settings, _fusionExternal.Settings);
         SaveSettingsToDisk();
-        Log("Calibracion aplicada: " + JsonSerializer.Serialize(_fusionIphone.Settings));
+        Log("Calibracion aplicada: " + JsonSerializer.Serialize(_fusionKinect.Settings));
+    }
+
+    /// <summary>Reaplica y guarda los ajustes (lo usa el modo de prueba).</summary>
+    public void ApplySettings()
+    {
+        CopySettings(_fusionKinect.Settings, _fusionExternal.Settings);
+        SaveSettingsToDisk();
+    }
+
+    /// <summary>Reaplica en vivo sin escribir el archivo (sliders del modo prueba).</summary>
+    public void ApplySettingsLive()
+    {
+        CopySettings(_fusionKinect.Settings, _fusionExternal.Settings);
     }
 
     private void SaveSettingsToDisk()
@@ -157,7 +140,7 @@ public sealed class BridgeService : IDisposable
         try
         {
             string path = SimtrackPaths.SettingsPath;
-            File.WriteAllText(path, JsonSerializer.Serialize(_fusionIphone.Settings, new JsonSerializerOptions { WriteIndented = true }));
+            File.WriteAllText(path, JsonSerializer.Serialize(_fusionKinect.Settings, new JsonSerializerOptions { WriteIndented = true }));
         }
         catch (Exception ex)
         {
@@ -165,28 +148,20 @@ public sealed class BridgeService : IDisposable
         }
     }
 
-    /// <summary>Kinect manda si tiene datos frescos; si no, el iPhone.</summary>
+    /// <summary>El tracker externo (OpenTrack) manda; si no, el Kinect.</summary>
     private PoseFusion ActiveFusion =>
-        _fusionExternal.HasFreshPose ? _fusionExternal :
-        (_fusionKinect.HasFreshPose ? _fusionKinect : _fusionIphone);
+        _fusionExternal.HasFreshPose ? _fusionExternal : _fusionKinect;
 
     public void Start()
     {
         if (IsRunning)
             return;
 
-        _receiver.LogReceived += OnReceiverLog;
-        _receiver.PoseReceived += OnPoseReceived;
-        _receiver.RecenterRequested += OnRecenterRequested;
-
         _kinect.LogReceived += OnReceiverLog;
         _kinect.PoseReceived += OnKinectPoseReceived;
 
         _external.LogReceived += OnReceiverLog;
         _external.PoseReceived += OnExternalPoseReceived;
-
-        _discovery.LogReceived += OnReceiverLog;
-        _discovery.SimHubPort = DetectSimHubPort();
 
         if (_logCsv)
             OpenCsv();
@@ -197,10 +172,8 @@ public sealed class BridgeService : IDisposable
             Log($"Memoria compartida {FreeTrackLayout.SharedMemoryName} abierta " +
                 $"({FreeTrackLayout.HeapSize} bytes, FTData {FreeTrackLayout.DataSize} bytes).");
 
-            _receiver.Start();
             _kinect.Start();
             _external.Start();
-            _discovery.Start();
 
             TryStartKinectHost();
         }
@@ -208,7 +181,6 @@ public sealed class BridgeService : IDisposable
         {
             Log($"ERROR al arrancar: {ex.Message}");
 
-            _discovery.Stop();
             _kinect.Stop();
             _writer.Close();
             DetachHandlers();
@@ -244,9 +216,7 @@ public sealed class BridgeService : IDisposable
 
         cancellation?.Dispose();
 
-        _discovery.Stop();
         DetachHandlers();
-        _receiver.Stop();
         _kinect.Stop();
         _external.Stop();
 
@@ -262,7 +232,6 @@ public sealed class BridgeService : IDisposable
     public void Recenter(string origin = "Windows")
     {
         _fusionKinect.Recenter();
-        _fusionIphone.Recenter();
         _fusionExternal.Recenter();
 
         PoseSample pose = ActiveFusion.CurrentPose;
@@ -276,14 +245,10 @@ public sealed class BridgeService : IDisposable
 
     private void DetachHandlers()
     {
-        _receiver.LogReceived -= OnReceiverLog;
-        _receiver.PoseReceived -= OnPoseReceived;
-        _receiver.RecenterRequested -= OnRecenterRequested;
         _kinect.LogReceived -= OnReceiverLog;
         _kinect.PoseReceived -= OnKinectPoseReceived;
         _external.LogReceived -= OnReceiverLog;
         _external.PoseReceived -= OnExternalPoseReceived;
-        _discovery.LogReceived -= OnReceiverLog;
     }
 
     private static string? FindKinectHostExe()
@@ -375,7 +340,7 @@ public sealed class BridgeService : IDisposable
 
             if (exe is null)
             {
-                Log("Kinect: puente no instalado (opcional). Se usa el iPhone.");
+                Log("Kinect: puente no instalado; no hay fuente de tracking.");
                 return;
             }
 
@@ -466,61 +431,9 @@ public sealed class BridgeService : IDisposable
         }
     }
 
-    /// <summary>
-    /// Puerto de SimHub para el dashboard del iPhone: 8888 si estÃ¡ escuchando,
-    /// si no el primer puerto razonable de su rango.
-    /// </summary>
-    private static int DetectSimHubPort()
-    {
-        try
-        {
-            var listeners = System.Net.NetworkInformation.IPGlobalProperties
-                .GetIPGlobalProperties()
-                .GetActiveTcpListeners();
-
-            if (listeners.Any(l => l.Port == 8888))
-                return 8888;
-
-            int port = listeners
-                .Where(l => l.Port is >= 8000 and <= 9000)
-                .Select(l => l.Port)
-                .Distinct()
-                .OrderBy(p => p)
-                .FirstOrDefault();
-
-            return port == 0 ? 8888 : port;
-        }
-        catch
-        {
-            return 8888;
-        }
-    }
-
     private void OnReceiverLog(string message)
     {
         Log(message);
-    }
-
-    private void OnPoseReceived(HeadPose pose, IPAddress address)
-    {
-        LogPoseCsv("iphone", pose);
-        _fusionIphone.ApplyIphonePose(pose);
-
-        bool isNewAddress;
-
-        lock (_gate)
-        {
-            isNewAddress = _lastAddress is null || !_lastAddress.Equals(address);
-            _lastAddress = address;
-        }
-
-        if (isNewAddress)
-        {
-            _iphone.Connected = true;
-            Log($"iPhone conectado desde {address}.");
-        }
-
-        _iphone.LastUpdate = DateTime.UtcNow;
     }
 
     private void OnKinectPoseReceived(HeadPose pose)
@@ -545,7 +458,7 @@ public sealed class BridgeService : IDisposable
                 _latencyCount = 0;
             }
         }
-        _fusionKinect.ApplyIphonePose(pose);
+        _fusionKinect.ApplySourcePose(pose);
 
         if (!_kinectConnectedLogged)
         {
@@ -557,7 +470,7 @@ public sealed class BridgeService : IDisposable
     private void OnExternalPoseReceived(HeadPose pose)
     {
         LogPoseCsv("external", pose);
-        _fusionExternal.ApplyIphonePose(pose);
+        _fusionExternal.ApplySourcePose(pose);
 
         lock (_gate)
         {
@@ -570,11 +483,6 @@ public sealed class BridgeService : IDisposable
             _externalLogged = true;
             Log("Tracker externo conectado (OpenTrack/KinectCam).");
         }
-    }
-
-    private void OnRecenterRequested()
-    {
-        Recenter("iPhone");
     }
 
     private void WriteLoop(CancellationToken cancellationToken)
@@ -592,18 +500,13 @@ public sealed class BridgeService : IDisposable
             {
                 bool externalFresh = _fusionExternal.HasFreshPose;
                 bool kinectFresh = _fusionKinect.HasFreshPose;
-                bool iphoneFresh = _fusionIphone.HasFreshPose;
 
                 string source;
 
                 if (externalFresh)
                     source = "OpenTrack";
-                else if (_fusionMode == "kinect")
-                    source = kinectFresh ? "Kinect" : (iphoneFresh ? "iPhone" : "ninguna");
-                else if (_fusionMode == "iphone")
-                    source = iphoneFresh ? "iPhone" : (kinectFresh ? "Kinect" : "ninguna");
                 else
-                    source = kinectFresh && iphoneFresh ? "Kinect+iPhone" : (kinectFresh ? "Kinect" : (iphoneFresh ? "iPhone" : "ninguna"));
+                    source = kinectFresh ? "Kinect" : "ninguna";
 
                 lock (_gate)
                 {
@@ -620,39 +523,10 @@ public sealed class BridgeService : IDisposable
                     _loggedSource = source;
                 }
 
-                _iphone.Connected = iphoneFresh;
-                _iphone.SampleRateHz = iphoneFresh ? 60 : 0;
-
                 PoseSample kinectPose = _fusionKinect.CurrentPose;
-                PoseSample iphonePose = _fusionIphone.CurrentPose;
                 PoseSample externalPose = _fusionExternal.CurrentPose;
 
-                PoseSample pose;
-
-                if (source == "OpenTrack")
-                {
-                    pose = externalPose;
-                }
-                else if (source == "Kinect+iPhone")
-                {
-                    // PosiciÃ³n del Kinect (muy estable) + rotaciÃ³n del iPhone
-                    // (TrueDepth sÃ­ da yaw/pitch/roll fiables).
-                    pose = new PoseSample(
-                        iphonePose.Yaw,
-                        iphonePose.Pitch,
-                        iphonePose.Roll,
-                        kinectPose.X,
-                        kinectPose.Y,
-                        kinectPose.Z);
-                }
-                else if (source == "Kinect")
-                {
-                    pose = kinectPose;
-                }
-                else
-                {
-                    pose = iphonePose;
-                }
+                PoseSample pose = source == "OpenTrack" ? externalPose : kinectPose;
 
                 _writer.Write(pose);
 
@@ -715,12 +589,6 @@ public sealed class BridgeService : IDisposable
                     EnsureKinectHostAlive();
                 }
 
-                if ((now - _lastTelemetry).TotalMilliseconds >= 200)
-                {
-                    _lastTelemetry = now;
-                    SendTelemetry(pose);
-                }
-
                 Thread.Sleep(periodMs);
             }
         }
@@ -731,28 +599,6 @@ public sealed class BridgeService : IDisposable
         finally
         {
             timeEndPeriod(1);
-        }
-    }
-
-    private void SendTelemetry(PoseSample pose)
-    {
-        IPAddress? address;
-
-        lock (_gate)
-        {
-            address = _lastAddress;
-        }
-
-        if (address is null)
-            return;
-
-        try
-        {
-            _telemetry.Send(address, _headphones, _iphone, pose, _writer.IsOpen);
-        }
-        catch (Exception ex)
-        {
-            Log($"No se pudo enviar telemetrÃ­a: {ex.Message}");
         }
     }
 
@@ -776,7 +622,7 @@ public sealed class BridgeService : IDisposable
 
         try
         {
-            PoseSettings template = _fusionIphone.Settings;
+            PoseSettings template = new();
 
             if (!File.Exists(path))
             {
@@ -794,7 +640,6 @@ public sealed class BridgeService : IDisposable
 
             CopySettings(template, _fusionKinect.Settings);
             CopySettings(template, _fusionExternal.Settings);
-            _fusionMode = template.FusionMode ?? "auto";
             _kinectMode = template.KinectMode ?? "freenect";
 
             // Migracion: si hay libfreenect disponible, el driver ya no es el de
@@ -835,7 +680,6 @@ public sealed class BridgeService : IDisposable
         to.GainRoll = from.GainRoll;
         to.RotationSmoothing = from.RotationSmoothing;
         to.PositionSmoothing = from.PositionSmoothing;
-        to.FusionMode = from.FusionMode;
         to.KinectMode = from.KinectMode;
         to.KinectCamera = from.KinectCamera;
         to.LogCsv = from.LogCsv;
@@ -891,10 +735,8 @@ private void OpenCsv()
     {
         Stop();
         StopKinectHost();
-        _telemetry.Dispose();
         _kinect.Dispose();
         _external.Dispose();
-        _receiver.Dispose();
         _writer.Dispose();
     }
 }

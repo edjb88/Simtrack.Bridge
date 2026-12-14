@@ -34,18 +34,16 @@ Con eso el SDK de Microsoft deja de ver el sensor. Para volver: Administrador
 de dispositivos → desinstalar el dispositivo marcando *Eliminar software del
 controlador* → *Acción → Buscar cambios de hardware*.
 
-Puente de tracking 6DOF para simracing. Recibe la pose de la cabeza (iPhone por
-UDP o Kinect v1 por infrarrojos) y la escribe en la memoria compartida de
-**FreeTrack 2.0**, que es lo que leen los simuladores con soporte nativo de
-TrackIR (Assetto Corsa EVO, Assetto Corsa, iRacing, etc.).
+Puente de tracking 6DOF para simracing. Recibe la pose de la cabeza del Kinect
+v1 (o de un tracker externo) y la publica a la vez en la memoria compartida de
+**FreeTrack 2.0** y en la interfaz **NPClient / TrackIR**, que es lo que leen
+Assetto Corsa EVO, Assetto Corsa, iRacing y otros juegos con soporte TrackIR.
 
 ```
-iPhone X (ARKit / TrueDepth)  --UDP 4242 (cm + grados)-->  Simtrack.App
-iPhone X                      --UDP 4243 (JSON control)-->  Simtrack.App
-iPhone X                      <--UDP 4244 (telemetria)---  Simtrack.App
-Kinect v1 (IR nativo)         --UDP 4246 (cm + grados)-->  Simtrack.App
-Tracker externo (OpenTrack)   --UDP 4247 (6 double)----->  Simtrack.App
-Simtrack.App  --~220 Hz-->  FT_SharedMem (108 bytes)  -->  Assetto Corsa EVO
+Kinect v1 (RGB/IR + profundidad)  --UDP 4246 (cm + grados)-->  Simtrack.App
+Tracker externo (OpenTrack)       --UDP 4247 (6 double)----->  Simtrack.App
+Simtrack.App  --~220 Hz-->  FT_SharedMem (108 bytes)  -->  juegos FreeTrack
+Simtrack.App  --NPClient64.dll/NPClient.dll-->  juegos TrackIR
 ```
 
 ## Instalador (lo mas comodo)
@@ -61,6 +59,8 @@ incluye **todo**:
 - el puente del Kinect con **OpenCvSharp** y sus DLLs nativas,
 - los modelos **Haar** y **LBF** de la cara,
 - scripts de firewall y diagnostico,
+- el puente **NPClient / TrackIR** (`TrackIR\NPClient64.dll` para 64 bits y
+  `NPClient.dll` para 32 bits),
 - el **Kinect Runtime v1.8 oficial** (drivers + runtime) como componente
   opcional, para no tener que instalar el SDK a parte.
 
@@ -116,8 +116,7 @@ El instalador crea las reglas. Para hacerlo a mano (PowerShell administrador):
 powershell -ExecutionPolicy Bypass -File .\tools\Allow-Firewall.ps1
 ```
 
-Puertos: UDP **4242** y **4243** (iPhone), **4245** (descubrimiento),
-**4246** (Kinect), **4247** (tracker externo).
+Puertos: UDP **4246** (Kinect), **4247** (tracker externo).
 
 '## Modo libfreenect (RGB + profundidad simultáneos)
 
@@ -159,16 +158,7 @@ Con `"LogCsv": true` en `simtrack.settings.json`, el puente escribe
 utc;ms;source;x_cm;y_cm;z_cm;yaw_deg;pitch_deg;roll_deg
 ```
 
-`source` es `iphone`, `kinect` o `external`. Sirve para comparar el Kinect con
-el iPhone (referencia ARKit) en la misma sesión y con el mismo reloj.
-Medición hecha con una secuencia de rotación (86 s):
-
-| Eje | Correlación | Ganancia | Lectura |
-| --- | --- | --- | --- |
-| yaw | 0,42 | 1,02 | correcto (1° real = 1° medido, 0 ms de lag) |
-| X | -0,60 | -0,55 | invertido (convención ARKit/Kinect) |
-| roll | -0,41 | -0,19 | invertido |
-| pitch | 0,36 | 0,04 | corregido en 1.2.2 con el pitch geométrico |
+`source` es `kinect` o `external`.
 
 ## Motor de la cámara
 
@@ -189,16 +179,37 @@ veces ni cerrar la app).
 
 1. **Tracker externo** (UDP 4247, formato OpenTrack) cuando hay datos frescos.
 2. **Kinect** (UDP 4246) si esta conectado.
-3. **iPhone** (UDP 4242).
-4. En modo `auto` el Kinect aporta posicion y el iPhone rotacion.
 
 ## Probar sin simulador
 
 1. Arrancar la app.
-2. iPhone: misma red o USB, pestana Tracking.
-3. La ventana debe pasar a `IPHONE CONECTADO`, subir el contador de paquetes y
-   moverse las cifras al mover la cabeza.
+2. Pulsar **PROBAR**: se abre la ventana de prueba en vivo, con el punto que
+   sigue la cabeza, los valores de los 6 ejes, ganancias por eje (yaw/pitch/roll),
+   suavizado, las casillas de invertir y el boton RECENTRAR. No hace falta
+   abrir ningun juego.
+3. La ventana principal debe pasar a `KINECT CONECTADO`, subir el contador de
+   paquetes y moverse las cifras al mover la cabeza.
 4. `SALIDA FREETRACK 2.0` muestra `Escribiendo en FT_SharedMem` (~220 Hz).
+
+## Compatibilidad con juegos (TrackIR / NPClient)
+
+Todos los juegos que usen el SDK de NaturalPoint (TrackIR) buscan la DLL en el
+registro:
+
+```
+HKCU\Software\NaturalPoint\NATURALPOINT\NPClient Location\Path
+HKLM\Software\NaturalPoint\NATURALPOINT\NPClient Location\Path
+```
+
+`Path` es una **carpeta** que contiene `NPClient64.dll` (juegos de 64 bits) y
+`NPClient.dll` (juegos de 32 bits). La app registra automaticamente la carpeta
+`TrackIR` que va junto a ella (y el instalador escribe ademas las claves HKLM
+de las dos vistas, 64 y WOW6432Node). El boton **INSTALAR TRACKIR** vuelve a
+registrar y pide permisos si hace falta.
+
+No hay que tocar ningun juego ni configurar nada por juego. Los juegos que leen
+`FT_SharedMem` directamente (protocolo FreeTrack 2.0) funcionan a la vez porque
+la app escribe tambien esa memoria a ~220 Hz.
 
 ## Ajustes y logs
 
@@ -237,16 +248,11 @@ versionan por tamano).
 
 | Proyecto | Contenido |
 | --- | --- |
-| `Simtrack.App` | Ventana WPF, `BridgeService` (orquesta todo), `SimtrackPaths` |
-| `Simtrack.Communication` | `IphoneReceiver` (4242/4243), `TelemetrySender` (4244), `KinectReceiver` (4246), `ExternalPoseReceiver` (4247) |
+| `Simtrack.App` | Ventana WPF, `BridgeService` (orquesta todo), `TestWindow` (modo prueba), `TrackIRInstaller` (NPClient/registro), `SimtrackPaths` |
+| `Simtrack.Communication` | `KinectReceiver` (4246), `ExternalPoseReceiver` (4247) |
 | `Simtrack.Core` | Modelos y `PoseFusion` (recentrado, suavizado, grados→radianes) |
 | `Simtrack.Output` | `FTTypes` y `FreeTrackWriter` (memoria compartida 108 B) |
 | `Simtrack.Kinect` | `KinectHost` (SDK + IR nativo), `RgbHeadPose` (Haar + LBF + solvePnP) |
-
-## Formato del paquete del iPhone (4242)
-
-48 bytes = 6 `double` little-endian: X, Y, Z en cm y Yaw, Pitch, Roll en grados,
-relativos a la referencia de recentrado.
 
 ## Formato del tracker externo (4247)
 

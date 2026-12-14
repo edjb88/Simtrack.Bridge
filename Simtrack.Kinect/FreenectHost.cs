@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Runtime.InteropServices;
 using System.Threading;
 
@@ -82,6 +82,8 @@ namespace Simtrack.Kinect
 
         [DllImport("freenect.dll", CallingConvention = CallingConvention.Cdecl)]
         private static extern int freenect_set_tilt_degs(IntPtr dev, double angle);
+    [DllImport("freenect.dll", CallingConvention = CallingConvention.Cdecl)]
+    private static extern int freenect_get_tilt_degs(IntPtr dev);
 
         private static IntPtr _ctx;
         private static IntPtr _dev;
@@ -336,6 +338,14 @@ namespace Simtrack.Kinect
             }
 
             return false;
+        }
+
+        public double GetTilt()
+        {
+            if (_dev == IntPtr.Zero)
+                return 0.0;
+
+            return freenect_get_tilt_degs(_dev);
         }
 
         public void SetTilt(double degrees)
