@@ -19,7 +19,7 @@ Hecho = implementado y compilado; probado cuando se indica.
 | 3.3 Release reproducible | **Hecho (parcial)**: `release.yml` con `workflow_dispatch` (app + tests + shim, borrador opcional con DLL NPClient); el instalador sigue generándose en local porque freenect/libusb no son descargables. |
 | 4.1 Telemetría por etapas y banco de regresión | **Hecho**: host con tiempos por etapa + rechazos por motivo + p50/p95 por UDP 4251 y en `kinect.log`; PROBAR los muestra; CSV con cruda/filtrada/emitida; `Simtrack.Replay` y lectores en Core con tests. |
 | 4.2 PnP unificado + gate de reproyección | **Probado, sin cambio de salida**: PnP ponderado en paralelo + grabación de landmarks + `Compare-Pnp.ps1`; el ponderado sale peor (ruido yaw 8,61° vs 3,02° 2D; pitch/roll 2,06/2,21° vs 1,68/1,66°) y no sustituye la salida. Gate err>9 ya existía; añadido warm-start con reinicio frío tras >300 ms. |
-| 4.3 Filtrado por cuaterniones / filtros | Pendiente. |
+| 4.3 Filtrado por cuaterniones / filtros | **Hecho (parcial)**: filtro adaptativo en cuaterniones (slerp + One Euro) por defecto, con Euler disponible (`--rotfilter=euler`); medido (ruido equivalente, correlacion igual o mejor) y tests; faltan One Euro en landmarks, estabilidad en micro-movimientos y zona neutra/asimetrica. |
 | 4.4 Calibración con profundidad | Parcial: focal configurable, tilt compensado, gate de profundidad; falta calibración multipframe/autofocal/pivote/offset. |
 | 4.5 Salida y continuidad | Parcial: predicción y calidad en PROBAR; falta salida UDP OpenTrack, umbral de confianza como slider y quick views. |
 | 4.6 Clip reflectante pasivo con IR | Pendiente (primero el experimento de blobs). |

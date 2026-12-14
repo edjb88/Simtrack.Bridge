@@ -8,6 +8,10 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <Compile Include="..\Simtrack.Kinect\RotationFilter.cs" Link="RotationFilter.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\Simtrack.Communication\Simtrack.Communication.csproj" />
     <ProjectReference Include="..\Simtrack.Core\Simtrack.Core.csproj" />
   </ItemGroup>

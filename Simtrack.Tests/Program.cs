@@ -7,6 +7,7 @@ using Simtrack.Core;
 using Simtrack.Core.Models;
 using Simtrack.Core.Replay;
 using Simtrack.Core.Tracking;
+using Simtrack.Kinect;
 
 // Tests mínimos sin framework externo: se ejecutan con
 //   dotnet run --project Simtrack.Tests
@@ -312,6 +313,53 @@ double Deg(double rad) => rad * 180.0 / Math.PI;
 
     bool raw12 = PoseLog.TryParseRawLogLine("1000.5;1.000;2.000;3.000;0.90;140;25.0;27.0;1.5;2.0;5.1;6.2", out ReplaySample r12);
     Check("replay: rawlog extendido", raw12 && Math.Abs(r12.YawDeg - 1.0) < 1e-9 && r12.Quality == 0.9);
+}
+
+// Filtro rotacional por cuaterniones (RotationFilter.cs del host, enlazado aquí).
+{
+    (double yaw, double pitch, double roll)[] poses =
+    {
+        (0, 0, 0), (30, 10, 5), (-60, 40, -20), (45, -35, 25), (85, -10, 0)
+    };
+
+    foreach (var p in poses)
+    {
+        RotationMath.FromEuler(p.yaw, p.pitch, p.roll, out double w, out double x, out double y, out double z);
+        RotationMath.ToEuler(w, x, y, z, out double y2, out double p2, out double r2);
+        Near($"cuaternion ida/vuelta yaw {p.yaw}", y2, p.yaw, 1e-5);
+        Near($"cuaternion ida/vuelta pitch {p.pitch}", p2, p.pitch, 1e-5);
+        Near($"cuaternion ida/vuelta roll {p.roll}", r2, p.roll, 1e-5);
+    }
+
+    // La descomposicion del host (yaw 2D, pitch/roll PnP) vive en |yaw|<90:
+    // se comprueba que siga giros grandes sin saltos ni NaN.
+    var qf = new QuaternionOneEuro();
+    qf.Update(60.0, 0, 0, 1.0 / 30, 0.5, 0.06, 1.0, out double oy, out _, out _);
+    bool smooth = true;
+    double prev = oy;
+
+    foreach (double inYaw in new[] { 70.0, 80.0, 85.0, 80.0, 70.0 })
+    {
+        qf.Update(inYaw, 0, 0, 1.0 / 30, 0.5, 0.06, 1.0, out oy, out _, out _);
+        double d = Math.Abs(oy - prev);
+        if (d > 20 || double.IsNaN(oy) || Math.Abs(oy) > 90) smooth = false;
+        prev = oy;
+    }
+
+    Check("cuaternion: yaw grande sin saltos", smooth);
+
+    var qf2 = new QuaternionOneEuro();
+    qf2.Update(0, 0, 0, 1.0 / 30, 0.5, 0.06, 1.0, out double o, out _, out _);
+    double sum = 0, sum2 = 0; int n = 0;
+
+    for (int i = 0; i < 120; i++)
+    {
+        qf2.Update(i % 2 == 0 ? 1.0 : -1.0, 0, 0, 1.0 / 30, 0.5, 0.06, 1.0, out o, out _, out _);
+        if (i >= 10) { sum += o; sum2 += o * o; n++; }
+    }
+
+    double sd = Math.Sqrt(Math.Max(0, sum2 / n - (sum / n) * (sum / n)));
+    Check("cuaternion: suaviza el temblor", sd < 0.5, $"sd {sd:F3}");
 }
 
 Console.WriteLine(failures == 0 ? "\nTodos los tests OK." : $"\n{failures} test(s) fallando.");

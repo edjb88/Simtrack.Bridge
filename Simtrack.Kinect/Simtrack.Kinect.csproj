@@ -29,6 +29,7 @@
     <Compile Include="KinectHost.cs" />
     <Compile Include="RgbHeadPose.cs" />
     <Compile Include="FreenectHost.cs" />
+    <Compile Include="RotationFilter.cs" />
   </ItemGroup>
 
   <ItemGroup>
