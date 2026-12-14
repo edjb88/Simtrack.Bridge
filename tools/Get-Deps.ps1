@@ -66,8 +66,16 @@ Write-Host '2. OpenCvSharp' -ForegroundColor Cyan
 $managed = Get-Nuget 'opencvsharp4' $OpenCvVersion
 $runtime = Get-Nuget 'opencvsharp4.runtime.win' $OpenCvVersion
 
+# El host se compila con csc (net48): hay que usar el build netstandard2.0 de
+# OpenCvSharp, no el de net8.0 (que referencia System.Runtime 8 y no compila).
 $managedDll = Get-ChildItem (Join-Path $managed 'lib') -Recurse -Filter 'OpenCvSharp.dll' -ErrorAction SilentlyContinue |
-    Sort-Object FullName | Select-Object -First 1
+    Where-Object { $_.FullName -match '\\lib\\netstandard2\.0\\' } |
+    Select-Object -First 1
+
+if (-not $managedDll) {
+    $managedDll = Get-ChildItem (Join-Path $managed 'lib') -Recurse -Filter 'OpenCvSharp.dll' -ErrorAction SilentlyContinue |
+        Sort-Object FullName | Select-Object -First 1
+}
 if ($managedDll) { Copy-Item $managedDll.FullName (Join-Path $Destination 'OpenCvSharp.dll') -Force }
 else { Write-Host '  AVISO: no se encontro OpenCvSharp.dll en el paquete' -ForegroundColor Yellow }
 
