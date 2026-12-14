@@ -3,6 +3,49 @@
 Estado de las pruebas de calidad (P2 del informe). Rellena la tabla en cada
 condición y guarda los CSV si quieres comparar versiones.
 
+## 0. Error absoluto en el banco Biwi (Paso 1)
+
+Objetivo: medir el error ABSOLUTO del pipeline (no el ruido relativo de la
+sección 1) contra ground truth, para tener una línea base reproducible antes
+de tocar la geometría (Pasos 3-7 del plan).
+
+- Herramienta: `tools/BiwiEval/BiwiEval.cs` (se compila con
+  `tools/Build-BiwiEval.ps1`, net48/csc junto a `RgbHeadPose.cs` sin
+  modificarlo) y `tools/Get-Biwi.ps1` para descargar/verificar el banco.
+- Método: pipeline real (YuNet + LBF 68 + solvePnP, fórmulas de salida de
+  producción) sobre los frames RGB de las 24 secuencias; los ángulos GT se
+  extraen con las mismas fórmulas Euler ZYX que el pipeline. Por eje: MAE,
+  sesgo firmado y RMSE; % de detección por secuencia y global. CSV por frame
+  con `--out` (datos crudos guardados).
+- Rollback documentado: `--gt-mode cam2head` invierte la rotación GT si el
+  baseline revelara una inversión de convención (sin sustitución silenciosa).
+  También se registra el yaw del PnP (`LastPnpYawDeg`) como diagnóstico para
+  el Paso 3.
+- Reproduce:
+  1. `powershell -File tools/Get-Deps.ps1`
+  2. `powershell -File tools/Get-Biwi.ps1` (o `-Source <archivo>` si se recibe por email)
+  3. `powershell -File tools/Build-BiwiEval.ps1`
+  4. `.\Simtrack.Kinect\bin\BiwiEval.exe biwi\hpdb --out biwi_eval.csv`
+
+Estado de los datos (14-12-2026): el enlace original
+`https://data.vision.ee.ethz.ch/cvl/gfanelli/kinect_head_pose_db.tgz`
+devuelve **403** ("Server unable to read htaccess file"); los espejos
+conocidos (HuggingFace, fast.ai, Kaggle, Wayback) no tienen el archivo.
+Licencia: uso no comercial para investigación/educación, sin redistribución
+(por eso `biwi/` está en .gitignore y solo hay un script de descarga). Se ha
+pedido acceso por email a los autores. Referencia de integridad de la copia
+que distribuyó fast.ai: 452.316.199 bytes, md5
+`00f4ccf66e8cba184bc292fdc08fb237`.
+
+Baseline (pendiente de datos — la tabla se rellena al ejecutar el evaluador):
+
+| Eje | MAE | Sesgo | RMSE | Detección |
+| --- | --- | --- | --- | --- |
+| yaw 2D (salida) | | | | |
+| pitch (salida) | | | | |
+| roll (salida) | | | | |
+| yaw PnP (diagnóstico Paso 3) | | | | — |
+
 ## 1. Temblor con la cabeza quieta (objetivo < 0,3°)
 
 Medición actual (14-12-2026):
