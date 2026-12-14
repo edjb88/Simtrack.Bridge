@@ -66,6 +66,9 @@ public sealed class BridgeService : IDisposable
 
     public PoseFusion Fusion => ActiveFusion;
     public bool IsRunning => _loopTask is { IsCompleted: false };
+
+    /// <summary>True si la app arranca sin ajustes previos (primer inicio).</summary>
+    public bool IsFirstRun { get; private set; }
     public bool FreeTrackOpen => _writer.IsOpen;
 
     public long KinectPackets => _kinect.PacketsReceived;
@@ -740,6 +743,7 @@ public sealed class BridgeService : IDisposable
 
             if (!File.Exists(path))
             {
+                IsFirstRun = true;
                 File.WriteAllText(
                     path,
                     JsonSerializer.Serialize(template, new JsonSerializerOptions { WriteIndented = true }));

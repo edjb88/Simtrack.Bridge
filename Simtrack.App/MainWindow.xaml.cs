@@ -142,6 +142,10 @@ public partial class MainWindow : Window
         {
             _bridge.Start();
             ToggleButton.Content = "DETENER";
+
+            // Primer arranque: abrir el diagnóstico para guiar la puesta en marcha.
+            if (_bridge.IsFirstRun)
+                new DiagnosticsWindow(_bridge) { Owner = this }.Show();
         }
         catch (Exception ex)
         {
@@ -180,6 +184,12 @@ public partial class MainWindow : Window
     private void TestButton_Click(object sender, RoutedEventArgs e)
     {
         var window = new TestWindow(_bridge) { Owner = this };
+        window.Show();
+    }
+
+    private void DiagnosticsButton_Click(object sender, RoutedEventArgs e)
+    {
+        var window = new DiagnosticsWindow(_bridge) { Owner = this };
         window.Show();
     }
 

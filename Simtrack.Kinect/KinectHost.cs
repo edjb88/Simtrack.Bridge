@@ -272,7 +272,8 @@ namespace Simtrack.Kinect
             {
                 try
                 {
-                    var writer = new StreamWriter(_logPath, false, System.Text.Encoding.UTF8);
+                    var logStream = new FileStream(_logPath, FileMode.Create, FileAccess.Write, FileShare.ReadWrite);
+                    var writer = new StreamWriter(logStream, System.Text.Encoding.UTF8);
                     writer.AutoFlush = true;
                     Console.SetOut(writer);
                 }

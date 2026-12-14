@@ -292,6 +292,17 @@ El puente NPClient (DLL de 64 y 32 bits) se compila con MSYS2: ver
   `latency.log`, `kinect_angle.txt` y los perfiles en `%LocalAppData%\Simtrack`.
   La vista de cámara solo se muestra si pulsas VER CÁMARA.
 
+
+## Diagnóstico con semáforos (y primer arranque)
+
+El botón **DIAGNÓSTICO** abre una ventana con semáforos para puente/sensor,
+driver libusbK (leído del log del host), detección de cara, profundidad/USB,
+salida FreeTrack y registro TrackIR/NPClient, con botones para abrir el
+Administrador de dispositivos, la carpeta de datos, copiar el resumen y
+recomprobar. En el primer arranque (sin ajustes) se abre sola para guiar la
+puesta en marcha. El log del host se escribe compartido para poder leerlo
+mientras el puente está en marcha.
+
 ## Licencia
 
 MIT; ver `LICENSE` (incluye la lista de terceros: OpenCvSharp/OpenCV, YuNet, LBF,

@@ -81,6 +81,7 @@
                 <TextBlock x:Name="ConnectionText" Text="ESPERANDO SENSOR" FontWeight="SemiBold" VerticalAlignment="Center"/>
                 <Button x:Name="PreviewButton" Content="VER CÁMARA" Margin="18,0,0,0" Click="PreviewButton_Click"/>
                 <Button x:Name="TestButton" Content="PROBAR" Margin="8,0,0,0" Click="TestButton_Click"/>
+                <Button x:Name="DiagnosticsButton" Content="DIAGNÓSTICO" Margin="8,0,0,0" Click="DiagnosticsButton_Click"/>
                 <Button x:Name="InstallButton" Content="INSTALAR TRACKIR" Margin="8,0,0,0" Click="InstallButton_Click"/>
                 <Button x:Name="SettingsButton" Content="AJUSTES" Margin="8,0,0,0" Click="SettingsButton_Click"/>
                 <Button x:Name="RecenterButton" Content="RECENTRAR" Margin="8,0,0,0" Click="RecenterButton_Click"/>
