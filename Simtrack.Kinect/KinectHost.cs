@@ -1514,11 +1514,13 @@ namespace Simtrack.Kinect
                         double eyePx = Math.Sqrt(ex * ex + ey * ey);
 
                         if (eyePx > 20)
+                        {
                             // La distancia entre ojos se acorta al girar: sin dividir por
                             // cos(yaw) la focal sale hasta un 6% baja con yaw de 20 grados.
                             double cosYaw = Math.Cos(yaw * Math.PI / 180.0);
                             if (cosYaw > 0.9)
                                 _autoFocalSamples.Add(zcm * (eyePx / cosYaw) / 8.9);
+                        }
 
                         if (_autoFocalSamples.Count >= 300)
                         {
