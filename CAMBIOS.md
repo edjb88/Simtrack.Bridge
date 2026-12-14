@@ -16,7 +16,7 @@ Hecho = implementado y compilado; probado cuando se indica.
 | 2.1–2.3 Instalador mínimo, payload con lista blanca, tamaño | **Hecho**: fuera Kinect Runtime; payload con lista blanca y comprobación que falla si sobra/falta algo; tamaño medido en la PR. |
 | 3.1 Host Kinect en CI | **Hecho**: job `host` en `build.yml` (Get-Deps + Build-Kinect, sin SDK). |
 | 3.2 Host a .NET moderno | Evaluado: se mantiene net48/csc (OpenCvSharp sin paquetes extra y System.Drawing ya presente); migrar exigiría NuGet de System.Drawing.Common y más cambios. |
-| 3.3 Release reproducible | Pendiente. |
+| 3.3 Release reproducible | **Hecho (parcial)**: `release.yml` con `workflow_dispatch` (app + tests + shim, borrador opcional con DLL NPClient); el instalador sigue generándose en local porque freenect/libusb no son descargables. |
 | 4.1 Telemetría por etapas y banco de regresión | Pendiente. |
 | 4.2 PnP unificado + gate de reproyección | Pendiente. |
 | 4.3 Filtrado por cuaterniones / filtros | Pendiente. |

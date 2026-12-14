@@ -306,6 +306,15 @@ mientras el puente está en marcha.
 | `tools/Analyze-Poses.ps1` | Métricas offline de `poses.csv` (tasa, temblor, intervalos entre poses) |
 | `tools/NPClientShim/` | Fuente y notas de compilación de las DLL NPClient |
 
+## Releases
+
+- `.github/workflows/release.yml` (`workflow_dispatch`): compila app + tests y el
+  shim NPClient 64/32. Con `make_release=true` crea o actualiza un **borrador de
+  release** `v<versión>` y le adjunta `NPClient64.dll` y `NPClient.dll`.
+- El instalador se sigue generando en local con `tools\Build-Installer.ps1`
+  (necesita `freenect.dll`/`libusb-1.0.dll` e Inno Setup) y se adjunta al
+  borrador; el SHA256 va en las notas de la release.
+
 ## Referencias
 
 - **opentrack** — filtros (One Euro, curvas, deadzone), cliente TrackIR y

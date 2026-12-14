@@ -1,0 +1,102 @@
+name: release
+
+on:
+  workflow_dispatch:
+    inputs:
+      make_release:
+        description: "Crear/actualizar un borrador de release v<version> con las DLL NPClient"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+jobs:
+  app:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Build app
+        run: dotnet build Simtrack.Bridge.slnx -c Release
+      - name: Run tests
+        run: dotnet run --project Simtrack.Tests/Simtrack.Tests.csproj -c Release --no-build
+
+  shim:
+    name: shim (${{ matrix.output }})
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - msystem: UCRT64
+            package: mingw-w64-ucrt-x86_64-gcc
+            output: NPClient64.dll
+            flags: -static-libgcc -lm
+          - msystem: MINGW32
+            package: mingw-w64-i686-gcc
+            output: NPClient.dll
+            flags: -fno-use-linker-plugin -static-libgcc
+    steps:
+      - uses: actions/checkout@v4
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: ${{ matrix.msystem }}
+          update: true
+          install: ${{ matrix.package }}
+      - name: Build ${{ matrix.output }}
+        shell: msys2 {0}
+        run: |
+          gcc -shared -O2 -Wall -o ${{ matrix.output }} tools/NPClientShim/npclient_shim.c ${{ matrix.flags }}
+          file ${{ matrix.output }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: npclient-${{ matrix.output }}
+          path: ${{ matrix.output }}
+          if-no-files-found: error
+
+  draft-release:
+    if: ${{ inputs.make_release }}
+    needs: [app, shim]
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+      - name: Borrador de release con las DLL NPClient
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $csproj = Get-Content Simtrack.App\Simtrack.App.csproj -Raw
+          if ($csproj -notmatch '<Version>([^<]+)</Version>') { throw 'Sin Version en el csproj' }
+          $version = $Matches[1]
+          $tag = "v$version"
+          $files = @(Get-ChildItem artifacts -Recurse -File -Filter *.dll | ForEach-Object { $_.FullName })
+          if ($files.Count -lt 2) { throw 'Faltan las DLL NPClient en los artefactos' }
+
+          $notes = @"
+          Simtrack Bridge $version
+
+          Borrador creado por release.yml (app + tests + shim 64/32). El instalador
+          se genera en local con tools\Build-Installer.ps1; adjuntalo a este borrador
+          con su SHA256 anadido a las notas.
+
+          Cambios: ver CAMBIOS.md. Mediciones: PRUEBAS.md.
+          "@
+          $notesPath = Join-Path $env:RUNNER_TEMP 'notes.md'
+          $notes | Out-File -Encoding utf8 $notesPath
+
+          gh release view $tag *> $null
+          if ($LASTEXITCODE -ne 0) {
+            gh release create $tag --draft --title "Simtrack Bridge $version" --notes-file $notesPath
+            if ($LASTEXITCODE -ne 0) { throw 'No se pudo crear el borrador de release' }
+          }
+
+          foreach ($f in $files) {
+            gh release upload $tag $f --clobber
+            if ($LASTEXITCODE -ne 0) { throw "No se pudo subir $f" }
+          }
