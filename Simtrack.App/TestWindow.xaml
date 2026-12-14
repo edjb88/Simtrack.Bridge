@@ -154,6 +154,20 @@
                         <CheckBox x:Name="InvertZCheck" Content="Z" Click="InvertCheck_Click"/>
                     </WrapPanel>
 
+                    <TextBlock Text="TRACKER EXTERNO (UDP 4247, solo local)" FontSize="12" FontWeight="Bold" Foreground="#91A0B5" Margin="0,14,0,8"/>
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="Posición:" VerticalAlignment="Center" Margin="0,0,6,0" FontSize="12"/>
+                        <ComboBox x:Name="ExternalPosCombo" Width="90" SelectionChanged="ExternalUnit_Changed" Margin="0,0,14,0">
+                            <ComboBoxItem Content="metros"/>
+                            <ComboBoxItem Content="cm"/>
+                        </ComboBox>
+                        <TextBlock Text="Ángulos:" VerticalAlignment="Center" Margin="0,0,6,0" FontSize="12"/>
+                        <ComboBox x:Name="ExternalAngCombo" Width="100" SelectionChanged="ExternalUnit_Changed">
+                            <ComboBoxItem Content="radianes"/>
+                            <ComboBoxItem Content="grados"/>
+                        </ComboBox>
+                    </StackPanel>
+
                     <TextBlock x:Name="StatusText" FontSize="12" Foreground="#39D98A" Margin="0,12,0,0" TextWrapping="Wrap"/>
 
                     <StackPanel Orientation="Horizontal" Margin="0,16,0,0">

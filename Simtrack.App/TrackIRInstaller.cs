@@ -26,6 +26,8 @@ internal static class TrackIRInstaller
         public string Detail = "";
     }
 
+    private const string BackupSubKey = @"Software\Simtrack\TrackIRBackup";
+
     public static string TargetDirectory =>
         Path.Combine(SimtrackPaths.DataDirectory, "TrackIR");
 
@@ -73,11 +75,106 @@ internal static class TrackIRInstaller
         }
     }
 
+    private static void BackupIfNeeded()
+    {
+        try
+        {
+            using RegistryKey backup = Registry.CurrentUser.CreateSubKey(BackupSubKey);
+
+            if (backup.GetValue("Saved") as string == "1")
+                return;
+
+            string? userPath = ReadPath(Registry.CurrentUser, RegistrySubKey);
+            string? machinePath = ReadPath(Registry.LocalMachine, RegistrySubKey);
+            string? machine32Path = ReadPath(Registry.LocalMachine, @"SOFTWARE\WOW6432Node\NaturalPoint\NATURALPOINT\NPClient Location");
+
+            if (!string.IsNullOrEmpty(userPath)) backup.SetValue("UserPath", userPath);
+            if (!string.IsNullOrEmpty(machinePath)) backup.SetValue("MachinePath", machinePath);
+            if (!string.IsNullOrEmpty(machine32Path)) backup.SetValue("Machine32Path", machine32Path);
+
+            backup.SetValue("Saved", "1", RegistryValueKind.String);
+        }
+        catch
+        {
+        }
+    }
+
+    /// <summary>Restaura el registro previo a la instalacion (o lo borra si no habia).</summary>
+    public static string RestorePrevious()
+    {
+        try
+        {
+            using RegistryKey? backup = Registry.CurrentUser.OpenSubKey(BackupSubKey);
+
+            if (backup is null || backup.GetValue("Saved") as string != "1")
+                return "No hay copia previa del registro de TrackIR.";
+
+            string? userPath = backup.GetValue("UserPath") as string;
+            string? machinePath = backup.GetValue("MachinePath") as string;
+            string? machine32Path = backup.GetValue("Machine32Path") as string;
+
+            using (RegistryKey key = Registry.CurrentUser.CreateSubKey(RegistrySubKey))
+            {
+                if (string.IsNullOrEmpty(userPath))
+                    key.DeleteValue(RegistryValue, false);
+                else
+                    key.SetValue(RegistryValue, userPath, RegistryValueKind.String);
+            }
+
+            // HKLM necesita administrador: se intenta con reg.exe elevado solo si habia valor.
+            if (!string.IsNullOrEmpty(machinePath))
+            {
+                try
+                {
+                    var info = new ProcessStartInfo("reg.exe", $"add \"HKLM\\{RegistrySubKey}\" /v {RegistryValue} /t REG_SZ /d \"{machinePath}\" /f")
+                    {
+                        UseShellExecute = true,
+                        Verb = "runas",
+                        WindowStyle = ProcessWindowStyle.Hidden
+                    };
+                    Process.Start(info)?.WaitForExit(15000);
+                }
+                catch
+                {
+                }
+            }
+
+            if (!string.IsNullOrEmpty(machine32Path))
+            {
+                try
+                {
+                    var info = new ProcessStartInfo("reg.exe", $"add \"HKLM\\SOFTWARE\\WOW6432Node\\NaturalPoint\\NATURALPOINT\\NPClient Location\" /v {RegistryValue} /t REG_SZ /d \"{machine32Path}\" /f")
+                    {
+                        UseShellExecute = true,
+                        Verb = "runas",
+                        WindowStyle = ProcessWindowStyle.Hidden
+                    };
+                    Process.Start(info)?.WaitForExit(15000);
+                }
+                catch
+                {
+                }
+            }
+
+            using (RegistryKey? key = Registry.CurrentUser.OpenSubKey(BackupSubKey, true))
+            {
+                key?.DeleteValue("Saved", false);
+            }
+
+            return "Registro de TrackIR restaurado al estado anterior.";
+        }
+        catch (Exception ex)
+        {
+            return "Error restaurando: " + ex.Message;
+        }
+    }
+
     /// <summary>Instalación para el usuario actual (sin UAC). Idempotente.</summary>
     public static string EnsureUserInstall()
     {
         try
         {
+            BackupIfNeeded();
             bool inPlace;
             string target = ResolvePayloadDirectory(out inPlace);
             int copied;

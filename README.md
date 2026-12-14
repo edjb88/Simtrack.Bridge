@@ -126,7 +126,7 @@ Con el driver **libusbK** instalado en la cámara (Zadig), el puente puede usar
 - **RGB 640x480 a ~30 fps + mapa de profundidad en mm a la vez** (el SDK no
   permite IR y color juntos; libfreenect sí permite color y profundidad).
 - Detección con **YuNet** (red neuronal) sobre la imagen de color: detecta en
-  todas las pruebas ~17-21 poses/s (poses = frames), con la malla de 68 puntos
+  todas las pruebas ~150 poses/s (poses = frames), con la malla de 68 puntos
   de LBF encima.
 - La Z sale del mapa de profundidad (mm reales).
 - Ajuste: `"KinectMode": "freenect"` (modo por defecto desde 1.1.0). Valores antiguos
@@ -233,16 +233,29 @@ la app escribe tambien esa memoria a ~220 Hz.
 
 ## Compilar
 
+Requisitos:
+- .NET SDK 10 para la app.
+- Kinect SDK v1.8 + Developer Toolkit solo para compilar el puente (los ensamblados
+  `Microsoft.Kinect*.dll` y `FaceTrack*.dll` son de Microsoft y no se redistribuyen).
+- `freenect.dll` y `libusb-1.0.dll` en `Simtrack.Kinect\deps\lib` (compiladas desde
+  OpenKinect/libfreenect; se pueden copiar de una instalacion que ya funcione).
+
 ```powershell
+# 1. dependencias del puente (OpenCV, modelos, System.*, y copia del SDK si existe)
+powershell -ExecutionPolicy Bypass -File .\tools\Get-Deps.ps1
+# 2. app
 dotnet build .\Simtrack.Bridge.slnx
-# puente del Kinect (usa csc de .NET Framework 4.8, sin Visual Studio)
+# 3. puente del Kinect (csc de .NET Framework 4.8, sin Visual Studio)
 powershell -ExecutionPolicy Bypass -File .\tools\Build-Kinect.ps1
 ```
 
-El puente del Kinect necesita que exista `Simtrack.Kinect\deps\lib` con
-`OpenCvSharp.dll`, `OpenCvSharpExtern.dll`, `System.Memory.dll` y compania, mas
-los modelos `haarcascade_frontalface_default.xml` y `lbfmodel.yaml` (no se
-versionan por tamano).
+El puente NPClient (DLL de 64 y 32 bits) se compila con MSYS2: ver
+`tools\NPClientShim\build.sh`; las DLL ya compiladas van en `Simtrack.App\TrackIR`.
+
+## Licencia
+
+MIT; ver `LICENSE` (incluye la lista de terceros: OpenCvSharp/OpenCV, YuNet, LBF,
+libfreenect/libusb y el SDK de Kinect).
 
 ## Estructura
 

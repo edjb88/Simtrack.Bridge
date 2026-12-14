@@ -98,20 +98,27 @@ public sealed class FreeTrackWriter : IDisposable
         BinaryPrimitives.WriteInt32LittleEndian(buffer.AsSpan(4, 4), CamWidth);
         BinaryPrimitives.WriteInt32LittleEndian(buffer.AsSpan(8, 4), CamHeight);
 
-        WriteSingle(buffer, 12, pose.Yaw);      // Yaw
-        WriteSingle(buffer, 16, pose.Pitch);    // Pitch
-        WriteSingle(buffer, 20, pose.Roll);     // Roll
-        WriteSingle(buffer, 24, pose.X);
-        WriteSingle(buffer, 28, pose.Y);
-        WriteSingle(buffer, 32, pose.Z);
+        double yaw = ClampAngle(pose.Yaw);
+        double pitch = ClampAngle(pose.Pitch);
+        double roll = ClampAngle(pose.Roll);
+        double x = ClampPosition(pose.X);
+        double y = ClampPosition(pose.Y);
+        double z = ClampPosition(pose.Z);
+
+        WriteSingle(buffer, 12, yaw);      // Yaw
+        WriteSingle(buffer, 16, pitch);    // Pitch
+        WriteSingle(buffer, 20, roll);     // Roll
+        WriteSingle(buffer, 24, x);
+        WriteSingle(buffer, 28, y);
+        WriteSingle(buffer, 32, z);
 
         // Pose "raw" (sin suavizar): mismos valores, la mayoría de juegos la ignora.
-        WriteSingle(buffer, 36, pose.Yaw);
-        WriteSingle(buffer, 40, pose.Pitch);
-        WriteSingle(buffer, 44, pose.Roll);
-        WriteSingle(buffer, 48, pose.X);
-        WriteSingle(buffer, 52, pose.Y);
-        WriteSingle(buffer, 56, pose.Z);
+        WriteSingle(buffer, 36, yaw);
+        WriteSingle(buffer, 40, pitch);
+        WriteSingle(buffer, 44, roll);
+        WriteSingle(buffer, 48, x);
+        WriteSingle(buffer, 52, y);
+        WriteSingle(buffer, 56, z);
 
         // A partir de aquí: puntos IR (60..92), GameID, tabla y GameID2 (92..108).
         // Se quedan a cero; no hace falta reescribirlos en cada iteración.
@@ -152,8 +159,21 @@ public sealed class FreeTrackWriter : IDisposable
         }
     }
 
+    private static double ClampAngle(double value)
+    {
+        return double.IsFinite(value) ? Math.Clamp(value, -Math.PI, Math.PI) : 0.0;
+    }
+
+    private static double ClampPosition(double value)
+    {
+        return double.IsFinite(value) ? Math.Clamp(value, -200.0, 200.0) : 0.0;
+    }
+
     private static void WriteSingle(byte[] buffer, int offset, double value)
     {
+        if (!double.IsFinite(value))
+            value = 0.0;
+
         BinaryPrimitives.WriteSingleLittleEndian(buffer.AsSpan(offset, 4), (float)value);
     }
 

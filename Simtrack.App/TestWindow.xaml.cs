@@ -1,4 +1,5 @@
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Threading;
 using Simtrack.Core.Tracking;
@@ -49,6 +50,9 @@ public partial class TestWindow : Window
         InvertXCheck.IsChecked = s.InvertX;
         InvertYCheck.IsChecked = s.InvertY;
         InvertZCheck.IsChecked = s.InvertZ;
+
+        ExternalPosCombo.SelectedIndex = string.Equals(s.ExternalPositionUnit, "cm", StringComparison.OrdinalIgnoreCase) ? 1 : 0;
+        ExternalAngCombo.SelectedIndex = string.Equals(s.ExternalAngleUnit, "deg", StringComparison.OrdinalIgnoreCase) ? 1 : 0;
 
         _loading = false;
 
@@ -116,6 +120,20 @@ public partial class TestWindow : Window
 
         _bridge.ApplySettingsLive();
         StatusText.Text = "Inversiones aplicadas (pulsa GUARDAR para conservarlas).";
+    }
+
+    private void ExternalUnit_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (_loading)
+            return;
+
+        PoseSettings s = _bridge.Settings;
+
+        s.ExternalPositionUnit = ExternalPosCombo.SelectedIndex == 1 ? "cm" : "m";
+        s.ExternalAngleUnit = ExternalAngCombo.SelectedIndex == 1 ? "deg" : "rad";
+
+        _bridge.ApplySettingsLive();
+        StatusText.Text = "Unidades del tracker externo aplicadas (pulsa GUARDAR para conservarlas).";
     }
 
     private void SaveButton_Click(object sender, RoutedEventArgs e)

@@ -65,6 +65,11 @@ public partial class SettingsWindow : Window
             : "No se pudo mover el motor: " + reply;
     }
 
+    private void RestoreTrackIRButton_Click(object sender, RoutedEventArgs e)
+    {
+        TrackIRStatusText.Text = TrackIRInstaller.RestorePrevious();
+    }
+
     private void CloseButton_Click(object sender, RoutedEventArgs e)
     {
         Close();

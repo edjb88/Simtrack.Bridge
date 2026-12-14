@@ -6,10 +6,13 @@ using Simtrack.Core.Models;
 namespace Simtrack.Communication;
 
 /// <summary>
-/// Recibe la pose de un tracker externo compatible con OpenTrack (UDP).
-/// OpenTrack envia 48 bytes: 6 double little-endian (x, y, z, yaw, pitch, roll)
-/// con la posicion en metros y los angulos en radianes o grados segun version.
-/// Permite usar KinectCam (camara IR del Kinect) + OpenTrack como fuente.
+/// Recibe la pose de un tracker externo compatible con OpenTrack por UDP 4247.
+///
+/// Por seguridad solo escucha en loopback (127.0.0.1): un tracker externo debe
+/// correr en el mismo PC. El formato son 6 doubles little-endian (x, y, z,
+/// yaw, pitch, roll). Las unidades son explícitas (por defecto metros y
+/// radianes, como OpenTrack) y se configuran en los ajustes; no se adivinan
+/// por la magnitud del valor.
 /// </summary>
 public sealed class ExternalPoseReceiver : IDisposable
 {
@@ -17,6 +20,7 @@ public sealed class ExternalPoseReceiver : IDisposable
 
     private readonly object _gate = new();
     private readonly int _port;
+    private readonly IPAddress _bindAddress;
 
     private UdpClient? _client;
     private CancellationTokenSource? _cancellation;
@@ -27,13 +31,20 @@ public sealed class ExternalPoseReceiver : IDisposable
     private DateTime _lastPacketAt = DateTime.MinValue;
     private IPAddress? _remoteAddress;
 
-    public ExternalPoseReceiver(int port = DefaultPort)
+    public ExternalPoseReceiver(int port = DefaultPort, IPAddress? bindAddress = null)
     {
         _port = port;
+        _bindAddress = bindAddress ?? IPAddress.Loopback;
     }
 
     public event Action<HeadPose>? PoseReceived;
     public event Action<string>? LogReceived;
+
+    /// <summary>Unidades de posición del emisor: "m" o "cm".</summary>
+    public string PositionUnit { get; set; } = "m";
+
+    /// <summary>Unidades de ángulo del emisor: "rad" o "deg".</summary>
+    public string AngleUnit { get; set; } = "rad";
 
     public bool IsRunning
     {
@@ -62,13 +73,13 @@ public sealed class ExternalPoseReceiver : IDisposable
 
             var client = new UdpClient(AddressFamily.InterNetwork);
             client.Client.ReceiveBufferSize = 64 * 1024;
-            client.Client.Bind(new IPEndPoint(IPAddress.Any, _port));
+            client.Client.Bind(new IPEndPoint(_bindAddress, _port));
 
             _client = client;
             _cancellation = new CancellationTokenSource();
             _task = ReceiveAsync(client, _cancellation.Token);
 
-            LogReceived?.Invoke($"Escuchando tracker externo (OpenTrack) en UDP {_port}.");
+            LogReceived?.Invoke($"Escuchando tracker externo (OpenTrack) en UDP {_port} ({_bindAddress}).");
         }
     }
 
@@ -145,7 +156,7 @@ public sealed class ExternalPoseReceiver : IDisposable
         }
     }
 
-    private static HeadPose? TryParse(byte[] data)
+    private HeadPose? TryParse(byte[] data)
     {
         if (data.Length < 48)
             return null;
@@ -161,31 +172,37 @@ public sealed class ExternalPoseReceiver : IDisposable
                 return null;
         }
 
-        // OpenTrack usa metros; si los valores son pequeños se asume metro y
-        // se pasa a centímetros. Los ángulos pueden venir en radianes o grados.
         double x = values[0];
         double y = values[1];
         double z = values[2];
 
-        if (Math.Abs(x) < 10 && Math.Abs(y) < 10 && Math.Abs(z) < 10)
+        // Unidades explícitas: por defecto OpenTrack (metros y radianes).
+        if (!string.Equals(PositionUnit, "cm", StringComparison.OrdinalIgnoreCase))
         {
-            x *= 100;
-            y *= 100;
-            z *= 100;
+            x *= 100.0;
+            y *= 100.0;
+            z *= 100.0;
         }
 
         double yaw = values[3];
         double pitch = values[4];
         double roll = values[5];
 
-        const double degToRad = Math.PI / 180.0;
-
-        if (Math.Abs(yaw) <= 4 && Math.Abs(pitch) <= 4 && Math.Abs(roll) <= 4)
+        if (!string.Equals(AngleUnit, "deg", StringComparison.OrdinalIgnoreCase))
         {
-            yaw /= degToRad;
-            pitch /= degToRad;
-            roll /= degToRad;
+            const double radToDeg = 180.0 / Math.PI;
+            yaw *= radToDeg;
+            pitch *= radToDeg;
+            roll *= radToDeg;
         }
+
+        // Rangos plausibles: se recorta en vez de propagar valores absurdos.
+        x = Math.Clamp(x, -200.0, 200.0);
+        y = Math.Clamp(y, -200.0, 200.0);
+        z = Math.Clamp(z, -100.0, 300.0);
+        yaw = Wrap(yaw);
+        pitch = Wrap(pitch);
+        roll = Wrap(roll);
 
         return new HeadPose
         {
@@ -198,6 +215,16 @@ public sealed class ExternalPoseReceiver : IDisposable
             ReceivedAt = DateTime.UtcNow,
             Source = "OpenTrack"
         };
+    }
+
+    private static double Wrap(double degrees)
+    {
+        double d = degrees % 360.0;
+
+        if (d > 180.0) d -= 360.0;
+        if (d <= -180.0) d += 360.0;
+
+        return d;
     }
 
     public void Dispose()

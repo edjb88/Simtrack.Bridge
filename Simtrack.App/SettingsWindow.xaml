@@ -95,6 +95,23 @@
                            FontSize="12"
                            Foreground="#91A0B5"
                            TextWrapping="Wrap"/>
+
+                <Border Height="1" Background="#2A3547" Margin="0,22,0,20"/>
+
+                <TextBlock Text="TRACKIR / NPCLIENT" FontSize="13" FontWeight="Bold" Foreground="#91A0B5"/>
+                <TextBlock Text="El registro de Windows apunta al puente NPClient para que los juegos TrackIR lo detecten. Si ya tenias TrackIR u OpenTrack, se guarda una copia del valor anterior al instalar y se puede restaurar."
+                           TextWrapping="Wrap"
+                           FontSize="13"
+                           Foreground="#D7E0EA"
+                           Margin="0,8,0,14"/>
+
+                <Button x:Name="RestoreTrackIRButton" Content="RESTAURAR REGISTRO TRACKIR" Click="RestoreTrackIRButton_Click"/>
+
+                <TextBlock x:Name="TrackIRStatusText"
+                           Margin="0,12,0,0"
+                           FontSize="12"
+                           Foreground="#91A0B5"
+                           TextWrapping="Wrap"/>
             </StackPanel>
         </Border>
 

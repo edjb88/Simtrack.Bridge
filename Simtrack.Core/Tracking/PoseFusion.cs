@@ -36,6 +36,12 @@ public sealed class PoseSettings
     /// <summary>Suavizado exponencial aplicado a la posición (misma convención que el de rotación).</summary>
     public double PositionSmoothing { get; set; } = 0.25;
 
+    /// <summary>Unidades de posición del tracker externo (UDP 4247): "m" o "cm".</summary>
+    public string ExternalPositionUnit { get; set; } = "m";
+
+    /// <summary>Unidades de ángulo del tracker externo (UDP 4247): "rad" o "deg".</summary>
+    public string ExternalAngleUnit { get; set; } = "rad";
+
     public string KinectMode { get; set; } = "freenect";
 
     /// <summary>Camara del Kinect: "ir" (infrarrojos) o "rgb" (color).</summary>
@@ -188,6 +194,19 @@ public sealed class PoseFusion
         if (settings.InvertX) x = -x;
         if (settings.InvertY) y = -y;
         if (settings.InvertZ) z = -z;
+
+        // Validacion: una muestra no finita o absurda no debe envenenar el
+        // suavizado (quedaria en NaN para siempre) ni salir como (float).
+        if (!double.IsFinite(yaw) || !double.IsFinite(pitch) || !double.IsFinite(roll) ||
+            !double.IsFinite(x) || !double.IsFinite(y) || !double.IsFinite(z))
+            return;
+
+        yaw = WrapAngle(yaw);
+        pitch = WrapAngle(pitch);
+        roll = WrapAngle(roll);
+        x = Math.Clamp(x, -200.0, 200.0);
+        y = Math.Clamp(y, -200.0, 200.0);
+        z = Math.Clamp(z, -100.0, 300.0);
 
         var sample = new PoseSample(yaw, pitch, roll, x, y, z);
 

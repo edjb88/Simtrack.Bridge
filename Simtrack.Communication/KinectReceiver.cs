@@ -153,6 +153,11 @@ public sealed class KinectReceiver : IDisposable
                 return null;
         }
 
+        // Rangos plausibles (cm y grados): una pose absurda se descarta.
+        if (Math.Abs(values[0]) > 300 || Math.Abs(values[1]) > 300 || Math.Abs(values[2]) > 1000 ||
+            Math.Abs(values[3]) > 180 || Math.Abs(values[4]) > 180 || Math.Abs(values[5]) > 180)
+            return null;
+
         DateTime? captura = null;
 
         if (conMarca)

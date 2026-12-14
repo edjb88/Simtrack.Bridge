@@ -1,4 +1,4 @@
-# Reglas de firewall para Simtrack Bridge (UDP 4246 / 4247)
+# Reglas de firewall para Simtrack Bridge (solo UDP 4247, tracker externo)
 #
 # EJECUTAR COMO ADMINISTRADOR:
 #   Doble clic en Permitir-Firewall.cmd, o:
@@ -66,7 +66,7 @@ foreach ($program in @($exe, $kinectExe)) {
 Write-Host '=== 3. Permiso por puerto ===' -ForegroundColor Cyan
 
 $rules = @(
-    @{ Name = 'Simtrack Bridge - UDP 4246 (Kinect)'; Port = 4246 },
+    # 4246 (Kinect) y 4248 (motor) escuchan solo en loopback: no necesitan regla.
     @{ Name = 'Simtrack Bridge - UDP 4247 (tracker externo)'; Port = 4247 }
 )
 

@@ -118,6 +118,7 @@ public sealed class BridgeService : IDisposable
     public void ApplyCalibration()
     {
         CopySettings(_fusionKinect.Settings, _fusionExternal.Settings);
+        ApplyExternalUnits();
         SaveSettingsToDisk();
         Log("Calibracion aplicada: " + JsonSerializer.Serialize(_fusionKinect.Settings));
     }
@@ -133,6 +134,14 @@ public sealed class BridgeService : IDisposable
     public void ApplySettingsLive()
     {
         CopySettings(_fusionKinect.Settings, _fusionExternal.Settings);
+        ApplyExternalUnits();
+    }
+
+    /// <summary>Pasa las unidades configuradas al receptor del tracker externo.</summary>
+    private void ApplyExternalUnits()
+    {
+        _external.PositionUnit = _fusionKinect.Settings.ExternalPositionUnit;
+        _external.AngleUnit = _fusionKinect.Settings.ExternalAngleUnit;
     }
 
     private void SaveSettingsToDisk()
@@ -235,12 +244,12 @@ public sealed class BridgeService : IDisposable
         _fusionExternal.Recenter();
 
         PoseSample pose = ActiveFusion.CurrentPose;
-        CommandReceived?.Invoke($"Recentrado desde {origin} Â· {DateTime.Now:HH:mm:ss}");
+        CommandReceived?.Invoke($"Recentrado desde {origin} · {DateTime.Now:HH:mm:ss}");
         Log($"Recentrado ({origin}): " +
             $"X {pose.X:F1} cm, Y {pose.Y:F1} cm, Z {pose.Z:F1} cm, " +
-            $"Yaw {pose.Yaw * 180 / Math.PI:F1}Â°, " +
-            $"Pitch {pose.Pitch * 180 / Math.PI:F1}Â°, " +
-            $"Roll {pose.Roll * 180 / Math.PI:F1}Â°.");
+            $"Yaw {pose.Yaw * 180 / Math.PI:F1}°, " +
+            $"Pitch {pose.Pitch * 180 / Math.PI:F1}°, " +
+            $"Roll {pose.Roll * 180 / Math.PI:F1}°.");
     }
 
     private void DetachHandlers()
@@ -263,16 +272,16 @@ public sealed class BridgeService : IDisposable
     }
 
     /// <summary>
-    /// Barrido del motor de inclinaciÃ³n: mueve el sensor y se queda con el
-    /// Ã¡ngulo en el que detecta el esqueleto. Necesita el sensor para Ã©l solo,
-    /// asÃ­ que para el puente y lo vuelve a arrancar al terminar.
+    /// Barrido del motor de inclinación: mueve el sensor y se queda con el
+    /// ángulo en el que detecta el esqueleto. Necesita el sensor para él solo,
+    /// así que para el puente y lo vuelve a arrancar al terminar.
     /// </summary>
     public (bool ok, string detail) CalibrateKinectMotors()
     {
         string? exe = FindKinectHostExe();
 
         if (exe is null)
-            return (true, "Sin puente de Kinect instalado: se omite la calibraciÃ³n del motor.");
+            return (true, "Sin puente de Kinect instalado: se omite la calibración del motor.");
 
         StopKinectHost();
         Thread.Sleep(600);
@@ -303,7 +312,7 @@ public sealed class BridgeService : IDisposable
             if (!finished)
             {
                 try { process?.Kill(); } catch { }
-                return (false, "El motor del Kinect no respondiÃ³ a tiempo.");
+                return (false, "El motor del Kinect no respondió a tiempo.");
             }
 
             string text = File.Exists(logPath) ? File.ReadAllText(logPath) : string.Empty;
@@ -318,7 +327,7 @@ public sealed class BridgeService : IDisposable
             string summary = text.Substring(marker).Split('\n')[0].Trim();
 
             return summary.Contains("esqueletos=0")
-                ? (false, "El sensor barriÃ³ todas las inclinaciones y no te detectÃ³. ColÃ³cate a 1,3-1,5 m y repite.")
+                ? (false, "El sensor barrió todas las inclinaciones y no te detectó. Colócate a 1,3-1,5 m y repite.")
                 : (true, summary);
         }
         catch (Exception ex)
@@ -331,7 +340,7 @@ public sealed class BridgeService : IDisposable
         }
     }
 
-    /// <summary>Arranca el puente del Kinect si estÃ¡ junto al ejecutable.</summary>
+    /// <summary>Arranca el puente del Kinect si está junto al ejecutable.</summary>
     private void TryStartKinectHost()
     {
         try
@@ -487,7 +496,7 @@ public sealed class BridgeService : IDisposable
 
     private void WriteLoop(CancellationToken cancellationToken)
     {
-        // Windows usa por defecto una resoluciÃ³n de temporizador de ~15,6 ms,
+        // Windows usa por defecto una resolución de temporizador de ~15,6 ms,
         // insuficiente para 250 Hz. Con timeBeginPeriod(1) Thread.Sleep(4)
         // duerme ~4 ms en lugar de ~15,6 ms.
         timeBeginPeriod(1);
@@ -640,6 +649,7 @@ public sealed class BridgeService : IDisposable
 
             CopySettings(template, _fusionKinect.Settings);
             CopySettings(template, _fusionExternal.Settings);
+            ApplyExternalUnits();
             _kinectMode = template.KinectMode ?? "freenect";
 
             // Migracion: si hay libfreenect disponible, el driver ya no es el de
@@ -680,6 +690,8 @@ public sealed class BridgeService : IDisposable
         to.GainRoll = from.GainRoll;
         to.RotationSmoothing = from.RotationSmoothing;
         to.PositionSmoothing = from.PositionSmoothing;
+        to.ExternalPositionUnit = from.ExternalPositionUnit;
+        to.ExternalAngleUnit = from.ExternalAngleUnit;
         to.KinectMode = from.KinectMode;
         to.KinectCamera = from.KinectCamera;
         to.LogCsv = from.LogCsv;

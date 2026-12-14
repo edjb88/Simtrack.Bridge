@@ -1,0 +1,17 @@
+﻿name: build
+
+on:
+  push:
+    branches: [ master, "mejoras/**" ]
+  pull_request:
+
+jobs:
+  app:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Build app
+        run: dotnet build Simtrack.Bridge.slnx -c Release
