@@ -114,6 +114,8 @@ namespace Simtrack.Kinect
         private static System.IO.StreamWriter _landmarkLog;
         private static bool _useWeightedPnp;
         private static bool _computeAltPnp;
+        private static bool _quatRotFilter = true;
+        private static readonly QuaternionOneEuro _rotFilter = new QuaternionOneEuro();
         private static string _frameDumpPath;
         private static int _freenectAngle;
         private static double _focalPx = 533.0;
@@ -227,6 +229,9 @@ namespace Simtrack.Kinect
 
                     if (arg == "--alt-pnp")
                         _computeAltPnp = true;
+
+                    if (arg == "--rotfilter=euler")
+                        _quatRotFilter = false;
 
                     if (arg == "--pnp=weighted")
                     {
@@ -1341,18 +1346,13 @@ namespace Simtrack.Kinect
                     if (zcm < 30) zcm = 30;
                     if (zcm > 250) zcm = 250;
 
-                    if (_rawLog != null)
-                    {
-                        // 12 columnas: las 6 de siempre + yaw del PnP, PnP ponderado
-                        // (yaw/pitch/roll) y errores de reproyeccion actual/alternativo.
-                        _rawLog.WriteLine(string.Format(System.Globalization.CultureInfo.InvariantCulture,
-                            "{0:F1};{1:F3};{2:F3};{3:F3};{4:F2};{5:F0};{6:F2};{7:F2};{8:F2};{9:F2};{10:F2};{11:F2}",
-                            DateTime.UtcNow.Ticks / 10000.0, yaw, pitch, roll, pose.LastQuality, pose.LastFaceWidth,
-                            pose.LastPnpYawDeg, pose.LastAltYawDeg, pose.LastAltPitchDeg, pose.LastAltRollDeg,
-                            pose.LastReprojectionError, pose.LastAltError));
-                    }
+                    // Entradas crudas al filtro (grados): yaw 2D y pitch/roll PnP.
+                    double rawYaw = yaw, rawPitch = pitch, rawRoll = roll;
+                    double eulerYaw = yaw, eulerPitch = pitch, eulerRoll = roll;
+                    double quatYaw = yaw, quatPitch = pitch, quatRoll = roll;
 
-                    // Suavizado de angulos (One Euro) y posicion (EMA fija).
+                    // Suavizado de angulos: One Euro en Euler y filtro en
+                    // cuaterniones en paralelo (para comparar); posicion por EMA.
                     var swFilter = System.Diagnostics.Stopwatch.StartNew();
                     const double alpha = 0.35;
 
@@ -1364,22 +1364,46 @@ namespace Simtrack.Kinect
 
                         if (!_oeReady)
                         {
-                            _oeYawP = yaw; _oePitchP = pitch; _oeRollP = roll;
+                            _oeYawP = rawYaw; _oePitchP = rawPitch; _oeRollP = rawRoll;
                             _oeReady = true;
                             _oeLast = nowRot;
                         }
                         else
                         {
-                            yaw = OneEuro(yaw, ref _oeYawP, ref _oeYawD, dtRot, 0.5, 0.06, 1.0);
-                            pitch = OneEuro(pitch, ref _oePitchP, ref _oePitchD, dtRot, 0.5, 0.06, 1.0);
-                            roll = OneEuro(roll, ref _oeRollP, ref _oeRollD, dtRot, 0.5, 0.06, 1.0);
+                            eulerYaw = OneEuro(rawYaw, ref _oeYawP, ref _oeYawD, dtRot, 0.5, 0.06, 1.0);
+                            eulerPitch = OneEuro(rawPitch, ref _oePitchP, ref _oePitchD, dtRot, 0.5, 0.06, 1.0);
+                            eulerRoll = OneEuro(rawRoll, ref _oeRollP, ref _oeRollD, dtRot, 0.5, 0.06, 1.0);
                             _oeLast = nowRot;
+                        }
+
+                        _rotFilter.Update(rawYaw, rawPitch, rawRoll, dtRot, 0.5, 0.012, 1.0,
+                            out quatYaw, out quatPitch, out quatRoll);
+
+                        if (_quatRotFilter)
+                        {
+                            yaw = quatYaw; pitch = quatPitch; roll = quatRoll;
+                        }
+                        else
+                        {
+                            yaw = eulerYaw; pitch = eulerPitch; roll = eulerRoll;
                         }
                     }
 
                     xcm = lastX + (xcm - lastX) * alpha;
                     ycm = lastY + (ycm - lastY) * alpha;
                     AddStat(_statFilterMs, swFilter.Elapsed.TotalMilliseconds);
+
+                    if (_rawLog != null)
+                    {
+                        // 18 columnas: crudo (6) + PnP/alternativo (6) + salida del
+                        // filtro Euler (3) + salida del filtro de cuaterniones (3).
+                        _rawLog.WriteLine(string.Format(System.Globalization.CultureInfo.InvariantCulture,
+                            "{0:F1};{1:F3};{2:F3};{3:F3};{4:F2};{5:F0};{6:F2};{7:F2};{8:F2};{9:F2};{10:F2};{11:F2};{12:F3};{13:F3};{14:F3};{15:F3};{16:F3};{17:F3}",
+                            DateTime.UtcNow.Ticks / 10000.0, rawYaw, rawPitch, rawRoll, pose.LastQuality, pose.LastFaceWidth,
+                            pose.LastPnpYawDeg, pose.LastAltYawDeg, pose.LastAltPitchDeg, pose.LastAltRollDeg,
+                            pose.LastReprojectionError, pose.LastAltError,
+                            eulerYaw, eulerPitch, eulerRoll, quatYaw, quatPitch, quatRoll));
+                    }
 
                     // Se guardan los valores YA filtrados, no los crudos.
                     lastYaw = yaw;

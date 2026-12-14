@@ -123,3 +123,31 @@ reproyección (el host descarta err > 9 px) y se añade **reinicio frío** del
 warm-start tras >300 ms sin detección (evita reenganchar desde una rama vieja).
 `--pnp=weighted` queda como opción experimental para repetir la prueba en las
 demás condiciones de la tabla de PRUEBAS.
+
+## 6. Filtro rotacional: Euler vs cuaterniones (4.3)
+
+- El host filtra la rotacion con One Euro en Euler por eje (beta 0,06 en grados/s)
+  y, en paralelo, con un filtro adaptativo sobre **cuaterniones** (slerp con corte
+  One Euro; velocidad angular total en grados/s suavizada con dCutoff 1 Hz y beta
+  0,012). El rawlog (18 columnas) guarda las dos salidas: 12-14 Euler, 15-17
+  cuaterniones. `--rotfilter=euler` vuelve al filtro anterior.
+- `tools/Compare-Filters.ps1` lee ese rawlog y saca ruido de alta frecuencia,
+  salto medio y diferencia entre ambos.
+
+Medicion (1245 muestras, 45 s, RGB; correlacion con la senal cruda, lag 0):
+
+| Eje | Ruido crudo | Euler | Cuaterniones | Corr. Euler | Corr. cuat. |
+| --- | --- | --- | --- | --- | --- |
+| yaw | 3,65° | **0,96°** | 0,99° | 0,817 | **0,852** |
+| pitch | 2,14° | **0,61°** | 0,64° | 0,867 | **0,896** |
+| roll | 2,17° | 0,75° | **0,73°** | 0,947 | **0,952** |
+
+Ruido equivalente y correlacion (respuesta) igual o algo mejor con cuaterniones en
+los tres ejes, y ademas interpola la rotacion completa (sin acoplo de ejes en
+giros combinados). **Se elige cuaterniones por defecto**; `--rotfilter=euler`
+mantiene el anterior. Tests: ida/vuelta Euler-cuaternion (5 poses), yaw grande sin
+saltos, suavizado del temblor.
+
+Pendiente de 4.3 (siguiente PR): One Euro tambien sobre landmarks antes del PnP,
+control de estabilidad en micro-movimientos separado, zona neutra suave/asimetrica
+y meseta central.
