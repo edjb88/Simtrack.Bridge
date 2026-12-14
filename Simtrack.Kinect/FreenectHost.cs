@@ -112,7 +112,7 @@ namespace Simtrack.Kinect
         /// Pedir tambien el flujo de profundidad (640x480). Desactivado por
         /// defecto: en este equipo satura el USB y libfreenect pierde paquetes.
         /// </summary>
-        public static bool DepthEnabled;
+        public static bool DepthEnabled = true;
         private static int _videoFormat = VideoRgb;
 
         public bool IsOpen { get { return _dev != IntPtr.Zero; } }
@@ -151,7 +151,7 @@ namespace Simtrack.Kinect
             // desactivada por defecto; con --depth se vuelve a pedir.
             if (!DepthEnabled)
             {
-                Console.WriteLine("Freenect: profundidad desactivada (solo se usa el tamano de cara para Z).");
+                Console.WriteLine("Freenect: profundidad desactivada (--no-depth); Z por tamano de cara.");
             }
             else
             {

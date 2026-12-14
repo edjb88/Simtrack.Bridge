@@ -124,6 +124,9 @@ namespace Simtrack.Kinect
                     if (arg == "--depth")
                         FreenectHost.DepthEnabled = true;
 
+                    if (arg == "--no-depth")
+                        FreenectHost.DepthEnabled = false;
+
                     if (arg == "--euler=legacy")
                         RgbHeadPose.UseZyx = false;
 
