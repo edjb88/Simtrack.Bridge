@@ -843,6 +843,8 @@ public sealed class BridgeService : IDisposable
             if (_udpOutput is null || _udpOutputHost != s.UdpOutputHost || _udpOutputPort != s.UdpOutputPort)
             {
                 _udpOutput?.Dispose();
+                if (s.UdpOutputHost != "127.0.0.1" && s.UdpOutputHost != "localhost" && s.UdpOutputHost != "::1")
+                    Log("Salida UDP: destino no local (" + s.UdpOutputHost + "); la pose sale de esta maquina.");
                 _udpOutput = new UdpPoseSender(s.UdpOutputHost, s.UdpOutputPort);
                 _udpOutputHost = s.UdpOutputHost;
                 _udpOutputPort = s.UdpOutputPort;
