@@ -1645,8 +1645,10 @@ namespace Simtrack.Kinect
                     _lastDepthSamples = samplesUsed;
                     _lastDepthMad = mad;
                     double zcm = depthOk ? depthCm : zFace;
-                    double xcm = (pose.LastCenterX - 320.0) * zcm / _focalPx;
-                    double ycm = (pose.LastCenterY - 240.0) * zcm / _focalPx;
+                    double centerX = pose.HasMeshCenter ? pose.LastMeshCenterX : pose.LastCenterX;
+                    double centerY = pose.HasMeshCenter ? pose.LastMeshCenterY : pose.LastCenterY;
+                    double xcm = (centerX - 320.0) * zcm / _focalPx;
+                    double ycm = (centerY - 240.0) * zcm / _focalPx;
 
                     // Pitch: se usa el de solvePnP. El "pitch geometrico"
                     // (LastPitchGeo) nunca llega a calcularse y dejaba el eje

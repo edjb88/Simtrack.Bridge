@@ -290,6 +290,8 @@ El puente NPClient (DLL de 64 y 32 bits) se compila con MSYS2: ver
   uno nuevo. La frecuencia real del Kinect v1 es ~30 Hz (RGB) y el log del
   host la muestra tal cual; la app escribe a ~220-250 Hz repitiendo/prediciendo
   con la última pose.
+- La traslación X/Y se toma del **centro de la malla** (ojos + boca), no del
+  centro de la caja de detección, que se desplaza al girar la cara.
 - Cada paquete lleva una **calidad 0..1** (error de reproyección + tamaño de
   cara). En PROBAR se ve como "calidad NN%". Con calidad baja, `PoseFusion`
   aumenta automáticamente el suavizado de rotación.

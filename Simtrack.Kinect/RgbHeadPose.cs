@@ -28,6 +28,9 @@ namespace Simtrack.Kinect
 
         public double LastCenterX { get; private set; }
         public double LastCenterY { get; private set; }
+        public double LastMeshCenterX { get; private set; }
+        public double LastMeshCenterY { get; private set; }
+        public bool HasMeshCenter { get; private set; }
         public double LastFaceWidth { get; private set; }
 
         /// <summary>
@@ -282,6 +285,12 @@ namespace Simtrack.Kinect
                     LastCenterX = bx + bw / 2.0;
                     LastCenterY = by + bh / 2.0;
                     LastFaceWidth = bw;
+
+                    // Centro de la malla: no se desplaza al girar la cara como
+                    // la caja de deteccion (evita mezclar giro con traslacion).
+                    LastMeshCenterX = (points[36].X + points[45].X + points[48].X + points[54].X) / 4.0;
+                    LastMeshCenterY = (points[36].Y + points[45].Y + points[48].Y + points[54].Y) / 4.0;
+                    HasMeshCenter = true;
 
                     var imagePoints = new Point2f[6];
                     imagePoints[0] = points[30];
