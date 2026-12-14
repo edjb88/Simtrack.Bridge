@@ -63,6 +63,38 @@ jobs:
         run: |
           gcc -shared -O2 -Wall -o ${{ matrix.output }} tools/NPClientShim/npclient_shim.c ${{ matrix.flags }}
           file ${{ matrix.output }}
+      # La DLL que sirve el instalador (Simtrack.App/TrackIR) debe exportar
+      # exactamente las mismas funciones NP* que la recien compilada.
+      - name: Comparar exports NP* con la referencia
+        shell: msys2 {0}
+        run: |
+          set -u
+          # Los nombres NP* solo aparecen en la tabla de exports de objdump -p;
+          # se extraen con grep -o para no depender del formato de la linea.
+          extract() {
+            objdump -p "$1" | tr -d '\r' | grep -oE 'NP_[A-Za-z0-9_]+' | sort -u
+          }
+          echo "objdump: $(command -v objdump || true)"
+          extract "${{ matrix.output }}" > built.exports || true
+          extract "Simtrack.App/TrackIR/${{ matrix.output }}" > ref.exports || true
+          echo "Exports compilados (${{ matrix.output }}):"
+          cat built.exports
+          echo "Exports de referencia (Simtrack.App/TrackIR/${{ matrix.output }}):"
+          cat ref.exports
+          if [ ! -s built.exports ] || [ ! -s ref.exports ]; then
+            echo "::error::No se encontraron exports NP* en ${{ matrix.output }} o en la referencia"
+            exit 1
+          fi
+          # diffutils no viene en el MSYS2 minimo: se comparan las listas con bash/grep.
+          if [ "$(cat ref.exports)" != "$(cat built.exports)" ]; then
+            echo "::error::Los exports NP* de ${{ matrix.output }} no coinciden con la referencia"
+            echo "Solo en la referencia:"
+            grep -vxF -f built.exports ref.exports || true
+            echo "Solo en la compilada:"
+            grep -vxF -f ref.exports built.exports || true
+            exit 1
+          fi
+          echo "Exports NP* identicos ($(wc -l < built.exports) funciones)"
       - uses: actions/upload-artifact@v4
         with:
           name: npclient-${{ matrix.output }}

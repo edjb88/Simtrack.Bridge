@@ -9,9 +9,10 @@
 #   - haarcascade_frontalface_default.xml (OpenCV)
 #   - lbfmodel.yaml (LBF, kurnianggoro/GSOC2017)
 #
-# No descarga:
-#   - freenect.dll y libusb-1.0.dll: se compilan desde OpenKinect/libfreenect
-#     (o se copian de una instalacion que ya funcione; ver README).
+# freenect.dll y libusb-1.0.dll no se descargan de internet: vienen
+# vendorizados en Simtrack.Kinect\vendor y se copian aqui si faltan (ver
+# Simtrack.Kinect\vendor\README.md y sus licencias). Asi un clon limpio y la CI
+# pueden compilar el host y el instalador sin pasos manuales.
 #
 # No hace falta el Kinect SDK de Microsoft.
 #
@@ -27,6 +28,19 @@ $ErrorActionPreference = 'Stop'
 New-Item -ItemType Directory -Force -Path $Destination | Out-Null
 $tmp = Join-Path $env:TEMP 'simtrack-deps'
 New-Item -ItemType Directory -Force -Path $tmp | Out-Null
+
+# 0. Binarios nativos vendorizados (freenect/libusb)
+$vendor = Join-Path (Split-Path $PSScriptRoot -Parent) 'Simtrack.Kinect\vendor'
+
+foreach ($name in @('freenect.dll', 'libusb-1.0.dll')) {
+    $src = Join-Path $vendor $name
+    $dst = Join-Path $Destination $name
+
+    if ((Test-Path $src) -and -not (Test-Path $dst)) {
+        Copy-Item $src $dst -Force
+        Write-Host "  vendorizado $name"
+    }
+}
 
 function Get-IfMissing([string]$Url, [string]$Path) {
     if (Test-Path $Path) {
@@ -127,11 +141,11 @@ if (-not (Test-Path $netstandard)) {
 
 Write-Host '5. Comprobacion' -ForegroundColor Cyan
 
-foreach ($f in @('OpenCvSharp.dll', 'OpenCvSharpExtern.dll', 'face_detection_yunet_2023mar.onnx', 'haarcascade_frontalface_default.xml', 'lbfmodel.yaml')) {
+foreach ($f in @('OpenCvSharp.dll', 'OpenCvSharpExtern.dll', 'face_detection_yunet_2023mar.onnx', 'haarcascade_frontalface_default.xml', 'lbfmodel.yaml', 'freenect.dll', 'libusb-1.0.dll')) {
     $ok = Test-Path (Join-Path $Destination $f)
     Write-Host ("  {0} {1}" -f $(if ($ok) { '[OK]' } else { '[--]' }), $f)
 }
 
 Write-Host ''
-Write-Host 'Faltan por conseguir a proposito: freenect.dll y libusb-1.0.dll (compilar/obtener aparte)' -ForegroundColor Yellow
+Write-Host 'freenect.dll y libusb-1.0.dll se copian de Simtrack.Kinect\vendor (licencias y origen en vendor\README.md).' -ForegroundColor Yellow
 Write-Host 'Despues: powershell -ExecutionPolicy Bypass -File .\tools\Build-Kinect.ps1' -ForegroundColor Green

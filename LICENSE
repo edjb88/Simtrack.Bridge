@@ -28,5 +28,10 @@ Terceros (no redistribuidos en este repositorio salvo donde se indica):
 - YuNet (modelo de opencv_zoo, MIT): detección de cara.
 - LBF (kurnianggoro/GSOC2017): malla facial de 68 puntos.
 - libfreenect (Apache-2.0 / GPL-2.0) y libusb (LGPL-2.1): acceso al Kinect.
+  `Simtrack.Kinect/vendor/freenect.dll` (compilado de libfreenect) y
+  `Simtrack.Kinect/vendor/libusb-1.0.dll` (libusb 1.0.30) se redistribuyen en
+  `Simtrack.Kinect/vendor/` con sus textos de licencia en
+  `Simtrack.Kinect/vendor/licenses/` (Apache-2.0 y GPL-2.0 para libfreenect;
+  LGPL-2.1 para libusb).
 - TrackIR / NPClient: este repositorio incluye una implementación propia de la
   interfaz pública; "TrackIR" y "NaturalPoint" son marcas de sus propietarios.
