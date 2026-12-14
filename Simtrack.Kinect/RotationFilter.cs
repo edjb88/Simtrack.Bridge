@@ -4,7 +4,7 @@ namespace Simtrack.Kinect
 {
     /// <summary>
     /// Matematicas minimas de cuaterniones para el filtro rotacional.
-    /// Convencion del host: R = Ry(yaw) * Rx(pitch) * Rz(roll), angulos en grados.
+    /// Convencion del host: R = Rz(roll) * Ry(yaw) * Rx(pitch), angulos en grados.
     /// </summary>
     public static class RotationMath
     {
