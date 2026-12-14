@@ -342,6 +342,12 @@ namespace Simtrack.Kinect
             return false;
         }
 
+        /// <summary>Número de frames de vídeo recibidos (sirve para no reprocesar el mismo).</summary>
+        public long VideoFrameCount
+        {
+            get { return Interlocked.Read(ref _videoFrames); }
+        }
+
         /// <summary>Antigüedad del último frame de vídeo (ms).</summary>
         public double VideoAgeMs
         {

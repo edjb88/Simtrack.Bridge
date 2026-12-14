@@ -75,6 +75,8 @@ public sealed class BridgeService : IDisposable
     public double WriteRateHz { get { lock (_gate) { return _writeRateHz; } } }
     public PoseSample CurrentPose => ActiveFusion.CurrentPose;
     public bool KinectFresh => _fusionKinect.HasFreshPose;
+
+    public double CurrentQuality => ActiveFusion.CurrentQuality;
     public bool ExternalFresh => _fusionExternal.HasFreshPose;
 
     public bool KinectUsesSdk

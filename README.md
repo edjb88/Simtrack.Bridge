@@ -284,6 +284,16 @@ El puente NPClient (DLL de 64 y 32 bits) se compila con MSYS2: ver
 `tools\NPClientShim\build.sh`; las DLL ya compiladas van en `Simtrack.App\TrackIR`.
 
 
+## Calidad y frecuencia real
+
+- El host **no reprocesa el mismo frame** de vídeo: analiza solo cuando llega
+  uno nuevo. La frecuencia real del Kinect v1 es ~30 Hz (RGB) y el log del
+  host la muestra tal cual; la app escribe a ~220-250 Hz repitiendo/prediciendo
+  con la última pose.
+- Cada paquete lleva una **calidad 0..1** (error de reproyección + tamaño de
+  cara). En PROBAR se ve como "calidad NN%". Con calidad baja, `PoseFusion`
+  aumenta automáticamente el suavizado de rotación.
+
 ## Bandeja, inicio con Windows y privacidad
 
 - Minimizar la ventana la manda a la **bandeja** (icono con Abrir / Recentrar /

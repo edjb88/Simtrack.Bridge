@@ -95,6 +95,7 @@ public sealed class PoseFusion
     private PoseSample _smoothed = PoseSample.Zero;
     private PoseSample _recenterOffset = PoseSample.Zero;
     private bool _baselineCaptured;
+    private double _quality = 1.0;
 
     // Velocidad de la pose ya suavizada (para la predicción corta de salida).
     private double _velYaw, _velPitch, _velRoll, _velX, _velY, _velZ;
@@ -137,6 +138,12 @@ public sealed class PoseFusion
     public DateTime LastSampleAt
     {
         get { lock (_gate) { return _lastSampleAt; } }
+    }
+
+    /// <summary>Calidad 0..1 de la última muestra aplicada.</summary>
+    public double CurrentQuality
+    {
+        get { lock (_gate) { return _quality; } }
     }
 
     public bool HasFreshPose
@@ -318,6 +325,11 @@ public sealed class PoseFusion
 
             double rotationWeight = Weight(rotationAlpha, dt);
             double positionWeight = Weight(positionAlpha, dt);
+
+            // Calidad baja = más suavizado en rotación (se confía menos en el PnP).
+            double quality = Math.Clamp(pose.Quality, 0.05, 1.0);
+            _quality = quality;
+            rotationWeight *= quality;
 
             if (!_baselineCaptured)
             {

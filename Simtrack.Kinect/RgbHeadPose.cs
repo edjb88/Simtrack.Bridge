@@ -41,6 +41,9 @@ namespace Simtrack.Kinect
         /// <summary>Error de reproyeccion (px) de la ultima pose calculada.</summary>
         public double LastReprojectionError = 999;
 
+        /// <summary>Calidad 0..1 de la última pose estables (según error de reproyección).</summary>
+        public double LastQuality = 1.0;
+
         /// <summary>Descomposicion ZYX (R = Rz*Ry*Rx) en vez de la historica.</summary>
         public static bool UseZyx = true;
 
@@ -394,6 +397,9 @@ namespace Simtrack.Kinect
                             "{0:F1};{1:F2};{2:F2};{3:F2};{4:F2};{5:F2};{6:F2}",
                             DateTime.UtcNow.Ticks / 10000.0, yawOld, pitchOld, roll, yawZyx, pitchZyx, roll));
                     }
+
+                    // Calidad: error 3 px -> 1.0; 9 px -> 0.05.
+                    LastQuality = Clamp((9.0 - LastReprojectionError) / 6.0, 0.05, 1.0);
 
                     x = tvec[0] / 10.0;
                     y = tvec[1] / 10.0;

@@ -21,6 +21,9 @@ public sealed class KinectReceiver : IDisposable
     /// <summary>Paquete actual: 6 doubles + marca de tiempo + número de secuencia.</summary>
     public const int PacketSizeWithSeq = 64;
 
+    /// <summary>Paquete actual con calidad: 6 doubles + marca + secuencia + calidad.</summary>
+    public const int PacketSizeWithQuality = 72;
+
     private double _lastSeq;
 
     private readonly object _gate = new();
@@ -142,7 +145,7 @@ public sealed class KinectReceiver : IDisposable
 
     private HeadPose? TryParse(byte[] data)
     {
-        bool conMarca = data.Length == PacketSizeWithStamp || data.Length == PacketSizeWithSeq;
+        bool conMarca = data.Length == PacketSizeWithStamp || data.Length == PacketSizeWithSeq || data.Length == PacketSizeWithQuality;
 
         if (data.Length != PacketSize && !conMarca)
             return null;
@@ -184,7 +187,7 @@ public sealed class KinectReceiver : IDisposable
         }
 
         // Numero de secuencia: se descartan duplicados y paquetes fuera de orden.
-        if (data.Length == PacketSizeWithSeq)
+        if (data.Length == PacketSizeWithSeq || data.Length == PacketSizeWithQuality)
         {
             long seqBits = BinaryPrimitives.ReadInt64LittleEndian(data.AsSpan(56, 8));
             double seq = BitConverter.Int64BitsToDouble(seqBits);
@@ -198,6 +201,17 @@ public sealed class KinectReceiver : IDisposable
             }
         }
 
+        double quality = 1.0;
+
+        if (data.Length == PacketSizeWithQuality)
+        {
+            long qualityBits = BinaryPrimitives.ReadInt64LittleEndian(data.AsSpan(64, 8));
+            double q = BitConverter.Int64BitsToDouble(qualityBits);
+
+            if (double.IsFinite(q))
+                quality = Math.Clamp(q, 0.0, 1.0);
+        }
+
         return new HeadPose
         {
             X = values[0],
@@ -208,7 +222,8 @@ public sealed class KinectReceiver : IDisposable
             RollDeg = values[5],
             ReceivedAt = DateTime.UtcNow,
             CaptureAt = captura,
-            Source = "Kinect"
+            Source = "Kinect",
+            Quality = quality
         };
     }
 

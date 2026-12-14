@@ -27,6 +27,9 @@ public sealed class HeadPose
 
     public string Source { get; init; } = "sensor";
 
+    /// <summary>Calidad 0..1 de la pose (1 = perfecta).</summary>
+    public double Quality { get; init; } = 1.0;
+
     public override string ToString()
     {
         return $"X: {X:F2} cm | Y: {Y:F2} cm | Z: {Z:F2} cm | " +

@@ -1365,6 +1365,8 @@ namespace Simtrack.Kinect
             var brightSince = DateTime.MinValue;
             var lastPoseAt = DateTime.MinValue;
             int reacquireFrames = 0;
+            long lastVideoFrame = -1;
+            double lastQuality = 1.0;
             double lastYaw = 0, lastPitch = 0, lastRoll = 0;
             double lastX = 0, lastY = 0, lastZ = 150;
             double lastFaceCx = 0, lastFaceCy = 0;
@@ -1393,6 +1395,19 @@ namespace Simtrack.Kinect
                 // Diferencia de antiguedad entre el frame de video y el de
                 // profundidad: si son de instantes distintos no se mezclan.
                 double depthSkewMs = Math.Abs(freenect.DepthAgeMs - freenect.VideoAgeMs);
+
+                // No reprocesar el mismo frame de video varias veces: solo se
+                // analiza cuando llega uno nuevo (la salida sigue a 250 Hz por
+                // la app, que mantiene la ultima pose).
+                long videoFrame = freenect.VideoFrameCount;
+
+                if (videoFrame == lastVideoFrame)
+                {
+                    System.Threading.Thread.Sleep(1);
+                    continue;
+                }
+
+                lastVideoFrame = videoFrame;
 
                 _captureTicks = DateTime.UtcNow.Ticks;
 
@@ -1720,8 +1735,15 @@ namespace Simtrack.Kinect
                     _previewInfo = string.Format("modo {0}  prof {1} mm  calidad {2}  mad {3:F0}",
                         isIr ? "IR" : "RGB", depthMm, quality, mad);
 
+                    double qualityNow = pose.LastQuality;
+
+                    if (pose.LastFaceRect.Width > 0)
+                        qualityNow *= Clamp((pose.LastFaceRect.Width - 30) / 60.0, 0.3, 1.0);
+
+                    lastQuality = qualityNow;
+
                     if (detected)
-                        SendPoseAt(xcm, ycm, zcm, yaw, pitch, roll, true);
+                        SendPoseAt(xcm, ycm, zcm, yaw, pitch, roll, true, qualityNow);
                     if (_previewEnabled || _previewSnapshotPath != null)
                     {
                         // ComposePreview trabaja con 640x480; el IR llega a 640x488.
@@ -1736,7 +1758,7 @@ namespace Simtrack.Kinect
                     int depthMm = CentralDepthMm(depth, pose.LastFaceRect, out madHold, out samplesHold);
                     double zcm = depthMm > 400 ? depthMm / 10.0 : lastZ;
 
-                    SendPoseAt(lastX, lastY, zcm, lastYaw, lastPitch, lastRoll, true);
+                    SendPoseAt(lastX, lastY, zcm, lastYaw, lastPitch, lastRoll, true, lastQuality);
                 }
 
                 if ((DateTime.UtcNow - lastReport).TotalSeconds >= 1)
@@ -2342,6 +2364,11 @@ namespace Simtrack.Kinect
 
         private static void SendPoseAt(double x, double y, double z, double yaw, double pitch, double roll, bool absoluteRotation)
         {
+            SendPoseAt(x, y, z, yaw, pitch, roll, absoluteRotation, 1.0);
+        }
+
+        private static void SendPoseAt(double x, double y, double z, double yaw, double pitch, double roll, bool absoluteRotation, double quality)
+        {
             // Primera pose = cero de rotacion (para que el juego arranque centrado).
             if (!_hasRotationBase)
             {
@@ -2366,15 +2393,16 @@ namespace Simtrack.Kinect
 
             // 56 bytes: los 6 doubles de siempre + el instante de captura en ms
             // (ticks UTC / 10000), para poder medir la latencia de punta a punta.
-            // 64 bytes: 6 doubles (pose) + instante de captura (ms) + numero de
-            // secuencia, para detectar duplicados/orden en el receptor.
-            var data = new byte[64];
+            // 72 bytes: 6 doubles (pose) + instante de captura (ms) + numero de
+            // secuencia + calidad 0..1 de la deteccion.
+            var data = new byte[72];
             _poseSeq++;
             var values = new double[]
             {
                 x, y, z, outYaw, outPitch, outRoll,
                 _captureTicks > 0 ? _captureTicks / 10000.0 : 0.0,
-                _poseSeq
+                _poseSeq,
+                Clamp(quality, 0.0, 1.0)
             };
 
             for (var i = 0; i < values.Length; i++)
