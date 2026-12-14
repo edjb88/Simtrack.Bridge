@@ -458,5 +458,35 @@ double Deg(double rad) => rad * 180.0 / Math.PI;
     Near("recenter total: Z a cero", f.CurrentPose.Z, 0, 0.01);
 }
 
+// Detector de marcadores reflectantes en la imagen IR (4.6).
+{
+    byte[] img = new byte[640 * 480];
+    for (int i = 0; i < img.Length; i++) img[i] = 100;
+
+    void Blob(int cx, int cy, int w, int h, byte v)
+    {
+        for (int y = cy; y < cy + h; y++)
+            for (int x = cx; x < cx + w; x++)
+                img[y * 640 + x] = v;
+    }
+
+    Blob(100, 100, 5, 5, 250);   // 25 px
+    Blob(300, 200, 8, 6, 255);   // 48 px
+    Blob(500, 300, 3, 3, 240);   // 9 px
+    Blob(50, 50, 1, 1, 255);     // 1 px: por debajo de minArea
+
+    IrMarker[] buf = new IrMarker[8];
+    int n = IrMarkerDetector.Detect(img, 640, 480, 230, 3, 4000, buf);
+    Check("marcadores IR: detecta 3", n == 3, $"n={n}");
+    Check("marcadores IR: orden por area", n == 3 && buf[0].Area == 48 && buf[1].Area == 25 && buf[2].Area == 9);
+    Check("marcadores IR: centroide", n == 3 && Math.Abs(buf[0].X - 303.5) < 1e-9 && Math.Abs(buf[0].Y - 202.5) < 1e-9);
+    Check("marcadores IR: pico", n == 3 && buf[0].Peak == 255);
+    Check("marcadores IR: fondo oscuro sin marcas", IrMarkerDetector.Detect(new byte[640 * 480], 640, 480, 230, 3, 4000, buf) == 0);
+
+    byte[] low = new byte[640 * 480];
+    for (int i = 0; i < low.Length; i++) low[i] = 200;
+    Check("marcadores IR: umbral descarta gris", IrMarkerDetector.Detect(low, 640, 480, 230, 3, 4000, buf) == 0);
+}
+
 Console.WriteLine(failures == 0 ? "\nTodos los tests OK." : $"\n{failures} test(s) fallando.");
 return failures == 0 ? 0 : 1;

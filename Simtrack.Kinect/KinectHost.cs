@@ -112,6 +112,10 @@ namespace Simtrack.Kinect
         private static System.IO.StreamWriter _rawLog;
         private static string _landmarkLogPath;
         private static System.IO.StreamWriter _landmarkLog;
+        private static bool _irMarkers;
+        private static string _markerLogPath;
+        private static System.IO.StreamWriter _markerLog;
+        private static readonly IrMarker[] _markerBuffer = new IrMarker[8];
         private static bool _useWeightedPnp;
         private static bool _computeAltPnp;
         private static bool _quatRotFilter = true;
@@ -249,6 +253,15 @@ namespace Simtrack.Kinect
 
                     if (arg.StartsWith("--landmarklog="))
                         _landmarkLogPath = arg.Substring("--landmarklog=".Length);
+
+                    if (arg == "--ir-markers")
+                        _irMarkers = true;
+
+                    if (arg.StartsWith("--markerlog="))
+                    {
+                        _markerLogPath = arg.Substring("--markerlog=".Length);
+                        _irMarkers = true;
+                    }
 
                     if (arg == "--alt-pnp")
                         _computeAltPnp = true;
@@ -1019,6 +1032,21 @@ namespace Simtrack.Kinect
                 }
             }
 
+            if (_markerLogPath != null)
+            {
+                try
+                {
+                    _markerLog = new System.IO.StreamWriter(_markerLogPath, false);
+                    _markerLog.AutoFlush = true;
+                    Console.WriteLine("Markerlog: " + _markerLogPath);
+                }
+                catch (Exception ex)
+                {
+                    Console.WriteLine("Markerlog: " + ex.Message);
+                    _markerLog = null;
+                }
+            }
+
             var lastReport = DateTime.UtcNow;
             long frames = 0;
             long poses = 0;
@@ -1154,6 +1182,45 @@ namespace Simtrack.Kinect
                     for (var i = 0; i < width * height; i++)
                         gray[i] = (byte)(((video[i * 2] | (video[i * 2 + 1] << 8)) >> 2) & 0xFF);
 
+                    if (_frameDumpPath != null)
+                    {
+                        try
+                        {
+                            using (var fm = new OpenCvSharp.Mat(height, width, OpenCvSharp.MatType.CV_8UC1))
+                            {
+                                System.Runtime.InteropServices.Marshal.Copy(gray, 0, fm.Data, width * height);
+                                OpenCvSharp.Cv2.ImWrite(_frameDumpPath, fm);
+                            }
+                            Console.WriteLine("Frame IR guardado " + _frameDumpPath);
+                        }
+                        catch (Exception exF)
+                        {
+                            Console.WriteLine("Frame IR: " + exF.Message);
+                        }
+                        _frameDumpPath = null;
+                    }
+
+                    if (_irMarkers)
+                    {
+                        int markerCount = IrMarkerDetector.Detect(gray, width, height, 230, 3, 4000, _markerBuffer);
+
+                        if (_markerLog != null)
+                        {
+                            var mb = new System.Text.StringBuilder();
+                            mb.Append((DateTime.UtcNow.Ticks / 10000.0).ToString(System.Globalization.CultureInfo.InvariantCulture));
+                            mb.Append(';').Append(markerCount);
+
+                            for (var m = 0; m < markerCount; m++)
+                            {
+                                mb.Append(';').Append(_markerBuffer[m].X.ToString("F1", System.Globalization.CultureInfo.InvariantCulture));
+                                mb.Append(';').Append(_markerBuffer[m].Y.ToString("F1", System.Globalization.CultureInfo.InvariantCulture));
+                                mb.Append(';').Append(_markerBuffer[m].Area);
+                            }
+
+                            _markerLog.WriteLine(mb.ToString());
+                        }
+                    }
+
                     // Conversion de mm al formato de 16 bits que usa FindHeadBox.
                     for (var i = 0; i < 640 * 480; i++)
                     {
@@ -1202,7 +1269,7 @@ namespace Simtrack.Kinect
 
                     double irBrightness = isum / (double)((width * height) / 97 + 1);
 
-                    if (irBrightness > 70)
+                    if (!_forceIrVideo && irBrightness > 70)
                     {
                         if (brightSince == DateTime.MinValue)
                             brightSince = DateTime.UtcNow;
@@ -1620,6 +1687,12 @@ namespace Simtrack.Kinect
             {
                 try { _landmarkLog.Dispose(); } catch { }
                 _landmarkLog = null;
+            }
+
+            if (_markerLog != null)
+            {
+                try { _markerLog.Dispose(); } catch { }
+                _markerLog = null;
             }
 
             Console.WriteLine("Freenect: cerrado.");

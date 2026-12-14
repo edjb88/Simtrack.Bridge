@@ -205,3 +205,37 @@ parcial (giro deja X/Z intactas y viceversa) y total; comprobado en la UI real
 
 Pendiente de 4.5: vistas guardadas tipo Snap View (fijar direcciones con
 boton/tecla) y hotkeys para el recentrado parcial.
+
+## 9. Experimento: clip reflectante IR (4.6)
+
+**Preparado.** El host tiene `--ir-video` (IR fijo: ya no vuelve a RGB por
+brillo), `--ir-markers` (detector), `--markerlog=file.csv`
+(`ms;n;x;y;area;...`, hasta 8 marcas ordenadas por area) y `--dump-frame=ir.png`
+(tambien en IR). El detector `IrMarkerDetector` es C# sin OpenCV: umbral 230,
+componentes conexas de 4 vecinos, area 3-4000 px, centroide y pico.
+`tools/Analyze-Markers.ps1` resume el log: marcas por frame, frames con >=N,
+area media y ruido de alta frecuencia del centroide de la marca mayor.
+
+**Linea base sin clip** (30 s, IR forzado, gafas, 811 frames):
+
+| Metrica | Valor |
+| --- | --- |
+| marcas por frame | media 0,6 / p50 0 / p95 2 / max 4 |
+| frames con >=1 marca | 393 (48 %) |
+| frames con >=4 marcas | 2 (0,2 %) |
+| area media de la mayor | 4,7 px |
+| ruido HF del centroide | 7,1 px en X / 6,8 px en Y |
+
+Son destellos pequenos (gafas/ojos), no marcadores. Sin clip, el detector no
+encuentra un patron estable de 4 marcas.
+
+**Protocolo con clip** (pendiente de material): 4 marcadores retrorreflectantes
+(cinta de chaleco o triangulo de bicicleta) en un rectangulo rigido (~6 x 2 cm)
+sujeto con una pinza; ejecutar el host con `--ir-video --ir-markers
+--markerlog=...`; repetir con giros +-30 y a oscuras/con luz. Exito: >=4 marcas
+en >=95 % de frames, area estable y sin confundirse con ojos/gafas. Si no se
+cumple, se descarta el clip (el modo IR facial ya cubre baja luz).
+
+**Estado:** detector, registro, analisis, protocolo y linea base hechos; **falta
+la medicion con clip fisico** (no hay material reflectante en esta maquina).
+Tests sinteticos del detector (6); total 88.
