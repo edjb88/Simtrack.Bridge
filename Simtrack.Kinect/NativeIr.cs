@@ -215,7 +215,7 @@ namespace Simtrack.Kinect
 
             if (_lockRect == null)
             {
-                // Orden real comprobado con ProbeTex: LockRect en el slot 5.
+                // Orden real comprobado durante el desarrollo: LockRect en el slot 5.
                 IntPtr lockPtr = Marshal.ReadIntPtr(_textureVtable, 5 * IntPtr.Size);
                 IntPtr unlockPtr = Marshal.ReadIntPtr(_textureVtable, 4 * IntPtr.Size);
 

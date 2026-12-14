@@ -3,6 +3,62 @@
 Fecha: 2026-12-14. Rama `master` (y `mejoras/kinect-pose`).
 Hecho = implementado y compilado; probado cuando se indica.
 
+## Lista de mejoras actual (plan de diciembre 2026)
+
+| Punto | Estado |
+| --- | --- |
+| 1.1 Herramientas de diagnóstico sueltas en `Simtrack.Kinect/` | **Hecho**: 14 ficheros retirados; lo de usuario está en la ventana DIAGNÓSTICO. |
+| 1.2 Scripts obsoletos (`Publish-Beta`, `inspect_onnx`, `Allow-Firewall`, `Diagnose-Network`) | **Hecho**: retirados; el instalador ya no crea reglas de firewall ni iconos de diagnóstico. |
+| 1.3 Documentación | **Hecho**: README/PRUEBAS/CAMBIOS; `INFORME.md`, `PROBLEMAS.md` y `REFERENCIAS.md` pasan al historial de git. |
+| 1.4 Rutas legacy IR/SDK del host | Pendiente (siguiente PR: host sin SDK de Microsoft + instalador mínimo). |
+| 1.5 `.gitignore` | **Hecho**: reducido a ~25 líneas. |
+| 1.6 Binarios NPClient | Parcial: `build.sh` documenta la regeneración; falta comparar exports en CI. |
+| 2.1–2.3 Instalador mínimo, payload con lista blanca, tamaño | Pendiente. |
+| 3.1 Host Kinect en CI | Pendiente (se desbloquea al quitar el SDK). |
+| 3.2 Host a .NET moderno | Pendiente (evaluar). |
+| 3.3 Release reproducible | Pendiente. |
+| 4.1 Telemetría por etapas y banco de regresión | Pendiente. |
+| 4.2 PnP unificado + gate de reproyección | Pendiente. |
+| 4.3 Filtrado por cuaterniones / filtros | Pendiente. |
+| 4.4 Calibración con profundidad | Parcial: focal configurable, tilt compensado, gate de profundidad; falta calibración multipframe/autofocal/pivote/offset. |
+| 4.5 Salida y continuidad | Parcial: predicción y calidad en PROBAR; falta salida UDP OpenTrack, umbral de confianza como slider y quick views. |
+| 4.6 Clip reflectante pasivo con IR | Pendiente (primero el experimento de blobs). |
+| 4.7 Modelo de landmarks ONNX | Pendiente (tras 4.1). |
+| 4.8 Robustez de sesión larga (soak test) | Pendiente. |
+| 5.1 Asistente de primer arranque | Parcial: DIAGNÓSTICO en el primer arranque; wizard de driver/colocación/prueba pendiente. |
+| 5.2 Dos niveles de ajustes y presets | Pendiente. |
+
+## Rescatado de los documentos retirados
+
+Lo que sigue venía de `PROBLEMAS.md`, `INFORME.md` y `REFERENCIAS.md` y no
+está en el historial de lectura rápida:
+
+- **Near mode no existe en el Kinect de Xbox**: la bandera devuelve S_OK pero el
+  flujo de profundidad deja de entregar fotogramas. No intentarlo; tampoco el
+  esqueleto sentado del SDK.
+- **UsbDk no funcionó** con libusb 1.0.30 (LIBUSB_ERROR_NOT_FOUND); la única vía
+  es libusbK en «Xbox NUI Camera» (y Motor) con Zadig.
+- **YuNet sobre infrarrojos devuelve 0 caras** (incluso con CLAHE): el modo IR
+  usa Haar + LBF.
+- **Los timestamps de libfreenect de vídeo y profundidad no son comparables**;
+  el intento de triple buffer por timestamp se descartó. Hoy se usa la edad de
+  cada flujo (descartar el par si difieren >80 ms); la sincronía por secuencia
+  propia queda pendiente.
+- **El modelo de AITrack (ONNX) es rechazado por OpenCV 4.9** con
+  `Layer with requested id=-1 not found`; el YuNet oficial sí funciona.
+- **El FaceTracker del SDK necesita esqueleto** y con libusbK no hay SDK; por eso
+  se retiran las rutas IR/SDK (1.4).
+- **Latencia**: captura→app ~6 ms (p95 ~7 ms) y la escritura en FreeTrack suma
+  ≤4,5 ms (bucle a ~220 Hz). Movimiento→pantalla en juego **sin medir**; método
+  en PRUEBAS.md.
+- **Combinaciones sin medir**: gafas, barba, gorra, contraluz (tabla en
+  PRUEBAS.md); el clip reflectante IR está sin implementar.
+- **Idea de OPENCV/FaceTrackNoIR/KINECT2TIR ya aplicada**: curvas por eje,
+  deadzone en la app, gate de reacquisición y perfiles por juego. Otras ideas
+  (rotación por profundidad, modelo ONNX de landmarks) siguen en la lista 4.x.
+- **Referencias externas**: opentrack, KINECT2TIR, FaceTrackNoIR, KerbTrack,
+  head-tracking-rs y Linuxtrack; enlaces en README.
+
 ## P0 · seguridad y robustez
 
 | # | Punto | Estado |
@@ -17,7 +73,7 @@ Hecho = implementado y compilado; probado cuando se indica.
 
 | # | Punto | Estado |
 | --- | --- | --- |
-| 1 | Jitter | **Mejorado**: One Euro en rotacion, CLAHE + validacion de malla, yaw 2D, recentrado promediado. Medido con cabeza quieta ~1,2 grados sd (objetivo 0,3 pendiente de afinado fino). |
+| 1 | Jitter | **Mejorado**: One Euro, CLAHE + validacion de malla, yaw 2D con centros promediados. Ruido crudo de yaw 4,97 -> 3,23 grados; salida ~0,7-0,9 grados en reposo. Objetivo 0,3 no alcanzable con este sensor sin retardo inaceptable (ver PRUEBAS.md). |
 | 2 | Frecuencia de pose | **Hecho**: el host no reprocesa frames repetidos; log honesto ~30 poses/s (sensor RGB). La app escribe ~220 Hz con la ultima pose/prediccion. |
 | 3 | Latencia | **Medida**: `Analyze-Poses.ps1` -> media 6,0 ms, p95 7,1 ms (captura->receptor); la app expone latencia en PROBAR. |
 | 4 | Reacquisition sin gate | **Hecho**: gate de 3 detecciones tras perdida >300 ms. |
@@ -36,13 +92,13 @@ Hecho = implementado y compilado; probado cuando se indica.
 | 17 | YuNet en IR | **No abordado** (modelo RGB). |
 | 18 | Rutas SDK legacy | **No abordado** (se mantienen por compatibilidad). |
 | 19 | Modelo facial generico | **No abordado** (medidas personales). |
-| 20 | Confianza por eje | **Hecho**: calidad 0..1 por pose en paquete de 72 B; modula el suavizado y se muestra en PROBAR. |
+| 20 | Confianza por eje | **Hecho**: calidad global 0..1 + confianza por eje (paquete de 96 B); modula el suavizado por eje y se muestra en PROBAR. |
 
 ## A2 · red, proceso, logs
 
 | # | Punto | Estado |
 | --- | --- | --- |
-| 24 | Secuencia UDP | **Hecho**: paquete de 64/72 B con secuencia; el receptor descarta duplicados/fuera de orden. |
+| 24 | Secuencia UDP | **Hecho**: paquetes de 64/72/96 B con secuencia; el receptor descarta duplicados/fuera de orden. |
 | 25 | Firewall demasiado abierto | **Hecho**: solo 4247 (4246/4248 son loopback). |
 | 26 | Host no cierra bien | **Hecho**: `Shutdown` cierra freenect, control y preview. |
 | 28 | Estado del watchdog | **Hecho**: recentrado automatico tras reiniciar el host. |
@@ -61,10 +117,10 @@ Hecho = implementado y compilado; probado cuando se indica.
 | 42 | Encoding roto | **Verificado**: todos los ficheros son UTF-8 valido (el mojibake era del visor). |
 | 43 | Simtrack.Bluetooth vacio | **Hecho**: eliminado. |
 | 44 | Version incoherente | **Hecho**: 1.3.0 en csproj (el instalador la lee). |
-| 45 | Scripts mezclados | **Parcial**: tablas en README; los scripts viejos de prueba siguen en el repo. |
-| 48 | Documentacion desincronizada | **Hecho** en README (cifras y estructura); INFORME/PROBLEMAS son historicos. |
+| 45 | Scripts mezclados | **Hecho**: scripts viejos y herramientas sueltas retirados en la limpieza. |
+| 48 | Documentacion desincronizada | **Hecho**: README/PRUEBAS/CAMBIOS; INFORME/PROBLEMAS/REFERENCIAS retirados del arbol (historial). |
 | 53 | Zadig manual | **Mejorado**: boton ZADIG en DIAGNOSTICO con guia. |
-| 54 | Sin asistente de primer arranque | **Hecho**: el primer arranque abre el diagnostico. |
+| 54 | Sin asistente de primer arranque | **Parcial**: el primer arranque abre DIAGNOSTICO; el wizard guiado (Zadig/colocacion/prueba) queda pendiente. |
 | 55 | Diagnostico sin semaforos | **Hecho**: ventana DIAGNOSTICO. |
 | 56 | Privacidad | **Hecho**: documentada en README. |
 | 57 | Bandeja/autostart | **Hecho**: bandeja + inicio con Windows. |
