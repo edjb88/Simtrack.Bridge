@@ -1,4 +1,5 @@
 using System.Windows;
+using Microsoft.Win32;
 
 namespace Simtrack.App;
 
@@ -12,6 +13,7 @@ public partial class SettingsWindow : Window
         _bridge = bridge;
 
         StatusText.Text = $"Fuente activa: {DescribeSource()}";
+        AutostartCheck.IsChecked = IsAutostart();
 
         Closed += (_, _) => { };
     }
@@ -68,6 +70,46 @@ public partial class SettingsWindow : Window
     private void RestoreTrackIRButton_Click(object sender, RoutedEventArgs e)
     {
         TrackIRStatusText.Text = TrackIRInstaller.RestorePrevious();
+    }
+
+    private const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
+    private const string RunValue = "SimtrackBridge";
+
+    private static bool IsAutostart()
+    {
+        try
+        {
+            using RegistryKey? key = Registry.CurrentUser.OpenSubKey(RunKey);
+            return key?.GetValue(RunValue) is string value && value.Length > 0;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    private void AutostartCheck_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            using RegistryKey key = Registry.CurrentUser.CreateSubKey(RunKey);
+
+            if (AutostartCheck.IsChecked == true)
+            {
+                string exe = Environment.ProcessPath ?? System.Reflection.Assembly.GetEntryAssembly()?.Location ?? string.Empty;
+                key.SetValue(RunValue, "\"" + exe + "\"");
+                AutostartNote.Text = "Se iniciara con Windows: " + exe;
+            }
+            else
+            {
+                key.DeleteValue(RunValue, false);
+                AutostartNote.Text = "Ya no se inicia con Windows.";
+            }
+        }
+        catch (Exception ex)
+        {
+            AutostartNote.Text = "No se pudo cambiar: " + ex.Message;
+        }
     }
 
     private void CloseButton_Click(object sender, RoutedEventArgs e)

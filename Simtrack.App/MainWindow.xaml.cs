@@ -1,5 +1,7 @@
 using System.Collections.ObjectModel;
 using System.Runtime.InteropServices;
+using Drawing = System.Drawing;
+using WinForms = System.Windows.Forms;
 using System.Windows;
 using System.Windows.Interop;
 using System.Windows.Media;
@@ -21,6 +23,7 @@ public partial class MainWindow : Window
     private const int MaxLogLines = 400;
     private const int RecenterHotkeyId = 0x534D;
     private HwndSource? _source;
+    private WinForms.NotifyIcon? _tray;
     private DateTime _lastShimCheck = DateTime.MinValue;
     private string _shimState = "";
     private string _shimDetail = "";
@@ -33,6 +36,9 @@ public partial class MainWindow : Window
 
         _bridge.LogReceived += OnBridgeLog;
         _bridge.CommandReceived += OnBridgeCommand;
+
+        InitTray();
+        StateChanged += OnWindowStateChanged;
 
         _uiTimer.Interval = TimeSpan.FromMilliseconds(120);
         _uiTimer.Tick += (_, _) => RefreshUi();
@@ -64,8 +70,61 @@ public partial class MainWindow : Window
                 _source = null;
             }
 
+            _tray?.Dispose();
+            _tray = null;
+
             _bridge.Dispose();
         };
+    }
+
+    /// <summary>Icono en la bandeja: abrir, recentrar o salir sin ventana.</summary>
+    private void InitTray()
+    {
+        try
+        {
+            var menu = new WinForms.ContextMenuStrip();
+
+            var open = new WinForms.ToolStripMenuItem("Abrir Simtrack");
+            open.Click += (_, _) => RestoreWindow();
+
+            var recenter = new WinForms.ToolStripMenuItem("Recentrar (F12)");
+            recenter.Click += (_, _) => _bridge.Recenter("Bandeja");
+
+            var exit = new WinForms.ToolStripMenuItem("Salir");
+            exit.Click += (_, _) => Close();
+
+            menu.Items.Add(open);
+            menu.Items.Add(recenter);
+            menu.Items.Add(new WinForms.ToolStripSeparator());
+            menu.Items.Add(exit);
+
+            _tray = new WinForms.NotifyIcon
+            {
+                Icon = Drawing.SystemIcons.Application,
+                Text = "Simtrack Bridge",
+                Visible = true,
+                ContextMenuStrip = menu
+            };
+
+            _tray.DoubleClick += (_, _) => RestoreWindow();
+        }
+        catch
+        {
+        }
+    }
+
+    private void RestoreWindow()
+    {
+        Show();
+        WindowState = WindowState.Normal;
+        Activate();
+    }
+
+    private void OnWindowStateChanged(object? sender, EventArgs e)
+    {
+        // Minimizar = a la bandeja (si hay icono).
+        if (WindowState == WindowState.Minimized && _tray is not null)
+            Hide();
     }
 
     private void OnLoaded(object sender, RoutedEventArgs e)

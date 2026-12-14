@@ -642,7 +642,7 @@ public sealed class BridgeService : IDisposable
 
                 PoseSample pose = source == "OpenTrack" ? externalPose : kinectPose;
 
-                _writer.Write(pose);
+                _writer.Write(pose, ActiveFusion.RawPose);
 
                 // Latencia de punta a punta: captura del frame -> memoria de FreeTrack.
                 if (pose.CaptureAt is DateTime capturaPose)

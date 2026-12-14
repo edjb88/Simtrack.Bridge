@@ -112,6 +112,12 @@
                            FontSize="12"
                            Foreground="#91A0B5"
                            TextWrapping="Wrap"/>
+
+                <Border Height="1" Background="#2A3547" Margin="0,22,0,20"/>
+
+                <TextBlock Text="INICIO" FontSize="13" FontWeight="Bold" Foreground="#91A0B5"/>
+                <CheckBox x:Name="AutostartCheck" Content="Iniciar con Windows" Margin="0,10,0,0" Click="AutostartCheck_Click"/>
+                <TextBlock x:Name="AutostartNote" Margin="0,8,0,0" FontSize="12" Foreground="#91A0B5" TextWrapping="Wrap"/>
             </StackPanel>
         </Border>
 

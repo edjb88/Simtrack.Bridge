@@ -278,6 +278,20 @@ powershell -ExecutionPolicy Bypass -File .\tools\Build-Kinect.ps1
 El puente NPClient (DLL de 64 y 32 bits) se compila con MSYS2: ver
 `tools\NPClientShim\build.sh`; las DLL ya compiladas van en `Simtrack.App\TrackIR`.
 
+
+## Bandeja, inicio con Windows y privacidad
+
+- Minimizar la ventana la manda a la **bandeja** (icono con Abrir / Recentrar /
+  Salir); doble clic la restaura.
+- En AJUSTES se puede marcar **Iniciar con Windows** (clave `Run` del usuario).
+- La salida FreeTrack incluye ahora la pose cruda en su sección "raw" (los
+  juegos que la ignoran no cambian nada).
+- **Privacidad:** todo es local. No se envía nada por red salvo la pose interna
+  del host a 127.0.0.1 y el tracker externo opcional. Los únicos datos en disco
+  son `simtrack.settings.json`, `poses.csv` (si LogCsv), `kinect.log`,
+  `latency.log`, `kinect_angle.txt` y los perfiles en `%LocalAppData%\Simtrack`.
+  La vista de cámara solo se muestra si pulsas VER CÁMARA.
+
 ## Licencia
 
 MIT; ver `LICENSE` (incluye la lista de terceros: OpenCvSharp/OpenCV, YuNet, LBF,

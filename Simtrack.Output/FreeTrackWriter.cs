@@ -79,16 +79,22 @@ public sealed class FreeTrackWriter : IDisposable
 
     public void Write(PoseSample pose)
     {
+        Write(pose, null);
+    }
+
+    /// <summary>Escribe la pose suavizada y, aparte, la cruda sin suavizar.</summary>
+    public void Write(PoseSample pose, PoseSample? raw)
+    {
         lock (_gate)
         {
             if (_view is null)
                 return;
 
-            WriteCore(pose);
+            WriteCore(pose, raw);
         }
     }
 
-    private void WriteCore(PoseSample pose)
+    private void WriteCore(PoseSample pose, PoseSample? raw = null)
     {
         MemoryMappedViewAccessor view = _view!;
 
@@ -112,13 +118,14 @@ public sealed class FreeTrackWriter : IDisposable
         WriteSingle(buffer, 28, y);
         WriteSingle(buffer, 32, z);
 
-        // Pose "raw" (sin suavizar): mismos valores, la mayoría de juegos la ignora.
-        WriteSingle(buffer, 36, yaw);
-        WriteSingle(buffer, 40, pitch);
-        WriteSingle(buffer, 44, roll);
-        WriteSingle(buffer, 48, x);
-        WriteSingle(buffer, 52, y);
-        WriteSingle(buffer, 56, z);
+        // Pose "raw" (sin suavizar): la mayoría de juegos la ignora.
+        PoseSample r = raw ?? pose;
+        WriteSingle(buffer, 36, ClampAngle(r.Yaw));
+        WriteSingle(buffer, 40, ClampAngle(r.Pitch));
+        WriteSingle(buffer, 44, ClampAngle(r.Roll));
+        WriteSingle(buffer, 48, ClampPosition(r.X));
+        WriteSingle(buffer, 52, ClampPosition(r.Y));
+        WriteSingle(buffer, 56, ClampPosition(r.Z));
 
         // A partir de aquí: puntos IR (60..92), GameID, tabla y GameID2 (92..108).
         // Se quedan a cero; no hace falta reescribirlos en cada iteración.
