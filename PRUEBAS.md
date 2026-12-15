@@ -661,12 +661,12 @@ salida de produccion use yaw 2D (seccion 16). Roll es el eje mas preciso (2,4).
 
 **Corrida completa UPNA (120 videos, 36.000 frames, 14-12-2026).** Ejecucion del
 banco entero (`--dataset upna <raiz>` sin `--sequences`): 120/120 secuencias,
-36.000 frames intentados, **35.998 detectados (100,0 %)**, solo 2 frames perdidos.
+36.000 frames intentados, **35.998 detectados (99,99 %)**, solo 2 frames perdidos.
 Cifra representativa del banco completo (grados):
 
 | Eje | MAE | Sesgo | RMSE |
 | --- | --- | --- | --- |
-| yaw 2D (salida) | 3,31 | -1,32 | 4,81 |
+| yaw 2D (salida) | 3,31 | -1,31 | 4,81 |
 | pitch (salida) | 4,86 | -1,75 | 6,31 |
 | roll (salida) | 2,00 | +0,81 | 3,24 |
 | yaw PnP (diagnostico) | 15,82 | -4,16 | 17,88 |

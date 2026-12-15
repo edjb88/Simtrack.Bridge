@@ -1,0 +1,5 @@
+eje;mae_grados;sesgo_grados;rmse_grados;frames
+yaw_2d;3.31;-1.31;4.81;35998
+pitch;4.86;-1.75;6.31;35998
+roll;2.00;0.81;3.24;35998
+yaw_pnp;15.82;-4.16;17.88;35998
