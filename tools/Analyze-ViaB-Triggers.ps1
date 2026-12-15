@@ -6,14 +6,19 @@
 #   - salidas simuladas por segmento de la sesion de saturacion
 #   - salto maximo entre frames consecutivos de la sesion (criterio de continuidad)
 #
-# Criterios de aceptacion (escritos ANTES de medir; ver PRUEBAS.md seccion 22):
+# Criterios de aceptacion (escritos ANTES de medir; formalizados en PRUEBAS.md
+# seccion 27; resultados de la primera pasada ahi mismos):
 #   C1 centro  (|binGT| <= 15):       MAE hibrido <= MAE 2D + 0.10
 #   C2 medio   (20 <= |binGT| <= 25): MAE hibrido <= MAE 2D + 0.50
 #   C3 extremo (|binGT| >= 30):       MAE hibrido <= 10.0 Y <= MAE 2D - 8.0
+#                                     (MAL CALIBRADO en el bin -30: alli el MAE de
+#                                     2D es ~10, asi que «2D - 8» es irreal; ver §27)
 #   C4 global:                        MAE hibrido <= MAE 2D + 0.10
 #   C5 sesion QUIETO:                 |media salida| <= 5 grados
 #   C6 sesion EXTNEG 43-49s:          media salida <= -30 grados (magnitud >= 30)
 #   C7 salto:  max|delta salida| entre frames consecutivos <= max|delta yaw2d| + 2
+# Caveat (§22/§27): la sesion de saturacion NO es referencia (PnP inestable), asi
+# que C5-C7 sobre ella son indicativos; el criterio definitivo es la seccion 23.
 #
 # Uso: powershell.exe -NoProfile -ExecutionPolicy Bypass -File tools/Analyze-ViaB-Triggers.ps1
 

@@ -1284,3 +1284,42 @@ OK, incluidos los nuevos del roundtrip `.skrec`. Pendiente: grabar la luz mala c
 guion nuevo y evaluar el criterio §23; despues Via B (hibrido 2D/PnP) sobre luz buena
 y luz mala. El yaw seguira sin resolverse hasta la prueba del espejo en Assetto Corsa
 con yaw maximo sostenido anotado en PRUEBAS.
+
+## 27. Via B: validacion offline del hibrido 2D/PnP (datos pregrabados)
+
+**Diseno (§19-§20).** Hibrido: por debajo del corte, yaw 2D; por encima, PnP
+corregido (recalibrado con nudos con signo contra UPNA), mezclado con smoothstep.
+Nunca PnP crudo (§19). Herramientas: `tools/Analyze-ViaB.ps1` y
+`tools/Analyze-ViaB-Triggers.ps1` (8 variantes: disparo Mag/Dis × cortes). Los
+criterios de aceptacion C1-C7 se escribieron antes de medir (van en la cabecera de
+`Analyze-ViaB-Triggers.ps1`).
+
+**Datos y caveat.** Bines UPNA (`multi_eval_upna_full.csv`, ~48k frames, 14 nudos)
+y la sesion antigua `docs/mediciones/saturacion_yaw_serie.csv`. Segun §22 la sesion
+antigua NO es referencia (PnP inestable: +28,7° en QUIETO frontal), asi que sus
+resultados por segmento (C5-C7) son solo indicativos; el criterio definitivo son las
+grabaciones de la seccion 23.
+
+**Resultado UPNA (C1-C4).** El hibrido reduce el MAE en los bines extremos: -35°
+pasa de 22,7 (2D) a 4,9-8,2 en las variantes que sostienen C6; +30° de 22,1 a
+8,0-10,2. El MAE global (C4) no se degrada (3,17-3,33 vs 3,26 del 2D puro). C1
+(centro) y C2 (medio 20-25°) las pasa Dis 20/35. C3 (extremo >=30°) la falla todas
+las variantes por el termino «<= 2D - 8°» en el bin -30, donde el MAE de 2D es solo
+10,0: el criterio esta mal calibrado para ese bin y hay que reescribirlo antes de
+medir sobre la seccion 23.
+
+**Resultado sesion (C5-C7).** C5 (|media| QUIETO <=5°) la pasan todas salvo Dis 8/18
+(6,6°). C6 (EXTNEG 43-49 s media <=-30°) la pasan Dis 12/25 (-31,4), 10/22 (-32,1) y
+8/18 (-32,6). C7 (salto maximo entre frames consecutivos <= 2D puro +2°, o sea
+<=16,4°) la fallan todas (41,5-48,6°): el disparo se conmuta cuando el PnP corregido
+vaivia. Dada la inestabilidad de PnP de la sesion antigua (§22), estos saltos estan
+probablemente exaggerados por datos no-referencia y han de re-medicirse sobre las
+grabaciones de la seccion 23 antes de sacar conclusion.
+
+**Conclusion.** El hibrido mejora el yaw extremo a coste global ~0. Los problemas
+visibles (C7 continuidad, C3 calibracion) son en parte artefacto de datos no-
+referencia y de un criterio mal calibrado, no necesariamente del diseno. Segun
+§26.5 la forma final de la Via B se mide sobre luz buena + luz mala (seccion 23) y se
+resuelve con la prueba del espejo en Assetto Corsa; implementar en el host antes de
+tener datos limpios es prematuro. **No se ha tocado codigo del host en esta seccion**;
+las herramientas offline quedan como arnes de validacion.
