@@ -1,8 +1,29 @@
-# Simtrack Bridge 1.3.1
+# Simtrack Bridge 1.3.2
 
-Instalador: **`SimtrackBridge-1.3.1-Setup.exe`** (Windows x64, un solo `.exe`).
+Instalador: **`SimtrackBridge-1.3.2-Setup.exe`** (Windows x64, un solo `.exe`).
 El SHA256 está en **`SHA256SUMS.txt`**, adjunto a la release, y en las notas de la
 propia release.
+
+## Corrección de la 1.3.2: YuNet corrupto en la 1.3.1
+
+La **1.3.1 se publicó con el modelo YuNet corrupto**: en vez del modelo real
+(232 589 bytes, sha256 `8f2383e4…fa4`) el instalador llevaba un puntero de Git LFS
+de **131 bytes**, así que la detección de cara por red neuronal (YuNet) no
+funcionaba y el host caía a Haar. **La 1.3.2 corrige esto**; el resto de las
+funciones son idénticas a la 1.3.1.
+
+- **Causa**: `tools/Get-Deps.ps1` bajaba YuNet desde `raw.githubusercontent.com`,
+  que para los ficheros publicados con Git LFS en opencv_zoo sirve el puntero de
+  131 bytes en vez del blob; la verificación se limitaba a comprobar que el
+  fichero existía.
+- **Arreglo** (en master desde la PR #25): `Get-Deps.ps1` descarga YuNet desde
+  `media.githubusercontent.com` (que sí sirve el blob LFS), exige un tamaño
+  mínimo de 200 000 bytes y verifica el **sha256** tanto de ficheros ya existentes
+  como de descargas nuevas; si algo no cuadra, falla en voz alta y no genera
+  instalador.
+
+Si tenías la 1.3.1 instalada, **reinstala con este instalador**: es el mismo
+programa, pero con el modelo de detección correcto.
 
 ## Requisitos
 
