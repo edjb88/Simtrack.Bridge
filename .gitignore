@@ -13,6 +13,11 @@ biwi/
 biwi_eval*.csv
 multi_eval*.csv
 
+# Grabaciones de sesion crudas (FakeNect, formato SKREC01): datos locales,
+# muy grandes (~2,7 GB/min a 30 fps con RGB+profundidad); nunca al repo ni
+# al instalador.
+*.skrec
+
 # IDE
 *.user
 *.suo

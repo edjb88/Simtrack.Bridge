@@ -161,7 +161,12 @@ namespace Simtrack.Kinect
         private static bool _previewEnabled;
         private static bool _forceIrVideo;
         private static string _previewInfo = string.Empty;
-        private static FreenectHost _freenect;
+        private static IKinectSource _freenect;
+        private static string _recordPath;
+        private static string _replayPath;
+        private static SessionRecorder _recorder;
+        private static SessionReplayer _replayer;
+        private static long _lastRecordedDepthFrame = -1;
         private static string _previewSnapshotPath;
         private static System.Net.Sockets.TcpListener _previewListener;
         private static byte[] _previewJpeg;
@@ -393,7 +398,19 @@ namespace Simtrack.Kinect
                             _focalPx = f;
                     }
 
+                    if (arg.StartsWith("--record="))
+                        _recordPath = arg.Substring("--record=".Length);
+
+                    if (arg.StartsWith("--replay="))
+                        _replayPath = arg.Substring("--replay=".Length);
+
                 }
+            }
+
+            if (_recordPath != null && _replayPath != null)
+            {
+                Console.WriteLine("--record y --replay son incompatibles: elige grabar o reproducir.");
+                return 2;
             }
 
             if (_logPath != null)
@@ -841,6 +858,12 @@ namespace Simtrack.Kinect
         {
             try
             {
+                if (_recorder != null)
+                {
+                    _recorder.Dispose();
+                    _recorder = null;
+                }
+
                 if (_freenect != null)
                 {
                     _freenect.Dispose();
@@ -1046,16 +1069,56 @@ namespace Simtrack.Kinect
             if (System.IO.File.Exists(yunetModel))
                 pose.EnableYuNet(yunetModel);
 
-            var freenect = new FreenectHost();
+            IKinectSource freenect;
 
-            try
+            if (_replayPath != null)
             {
-                freenect.Open();
+                // Reproduccion sin sensor (FakeNect): los frames salen de la
+                // grabacion con el mismo orden y ritmo que en la sesion viva.
+                try
+                {
+                    var replayer = new SessionReplayer(_replayPath);
+                    _replayer = replayer;
+                    freenect = replayer;
+                }
+                catch (Exception ex)
+                {
+                    Console.WriteLine("Replay no disponible: " + ex.Message);
+                    return 6;
+                }
+
+                Console.WriteLine("Reproduciendo grabacion: " + _replayPath + " (sin sensor Kinect).");
             }
-            catch (Exception ex)
+            else
             {
-                Console.WriteLine("Freenect no disponible: " + ex.Message);
-                return 6;
+                var live = new FreenectHost();
+
+                try
+                {
+                    live.Open();
+                }
+                catch (Exception ex)
+                {
+                    Console.WriteLine("Freenect no disponible: " + ex.Message);
+                    return 6;
+                }
+
+                if (_recordPath != null)
+                {
+                    try
+                    {
+                        _recorder = new SessionRecorder(_recordPath, live.VideoWidth, live.VideoHeight,
+                            FreenectHost.DepthEnabled, live.GetTilt());
+                        Console.WriteLine("Grabando sesion cruda: " + _recordPath);
+                    }
+                    catch (Exception ex)
+                    {
+                        Console.WriteLine("Grabacion no disponible: " + ex.Message);
+                        _recorder = null;
+                    }
+                }
+
+                freenect = live;
             }
 
             _freenect = freenect;
@@ -1179,6 +1242,13 @@ namespace Simtrack.Kinect
 
                 if (!freenect.TryGetFrames(out video, out isIr, out depth))
                 {
+                    if (_replayer != null && _replayer.Eof)
+                    {
+                        Console.WriteLine("Replay: fin de la grabacion (" + _replayer.VideoFrameCount +
+                            " frames de video, " + _replayer.DepthFrames + " de profundidad).");
+                        break;
+                    }
+
                     System.Threading.Thread.Sleep(3);
                     continue;
                 }
@@ -1199,6 +1269,23 @@ namespace Simtrack.Kinect
                 }
 
                 lastVideoFrame = videoFrame;
+
+                if (_recorder != null)
+                {
+                    // Se graba exactamente lo que consume el bucle: el frame de
+                    // video nuevo y el frame de profundidad vigente (solo si ha
+                    // cambiado desde la ultima grabacion). El recorder copia los
+                    // buffers antes de escribir en disco.
+                    long depthFrame = freenect.DepthFrames;
+
+                    if (depth != null && depthFrame != _lastRecordedDepthFrame)
+                    {
+                        _recorder.AddDepth(depth);
+                        _lastRecordedDepthFrame = depthFrame;
+                    }
+
+                    _recorder.AddVideo(isIr, video);
+                }
 
                 _captureTicks = DateTime.UtcNow.Ticks;
 
@@ -1813,6 +1900,12 @@ namespace Simtrack.Kinect
             }
             catch
             {
+            }
+
+            if (_recorder != null)
+            {
+                try { _recorder.Dispose(); } catch { }
+                _recorder = null;
             }
 
             if (_rawLog != null)

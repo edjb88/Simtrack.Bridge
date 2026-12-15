@@ -889,3 +889,75 @@ PnP crudo nunca es la salida.
 multi_eval_upna_full.csv -RawLog docs\mediciones\saturacion_yaw_raw.csv
 -LandmarkLog docs\mediciones\saturacion_yaw_landmarks.csv` (el CSV de UPNA se
 regenera como en §18; los CSVs de la sesion estan commiteados en docs/mediciones).
+
+## 21. FakeNect: sesiones reproducibles (grabar + reproducir sin sensor)
+
+**Objetivo.** Grabar sesiones crudas del Kinect (video RGB o IR + profundidad en
+mm) y reproducirlas en un host sin sensor, para que las vias B y C (y cualquier
+comparacion futura) se ejecuten sobre el mismo input. Las grabaciones son datos
+locales: las ignora git (`*.skrec`) y el instalador usa lista blanca explicita
+(`$hostFiles` en tools\Build-Installer.ps1), asi que nunca entran ahi.
+
+**Formato (SKREC01).** Binario little-endian, sin compresion:
+
+- Cabecera (28 bytes): magico `SKREC01\0` (8), int32 ancho, int32 alto, int32
+  profundidad activada (1/0), double angulo del motor (grados) al grabar.
+- Evento (repetido): int32 dtMs (ms desde el evento anterior), int32 tipo
+  (0 = video RGB BGR 640×480×3; 1 = video IR 640×480×2, 10 bits empaquetados;
+  2 = profundidad 640×480 shorts en mm), int32 longitud del payload, payload.
+
+El recorder copia el buffer del sensor antes de escribir (bit-exacto; el doble
+buffer se sobrescribe al llegar el frame siguiente) y hace flush por evento. El
+replayer entrega en el mismo orden y con el mismo ritmo (dt), aplica las mismas
+reglas de frescura que el sensor (500 ms) y al agotar el fichero marca Eof y el
+bucle del host termina solo. `GetTilt` devuelve el angulo grabado; `SetTilt` y
+`SetIrMode` son no-op (el modo de video lo marca cada frame grabado).
+
+**Tamano (640×480, 30 fps).** Cabecera 28 B; cada evento suma 12 B sobre su
+payload: RGB 921.600 B, IR 614.400 B, profundidad 614.400 B.
+
+- RGB + profundidad: ~46,1 MB/s ≈ 2,77 GB/min; 60 s ≈ 2,76 GB.
+- Solo RGB: ~27,6 MB/s ≈ 1,66 GB/min.
+- IR + profundidad: ~36,9 MB/s ≈ 2,21 GB/min.
+
+Requisito de disco: ~50 MB/s de escritura sostenida. Si el disco no llega, el
+bucle se atrasa y la grabacion refleja los saltos reales (dt lo documenta).
+
+**Uso.**
+
+- Grabar (con sensor): `Simtrack.KinectHost.exe --record=sesion.skrec
+  [--rawlog=... --landmarklog=...]`.
+- Reproducir (sin sensor): `Simtrack.KinectHost.exe --replay=sesion.skrec
+  --rawlog=... --landmarklog=...`.
+- `--record` y `--replay` son incompatibles (salida 2). `--dump-frames`,
+  `--preview` y los logs funcionan igual sobre un replay (los frames que ven son
+  los grabados).
+
+**Criterios de aceptacion (escritos antes de medir).**
+
+1. Determinismo: dos replays del mismo .skrec → landmarklog identico desde la
+   columna 2 (la 1 es marca de tiempo) y tasa de deteccion identica; rawlog con
+   diferencia <= 0,05°.
+2. Fidelidad: sesion grabada con luz estable (sin conmutacion RGB↔IR) → el
+   landmarklog del replay coincide bit-exacto con el del live desde la columna 2
+   (los landmarks salen de LBF sobre frames bit-exactos y son stateless por
+   frame), tasa de deteccion identica y rawlog <= 0,05° (los filtros temporales
+   —One Euro, ruido de profundidad— dependen del dt, que el Sleep de Windows
+   desvia unos ms). Caveat: las sesiones con conmutacion RGB↔IR pueden divergir
+   en el momento de la conmutacion (usa DateTime.UtcNow, no se puede grabar).
+3. El replay funciona con el Kinect desenchufado (no requiere sensor).
+4. Tamano medido en la primera sesion real, para confirmar los MB/s de arriba.
+
+**Verificado (sintetico, sin sensor).** Compilacion OK con tools\Build-Kinect.ps1
+(csc de .NET Framework, C# 5). Grabacion sintetica de 60 frames RGB+profundidad
+(92.161.468 bytes = 28 + 60×(12+921.600) + 60×(12+614.400), exacto): replay con
+salida 0, 60/60 frames de video y 60 de profundidad entregados, terminacion por
+EOF, 3,8 s de duracion. Validaciones: `--record` + `--replay` juntos → salida 2;
+fichero inexistente → "Replay no disponible" + salida 6. Pendiente: criterios 1-2
+con sesion real (Eduard, gafas+barba) y 4.
+
+**Implementacion.** `Simtrack.Kinect\SessionRecording.cs` (interfaz
+`IKinectSource`, `SessionRecorder`, `SessionReplayer`); `FreenectHost` pasa a
+implementar `IKinectSource` (sin cambios en el); en `KinectHost.cs` la grabacion
+se engancha despues del dedup de frame (se graba exactamente lo que consume el
+bucle: video nuevo + profundidad vigente solo si ha cambiado).

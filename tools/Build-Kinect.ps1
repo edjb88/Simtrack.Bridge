@@ -20,6 +20,7 @@ $outDir = Join-Path $root 'Simtrack.Kinect\bin'
 $source = Join-Path $root 'Simtrack.Kinect\KinectHost.cs'
 $rgbSource = Join-Path $root 'Simtrack.Kinect\RgbHeadPose.cs'
 $freenectSource = Join-Path $root 'Simtrack.Kinect\FreenectHost.cs'
+$sessionSource = Join-Path $root 'Simtrack.Kinect\SessionRecording.cs'
 $rotationSource = Join-Path $root 'Simtrack.Kinect\RotationFilter.cs'
 $markerSource = Join-Path $root 'Simtrack.Kinect\IrMarkerDetector.cs'
 $deps = Join-Path $root 'Simtrack.Kinect\deps'
@@ -61,6 +62,7 @@ Write-Host 'Compilando KinectHost (libfreenect + YuNet/LBF)' -ForegroundColor Cy
     $source `
     $rgbSource `
     $freenectSource `
+    $sessionSource `
     $rotationSource `
     $markerSource
 
