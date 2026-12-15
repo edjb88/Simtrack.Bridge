@@ -104,6 +104,7 @@ Con **LogCsv** activo, 15 s por condición, y `tools/Analyze-Poses.ps1`:
 | Gafas | | | | | | |
 | Gafas + reflejo | | | | | | |
 | Barba | | | | | | |
+| Gafas + Barba | 75,6 | 0,185 | 1,44 | 2,21 | 1,38 | Sesion 15-12-2026, tramo quieto de 7 s (no 15); saturacion de yaw en extremos, ver seccion 19 |
 | Gorra | | | | | | |
 | Contraluz (ventana detrás) | | | | | | |
 | Luz baja (modo IR) | | | | | | |
@@ -699,3 +700,65 @@ git, queda local).
 - **Biwi** (legacy): enlace de descarga muerto (seccion 0); el email al autor
   (Fanelli) esta en pausa, sin respuesta.
 - **AFLW2000-3D, ICT-3DHP, SASE**: descartados por descargas muertas.
+
+## 19. Saturacion del yaw en extremos (sesion gafas + barba, 15-12-2026)
+
+**Sintoma reportado.** Rango de giro lateral muy corto: al girar sobre el eje del
+cuello la malla "se queda mirando al centro, como si estirase de vuelta". Subir
+GainYaw no lo arregla. Hipotesis a validar: saturacion del estimador 2D (la
+formula de yaw), no de ganancia.
+
+**Protocolo.** Sesion real con gafas + barba, 60 s a ~24 fps (1442 frames de
+rawlog): 7 s quieto al inicio + giros a tope a ambos lados con sostenimiento de
+varios segundos en el extremo (forzando ahi mas giro del habitual). Host de
+master 3456372 con `--rawlog` + `--landmarklog`; analisis con
+`tools/Analyze-Saturacion.ps1` (parseo invariante, cruce rawlog/landmarklog por
+ventana temporal: el campo `ms` de ambos logs esta en la misma escala).
+
+**Resultado: saturacion confirmada** (el extremo real se toma del yaw PnP, que
+no tiene GT en una sesion propia, pero si sigue el giro):
+
+| | yaw 2D (salida) | yaw PnP (diagnostico) |
+| --- | --- | --- |
+| Maximo alcanzado | 18,2° | 53,1° |
+| Media en el sostenimiento del extremo (36 frames) | 5,8° | 47,9° |
+
+Con la cabeza sostenida a ~45-48° la formula 2D marca ~6°: el hueco es de ~42°.
+El yaw 2D no satura en plano (aun varía 6→18° en toda la sesion) pero esta muy
+comprimido; GainYaw solo escala la señal colapsada, de ahi que no arregle el
+sintoma. En los 60 s el 2D nunca pasa de ±10° sostenidos.
+
+**Causa (medida en UPNA, seccion 18).** Con los mismos landmarks el PnP sigue el
+extremo (error medio 5-9° con GT > 30°) mientras la formula 2D colapsa: NO son
+los landmarks, es la normalizacion nariz/ancho-de-ojos + `asin` de
+`TryEstimateYuNet`, que se rompe con el escorzo de perfil. Bines de UPNA
+(|GT| → media 2D): 20-30° → 17,0; 30-40° → 10,0; 40-50° → 3,3. Ojo: a >40° el
+2D no solo comprime, **colapsa** (no monotono), asi que una curva de compensacion
+2D→real tiene techo.
+
+**Efecto de gafas + barba en esta sesion.** Deteccion 80,4 % global (1442/1802
+frames con cara) y 75,6 % en el tramo quieto, frente al 99,99 % de UPNA sin
+gafas. La calidad (error de reproyeccion PnP) media 0,185 en reposo y cae a
+0,05-0,22 en los extremos: esta baja en todo momento, asi que un "gate de
+calidad que congee el ultimo yaw bueno" no discriminaria y queda descartado. El
+PnP, ademas, vailea ±20-35° en frontal (cara simetrica, seccion 16), asi que
+tampoco es sustituto directo del yaw 2D.
+
+**Fila de condiciones (§2).** Tomada del tramo quieto de 7 s (no llega a los
+15 s del protocolo): deteccion 75,6 %, calidad media 0,185, sd yaw 1,44 /
+pitch 2,21 / roll 1,38. En reposo el yaw 2D es estable; lo que falla es el
+extremo.
+
+**Datos.** `docs/mediciones/saturacion_yaw_raw.csv` (rawlog de 18 columnas,
+1442 filas), `saturacion_yaw_serie.csv` (serie analizada de 7 columnas:
+`ms;yaw2d;yawpnp;pitch;roll;calidad;reprojerr`) y
+`saturacion_yaw_landmarks.csv` (landmarks LBF por frame, 1802 filas).
+
+**Pendiente.** Decision de via de arreglo, sin criterio de aceptacion todavía:
+(a) curva de compensacion medida sobre la 2D como preset opcional (techo en
+extremos por el colapso no monotono); (b) hibrido 2D-bajo / PnP-alto con punto
+de corte ~25-30° (riesgo del vaiven de PnP en bajo angulo); o (c) evaluator
+alternativo de landmarks (OpenSeeFace, 66 pts), que ademas atacaria la caida de
+deteccion del 99,99 % al 75-80 % con gafas + barba. Tras el arreglo, verificacion
+en Assetto Corsa evo mirando espejos a ambos lados y anotacion del yaw maximo
+sostenido; sin esa prueba no se declara resuelto.
