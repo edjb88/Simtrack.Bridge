@@ -4,11 +4,13 @@
 > [CAMBIOS.md](CAMBIOS.md). Mediciones, tablas de pruebas y método de medida:
 > [PRUEBAS.md](PRUEBAS.md).
 >
-> **Novedades de la 1.3.1** (asistente de primer arranque, presets, telemetría,
-> filtro en cuaterniones, calibración automática, aviso de distancia, salida UDP,
-> robustez de sesión larga): [RELEASE_NOTES.md](RELEASE_NOTES.md).
+> **Importante**: la **1.3.1 se publicó con el modelo YuNet corrupto** (la
+> detección por red neuronal no funcionaba); la **1.3.2 lo corrige**. Detalle y
+> resto de novedades (asistente de primer arranque, presets, telemetría, filtro en
+> cuaterniones, calibración automática, salida UDP, sesión larga):
+> [RELEASE_NOTES.md](RELEASE_NOTES.md).
 
-## Estado actual (1.3.1)
+## Estado actual (1.3.2)
 
 - **Captura por libfreenect** (driver libusbK en la cámara): RGB e infrarrojos
   conmutables + profundidad en mm, todo a la vez por el mismo USB.
@@ -25,7 +27,7 @@
 - **Suavizado**: One Euro en el host; en la app suavizado, curvas, zona muerta,
   predicción, perfiles y hotkey F12. Cada pose lleva calidad y confianza por eje
   (paquete de 96 B).
-- **Instalador 1.3.1** (la versión sale del `.csproj` de la app) con
+- **Instalador 1.3.2** (la versión sale del `.csproj` de la app) con
   `freenect.dll`, `libusb-1.0.dll`, YuNet, OpenCV y modelos Haar/LBF.
 
 ## Capturas
@@ -72,7 +74,7 @@ Simtrack.App  --NPClient64.dll/NPClient.dll-->  juegos TrackIR
 powershell -ExecutionPolicy Bypass -File .\tools\Build-Installer.ps1
 ```
 
-Genera `dist\SimtrackBridge-1.3.1-Setup.exe`, un unico ejecutable que
+Genera `dist\SimtrackBridge-1.3.2-Setup.exe`, un unico ejecutable que
 incluye **todo**:
 
 - la app self-contained (no hace falta instalar .NET),
