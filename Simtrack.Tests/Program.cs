@@ -460,6 +460,25 @@ double Deg(double rad) => rad * 180.0 / Math.PI;
     Near("recenter total: Z a cero", f.CurrentPose.Z, 0, 0.01);
 }
 
+// Reset total: cada grabación de referencia parte de cero (PRUEBAS §25).
+{
+    PoseFusion f = Fusion();
+    for (int i = 0; i < 60; i++) f.ApplySourcePose(Pose(yawDeg: 20, x: 50, z: 150), TimeSpan.FromMilliseconds(16));
+    Check("reset: tiene muestras antes del reset", f.SampleCount == 60, $"n={f.SampleCount}");
+    Check("reset: pose fresca antes del reset", f.HasFreshPose);
+
+    f.Reset();
+    Check("reset: sin muestras después del reset", f.SampleCount == 0, $"n={f.SampleCount}");
+    Check("reset: sin pose fresca después del reset", !f.HasFreshPose);
+
+    // La primera muestra tras el reset vuelve a ser la referencia (centrada),
+    // aunque esté lejos de la baseline de la sesión anterior.
+    f.ApplySourcePose(Pose(yawDeg: 35, x: -40, z: 90), TimeSpan.FromMilliseconds(16));
+    Near("reset: yaw centrado en la nueva baseline", Deg(f.CurrentPose.Yaw), 0, 0.01);
+    Near("reset: X centrada en la nueva baseline", f.CurrentPose.X, 0, 0.01);
+    Near("reset: Z centrada en la nueva baseline", f.CurrentPose.Z, 0, 0.01);
+}
+
 // Detector de marcadores reflectantes en la imagen IR (4.6).
 {
     byte[] img = new byte[640 * 480];

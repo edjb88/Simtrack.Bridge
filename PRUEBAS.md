@@ -1102,3 +1102,60 @@ guion no son alcanzables; el 15° es inestable.
 grados en la confianza por eje qPitch/qRoll, 753fc19) no tenia seccion propia:
 afecta solo a la confianza por eje del paquete de pose, no al yaw emitido; las
 mediciones de §19-§20 no se ven afectadas.
+
+## 25. Reset total por grabacion y gates alcanzables (auditoria PR #36, 15-12-2026)
+
+Correcciones pedidas en la auditoria de la captura guiada ANTES de grabar la
+sesion de luz mala, mas la regla nueva de reset total. Todo en la app instalada
+(Program Files); el portable `_publish` no se usa.
+
+**Regla de reset total (nueva, decide Eduard).** Cada grabacion de referencia
+parte de cero: los .skrec guardan frames crudos y las poses se recalculan en
+replay, pero los ajustes persistidos, la baseline/recentrado, la focal y el
+estado de los filtros SI arrastran error entre sesiones. El resultado debe
+depender solo de esa grabacion. Implementado:
+
+- `PoseFusion.Reset()`: olvida suavizado, baseline, recentrado y velocidad; la
+  primera muestra posterior vuelve a capturar la baseline desde cruda (centrada).
+  Se invoca en `BridgeService.BeginReferenceRecording` (fusion de Kinect).
+  Tests nuevos en Simtrack.Tests (7 checks).
+- El puente se reinicia para grabar (proceso nuevo, filtros del host limpios) y
+  ahora se le fuerza `--auto-focal` en toda grabacion de referencia: la focal
+  persistida no interviene; se recalcula desde la profundidad de la sesion.
+- El recentrado nuevo al centro ya existia en la fase de preparacion
+  (`Recenter("Captura de referencia")` tras 3 s de senal).
+
+**Gates intermedios alcanzables.** El guion gateaba 35°/25°/15° absolutos
+(±6°) sobre el yaw fundido 2D, que colapsa sobre ~25-30° (§20, confirmado en
+§24: extremo sostenido maximo 22,8°). Ahora los intermedios se gatean por
+FRACCION del extremo que la propia senal alcanza en los pasos de giro maximo
+de la misma sesion (mediana de las muestras sostenidas, umbral 8°):
+
+- 75 % del extremo (≈ el objetivo fisico de 35°), 50 % (≈ 25°), 30 % (≈ 15°),
+  cada lado con su signo aprendido en los pasos 3-6.
+- Banda escalada: ±clamp(0,35·objetivo, 3°, 6°) — exige proporcionalmente en
+  los intermedios altos y no afloja de mas cerca del centro.
+- Si un giro maximo no produce mediana fiable (<=8°), se usa un extremo por
+  defecto de 20° (orden de magnitud de la senal en extremos reales, §24).
+
+Con esto los seis gates pasan a ser alcanzables por construccion (el objetivo y
+la senal del gate estan en la misma unidad) y el criterio 1 de §23 ("los 29
+pasos sin avisos") deja de nacer incumplido.
+
+**Consecuencia para las referencias.** La sesion de luz buena de §24 se grabo
+con el guion ANTIGUO (objetivos fijos). Su banco crudo sigue valido como
+entrada de desarrollo (los frames no dependen del guion), pero la luz mala se
+grabara con el guion nuevo; si luego se quiere simetria perfecta de guion, la
+luz buena se regraba. Decidido por Eduard al grabar.
+
+**Umbral de disco.** La grabacion ahora se bloquea por debajo de 12 GB libres
+(antes solo 4 GB): una sesion son ~10-15 GB y con 5 GB libres la sesion podia
+llenar el disco a mitad e invalidarse. El aviso naranja de <12 GB ya existia.
+
+**devtools.flag.** El codigo solo miraba `%LocalAppData%\Simtrack`; ahora
+tambien junto al ejecutable, alineado con lo documentado (junto a la app o en
+%LocalAppData%\Simtrack).
+
+**Pendiente tras esto.** Grabar la luz mala con el guion nuevo (reset total
+automatico al pulsar el boton) y volver a evaluar el criterio §23 sobre esa
+sesion.
