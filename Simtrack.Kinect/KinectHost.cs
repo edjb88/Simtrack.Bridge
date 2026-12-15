@@ -121,6 +121,9 @@ namespace Simtrack.Kinect
         private static long _logMaxBytes = 2 * 1024 * 1024;
         private static System.IO.StreamWriter _logWriter;
         private static DateTime _logLastCheck = DateTime.MinValue;
+        // Marca (throttle) del aviso "IR sin profundidad": la rama IR degrada la
+        // pose a TryEstimateGrayPlain y lo anuncia, sin crashear (bloqueos 33).
+        private static DateTime _irNoDepthLogAt = DateTime.MinValue;
         private static string _markerLogPath;
         private static System.IO.StreamWriter _markerLog;
         private static readonly IrMarker[] _markerBuffer = new IrMarker[8];
@@ -968,12 +971,19 @@ namespace Simtrack.Kinect
 
         private static int ApplyAngleDelta(int delta)
         {
-            int current = 0;
+            // Base: el ultimo angulo conocido. Si la lectura del motor falla
+            // (NaN), no se inventa un 0 que desplazaria el objetivo.
+            int current = _freenectAngle;
 
             try
             {
                 if (_freenect != null)
-                    current = (int)_freenect.GetTilt();
+                {
+                    double tiltNow = _freenect.GetTilt();
+
+                    if (!double.IsNaN(tiltNow))
+                        current = (int)Math.Round(tiltNow);
+                }
             }
             catch
             {
@@ -1107,9 +1117,20 @@ namespace Simtrack.Kinect
                 {
                     try
                     {
+                        // El tilt de la cabecera es el real del motor; si la
+                        // lectura falla se anota 0 (no basura) y se avisa.
+                        double headerTilt = live.GetTilt();
+
+                        if (double.IsNaN(headerTilt))
+                        {
+                            headerTilt = 0.0;
+                            Console.WriteLine("Grabacion: el motor no dio lectura de tilt; cabecera con 0 grados.");
+                        }
+
                         _recorder = new SessionRecorder(_recordPath, live.VideoWidth, live.VideoHeight,
-                            FreenectHost.DepthEnabled, live.GetTilt());
-                        Console.WriteLine("Grabando sesion cruda: " + _recordPath);
+                            FreenectHost.DepthEnabled, headerTilt);
+                        Console.WriteLine("Grabando sesion cruda: " + _recordPath + " (tilt cabecera " +
+                            headerTilt.ToString(System.Globalization.CultureInfo.InvariantCulture) + " grados).");
                     }
                     catch (Exception ex)
                     {
@@ -1125,17 +1146,22 @@ namespace Simtrack.Kinect
 
             try
             {
-                // Primero el angulo real del motor; si no se puede leer, el
-                // ultimo guardado en disco.
-                int current = (int)freenect.GetTilt();
+                // Primero el angulo real del motor; si no se puede leer (NaN o
+                // fuera de rango), el ultimo guardado en disco.
+                double tiltNow = freenect.GetTilt();
 
-                if (current >= -27 && current <= 27)
+                if (!double.IsNaN(tiltNow) && tiltNow >= -27 && tiltNow <= 27)
                 {
+                    int current = (int)Math.Round(tiltNow);
                     _freenectAngle = current;
                     Console.WriteLine("Motor: angulo real " + current + " grados (compensado en la pose).");
                 }
                 else
                 {
+                    Console.WriteLine("Motor: lectura de tilt no fiable (" +
+                        tiltNow.ToString(System.Globalization.CultureInfo.InvariantCulture) +
+                        "); uso el ultimo angulo guardado.");
+
                     string angleFile = AngleFilePath();
                     if (angleFile != null && File.Exists(angleFile))
                     {
@@ -1144,12 +1170,14 @@ namespace Simtrack.Kinect
                         {
                             freenect.SetTilt(saved);
                             _freenectAngle = saved;
+                            Console.WriteLine("Motor: angulo guardado " + saved + " grados (compensado en la pose).");
                         }
                     }
                 }
             }
-            catch
+            catch (Exception exTilt)
             {
+                Console.WriteLine("Motor: no se pudo leer el tilt (" + exTilt.Message + ").");
             }
 
             if (_forceIrVideo)
@@ -1431,27 +1459,45 @@ namespace Simtrack.Kinect
                     MaybeDumpFrame(gray, true, width, height);
 
                     // Conversion de mm al formato de 16 bits que usa FindHeadBox.
-                    for (var i = 0; i < 640 * 480; i++)
-                    {
-                        int mm = depth[i];
+                    // Sin profundidad (IR a oscuras con --no-depth, o replay sin
+                    // frames de profundidad) no hay conversion posible: la caja
+                    // de cabeza no existe, la pose degrada a TryEstimateGrayPlain
+                    // y se avisa (bloqueos 33: antes esto crasheaba con depth=null).
+                    bool depthAvailable = depth != null && depth.Length >= 640 * 480;
+                    bool depthOk = false;
+                    int headX = 0, headY = 0, headW = 0, headH = 0, headMm = 0;
 
-                        if (mm < 400 || mm > 4000)
+                    if (depthAvailable)
+                    {
+                        for (var i = 0; i < 640 * 480; i++)
                         {
-                            depthRaw[i * 2] = 0;
-                            depthRaw[i * 2 + 1] = 0;
+                            int mm = depth[i];
+
+                            if (mm < 400 || mm > 4000)
+                            {
+                                depthRaw[i * 2] = 0;
+                                depthRaw[i * 2 + 1] = 0;
+                            }
+                            else
+                            {
+                                int raw = mm << 3;
+                                depthRaw[i * 2] = (byte)(raw & 0xFF);
+                                depthRaw[i * 2 + 1] = (byte)((raw >> 8) & 0xFF);
+                            }
                         }
-                        else
+
+                        UpdateDepthNoise(depthRaw, depthMean, depthVar, depthValid, ref depthInit);
+
+                        depthOk = FindHeadBox(depthRaw, depthValid, out headX, out headY, out headW, out headH, out headMm);
+                    }
+                    else
+                    {
+                        if ((DateTime.UtcNow - _irNoDepthLogAt).TotalSeconds >= 10.0)
                         {
-                            int raw = mm << 3;
-                            depthRaw[i * 2] = (byte)(raw & 0xFF);
-                            depthRaw[i * 2 + 1] = (byte)((raw >> 8) & 0xFF);
+                            _irNoDepthLogAt = DateTime.UtcNow;
+                            Console.WriteLine("IR sin profundidad: sin caja de cabeza, pose degradada (TryEstimateGrayPlain).");
                         }
                     }
-
-                    UpdateDepthNoise(depthRaw, depthMean, depthVar, depthValid, ref depthInit);
-
-                    int headX, headY, headW, headH, headMm;
-                    bool depthOk = FindHeadBox(depthRaw, depthValid, out headX, out headY, out headW, out headH, out headMm);
 
                     try
                     {

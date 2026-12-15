@@ -571,5 +571,143 @@ double Deg(double rad) => rad * 180.0 / Math.PI;
         && Math.Abs(AxisConfidence.PitchFactor(30) - 0.6) < 1e-9);
 }
 
+// FakeNect roundtrip RGB→IR→RGB (bloqueos 32/34): el modo IR de libfreenect
+// es 640x488, no el 640x480 de la cabecera. El replay debe sobrevivir la
+// conmutación sin declarar la sesión dañada, entregar los frames bit-exactos
+// y conservar el tilt de la cabecera.
+{
+    string dir = Path.Combine(Path.GetTempPath(), "skrec_roundtrip_" + Guid.NewGuid().ToString("N"));
+    Directory.CreateDirectory(dir);
+    string path = Path.Combine(dir, "sesion.skrec");
+
+    const int W = 640, H = 480;
+    const int RgbBytes = W * H * 3;
+    const int IrBytes = 640 * 488 * 2;
+    const int DepthBytes = W * H * 2;
+
+    byte[] rgb = new byte[RgbBytes];
+    byte[] ir = new byte[IrBytes];
+    var depth = new short[W * H];
+    for (int i = 0; i < rgb.Length; i++) rgb[i] = (byte)(i & 0xFF);
+    for (int i = 0; i < ir.Length; i++) ir[i] = (byte)((i * 7) & 0xFF);
+    for (int i = 0; i < depth.Length; i++) depth[i] = (short)(1000 + i % 500);
+
+    // Grabación sintética: profundidad primero en cada iteración (como en la
+    // sesión viva con profundidad activa), conmutando RGB→IR→RGB→IR.
+    using (var rec = new SessionRecorder(path, W, H, true, -5.5))
+    {
+        rec.AddDepth(depth); rec.AddVideo(false, rgb);
+        rec.AddDepth(depth); rec.AddVideo(true, ir);
+        rec.AddDepth(depth); rec.AddVideo(false, rgb);
+        rec.AddDepth(depth); rec.AddVideo(true, ir);
+    }
+
+    long expectedBytes = 28 + 4 * (12 + DepthBytes) + 2 * (12 + RgbBytes) + 2 * (12 + IrBytes);
+    Check("skrec: tamaño exacto (cabecera+eventos)", new FileInfo(path).Length == expectedBytes,
+        $"esperado {expectedBytes}, obtenido {new FileInfo(path).Length}");
+
+    using (var rep = new SessionReplayer(path))
+    {
+        Near("skrec: tilt de cabecera conservado", rep.GetTilt(), -5.5);
+        Check("skrec: ancho de cabecera", rep.VideoWidth == W);
+
+        int rgbFrames = 0, irFrames = 0, depthDeliveries = 0;
+        bool contentOk = true;
+
+        // TryGetFrames devuelve false sin EOF cuando la profundidad que acompaña
+        // al video quedó "vieja" (>500 ms, la misma regla de frescura que usa el
+        // sensor vivo). Con discos lentos el dt grabado entre el evento de
+        // profundidad y el de video puede superar ese umbral y el frame se
+        // descarta, igual que en vivo. Por eso el bucle reintenta hasta EOF con
+        // plazo, en vez de cortar en el primer false.
+        var deadline = DateTime.UtcNow.AddSeconds(120);
+        while (!rep.Eof && DateTime.UtcNow < deadline)
+        {
+            byte[] video;
+            bool isIr;
+            short[] d;
+
+            if (!rep.TryGetFrames(out video, out isIr, out d))
+            {
+                if (!rep.Eof)
+                {
+                    Thread.Sleep(5);
+                    continue;
+                }
+
+                break;
+            }
+
+            // El replayer entrega el buffer completo de trabajo; el payload IR
+            // ocupa los primeros IrBytes y el host lo interpreta con
+            // VideoWidth/VideoHeight, ignorando el resto.
+            if (isIr)
+            {
+                irFrames++;
+                if (video.Length < IrBytes || !video.AsSpan(0, IrBytes).SequenceEqual(ir))
+                    contentOk = false;
+                if (rep.VideoHeight != 488)
+                    contentOk = false;
+            }
+            else
+            {
+                rgbFrames++;
+                if (video.Length != RgbBytes || !video.AsSpan(0, RgbBytes).SequenceEqual(rgb))
+                    contentOk = false;
+                if (rep.VideoHeight != 480)
+                    contentOk = false;
+            }
+
+            if (d != null) depthDeliveries++;
+        }
+
+        Check("skrec: EOF limpio al agotar", rep.Eof);
+        Check("skrec: conmutación RGB→IR→RGB sobrevive", rgbFrames >= 1 && irFrames >= 1,
+            $"rgb={rgbFrames}, ir={irFrames}");
+        Check("skrec: contenido bit-exacto y alto por frame", contentOk && rgbFrames + irFrames >= 2);
+        Check("skrec: profundidad entregada con el video", depthDeliveries >= 1, $"n={depthDeliveries}");
+    }
+
+    // Compatibilidad con los .skrec ya grabados (solo RGB+profundidad, sin
+    // eventos IR): el replay debe seguirlos sin cambios de comportamiento.
+    string oldPath = Path.Combine(dir, "viejo.skrec");
+    using (var rec = new SessionRecorder(oldPath, W, H, true, 0))
+    {
+        rec.AddDepth(depth); rec.AddVideo(false, rgb);
+        rec.AddDepth(depth); rec.AddVideo(false, rgb);
+    }
+
+    using (var rep = new SessionReplayer(oldPath))
+    {
+        int rgbFrames = 0;
+        var deadline = DateTime.UtcNow.AddSeconds(60);
+        while (!rep.Eof && DateTime.UtcNow < deadline)
+        {
+            byte[] video;
+            bool isIr;
+            short[] d;
+
+            if (!rep.TryGetFrames(out video, out isIr, out d))
+            {
+                if (!rep.Eof)
+                {
+                    Thread.Sleep(5);
+                    continue;
+                }
+
+                break;
+            }
+
+            if (!isIr && video.Length == RgbBytes)
+                rgbFrames++;
+        }
+
+        Check("skrec: formato antiguo (RGB+profundidad) compatible", rgbFrames >= 1 && rep.Eof,
+            $"rgb={rgbFrames}");
+    }
+
+    try { Directory.Delete(dir, true); } catch { }
+}
+
 Console.WriteLine(failures == 0 ? "\nTodos los tests OK." : $"\n{failures} test(s) fallando.");
 return failures == 0 ? 0 : 1;

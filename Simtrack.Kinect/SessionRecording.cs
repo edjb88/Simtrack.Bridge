@@ -43,7 +43,9 @@ namespace Simtrack.Kinect
     ///   Evento (repetido):
     ///     4   int32 dtMs: milisegundos desde el evento anterior
     ///     4   int32 tipo: 0 = video RGB (ancho*alto*3, BGR),
-    ///                     1 = video IR (ancho*alto*2, 10 bits empaquetados),
+    ///                     1 = video IR (640x488x2, 10 bits empaquetados: el
+    ///                         modo IR_10_BIT no es 640x480; el replay infiere
+    ///                         el alto del primer evento IR),
     ///                     2 = profundidad (ancho*alto*2 bytes, shorts en mm)
     ///     4   int32 longitud del payload en bytes
     ///     N   payload (copiado del buffer del sensor: bit-exacto)
@@ -183,6 +185,12 @@ namespace Simtrack.Kinect
         private byte[] _video;
         private short[] _depth;
         private bool _isIr;
+
+        // El modo IR_10_BIT de libfreenect es 640x488, no el 640x480 de la
+        // cabecera. El alto IR se infiere del primer evento IR y se valida
+        // contra el resto (bloqueos 34: antes todo IR fallaba la comprobacion
+        // de longitud y el replay declaraba danada una sesion valida).
+        private int _irHeight;
         private long _videoFrames;
         private long _depthFrames;
         private DateTime _lastVideoAt = DateTime.MinValue;
@@ -193,7 +201,11 @@ namespace Simtrack.Kinect
 
         public bool Eof { get { return _eof; } }
         public int VideoWidth { get { return _width; } }
-        public int VideoHeight { get { return _height; } }
+
+        // Alto del frame de video ACTUAL: el IR es 640x488 (modo IR_10_BIT),
+        // el RGB es el alto de cabecera (640x480). El bucle del host convierte
+        // el IR con estas dimensiones, asi que deben ser las del frame entregado.
+        public int VideoHeight { get { return _isIr && _irHeight > 0 ? _irHeight : _height; } }
         public long VideoFrameCount { get { return _videoFrames; } }
         public long DepthFrames { get { return _depthFrames; } }
 
@@ -316,7 +328,32 @@ namespace Simtrack.Kinect
 
                 if (kind == KindRgb || kind == KindIr)
                 {
-                    int expected = _width * _height * (kind == KindRgb ? 3 : 2);
+                    // Longitud esperada: RGB es ancho*alto*3 (cabecera). IR es
+                    // 640x488*2: el alto no esta en la cabecera, se infiere del
+                    // primer evento IR y los siguientes deben coincidir.
+                    int expected;
+
+                    if (kind == KindIr)
+                    {
+                        if (_irHeight == 0)
+                        {
+                            if (length <= 0 || length % (_width * 2) != 0)
+                            {
+                                Console.WriteLine("Replay: frame IR danado (longitud " + length +
+                                    "); termino la reproduccion.");
+                                _eof = true;
+                                break;
+                            }
+
+                            _irHeight = length / (_width * 2);
+                        }
+
+                        expected = _width * _irHeight * 2;
+                    }
+                    else
+                    {
+                        expected = _width * _height * 3;
+                    }
 
                     if (length != expected)
                     {
