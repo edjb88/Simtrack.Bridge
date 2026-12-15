@@ -961,3 +961,83 @@ con sesion real (Eduard, gafas+barba) y 4.
 implementar `IKinectSource` (sin cambios en el); en `KinectHost.cs` la grabacion
 se engancha despues del dedup de frame (se graba exactamente lo que consume el
 bucle: video nuevo + profundidad vigente solo si ha cambiado).
+
+## 22. Protocolo de medicion: nada de capturas oportunistas (decision 15-12-2026)
+
+**Reglas acordadas con Eduard.**
+
+- **0a.** Prohibido usar capturas "de paso" (sesiones sueltas captadas mientras
+  se programa) como datos de desarrollo ni de validacion: contaminan el ciclo de
+  prueba y no son reproducibles.
+- **0b.** Despues de cada cambio del algoritmo, seccion de prueba temporal dentro
+  de la app: sesion guiada (centro, extremos sostenidos, pitch), instrucciones en
+  pantalla y registro automatico. Se elimina de la build de release.
+- **0c.** Las sesiones de referencia son grabaciones `.skrec` hechas con el
+  guion guiado de la seccion 23 (una sola persona, una sola sesion, un solo
+  guion). Son la UNICA entrada de datos para desarrollar y validar.
+
+**Forense de `docs/mediciones/saturacion_yaw_serie.csv` (por que el pivote).**
+La sesion antigua (gafas+barba, sin guion) no sirve como referencia:
+
+- El PnP de esa sesion es inestable: en QUIETO frontal lee +28,7°; en MEDIO
+  (yaw real ~40-45°segun el offset de nariz) el PnP marca solo +12°.
+- Offset de nariz por segmento: QUIETO +0,011±0,025; EXTNEG 9-17 s +0,028;
+  EXTPOS 17-25 s -0,062 (~25° reales); MEDIO 25-43 s -0,102 (~40-45°);
+  EXTNEG 43-49 s +0,105 (~45°); FIN 49-60 s -0,049 (~19°).
+- Conclusión: los datos de la Vía B (bines UPNA + sesion) se usan solo como
+  referencia estadistica de la formula; el criterio definitivo se mide sobre las
+  grabaciones de la seccion 23.
+
+## 23. Captura de referencia guiada (seccion de desarrollo)
+
+**Objetivo.** Eduard graba UNA vez, siguiendo un guion en pantalla, una sesion
+completa en crudo (`.skrec` §21) que pasa a ser la entrada unica de pruebas del
+algoritmo. La app reinicia el puente con `--record`, guia paso a paso y finaliza
+el fichero con el cierre limpio del host (UDP quit).
+
+**Implementacion.**
+
+- `BridgeService.BeginReferenceRecording(ruta)` / `EndReferenceRecording()`:
+  reinician el puente con/sin `--record`. El tracking sigue funcionando durante
+  la grabacion (pose por UDP). Guardas: `EnsureKinectHostAlive` y
+  `RestartKinectHost` no reinician el puente mientras hay grabacion en curso
+  (un reinicio automatico la perderia).
+- `ReferenceCaptureWindow`: guia los 29 pasos del guion, con indicador
+  `● GRABANDO mm:ss · MB`, cuenta atras, pitidos y valores en vivo. Si se pierde
+  la senal >20 s o el puente cae, aborta (la sesion parcial se marca como no
+  valida). El cierre limpio del host finaliza el `.skrec`.
+- Entrada: boton `GRABAR SESIÓN DE REFERENCIA` en Ajustes, visible solo si
+  existe `devtools.flag` junto a la app (o en `%LocalAppData%\Simtrack`). Asi la
+  seccion no aparece en release (regla 0b) sin tocar codigo.
+- Fichero: `referencia_{luzbuena|luzmala}_{aaaamm-dd_hhmmss}.skrec` en la carpeta
+  de logs portable. Requisitos: >=4 GB libres (se bloquea por debajo); sesion
+  ~3,5 min ≈ 10 GB (RGB+profundidad ~46 MB/s).
+
+**Guion (29 pasos, ~3,5 min).**
+
+| # | Paso | Duracion |
+|---|------|----------|
+| 1 | Siéntate recto (prep) | 6 s |
+| 2 | Centro quieto (base) | 10 s |
+| 3-6 | Giro maximo izquierda / centro / giro maximo derecha / centro | 12+4+12+4 s |
+| 7-18 | Intermedios gateados 35° izq, 35° der, 25° izq, 25° der, 15° izq, 15° der, con centro entre cada uno | hold 8 s en banda, max 30 s |
+| 19-24 | Pitch arriba/abajo y roll izq/der, con centro entre cada uno | 8+4 s cada uno |
+| 25-27 | Cerca (~30 cm), lejos (~80 cm), centro final | 8+8+8 s |
+
+Los intermedios estan **gateados**: la cuenta atras solo avanza con la cara
+dentro de la banda (objetivo ±6°); el signo de izquierda/derecha se aprende de
+los pasos de extremo (mediana del yaw sostenido). Sin senal, el tiempo se pausa.
+
+**Criterios de aceptacion de una sesion de referencia (escritos antes de medir).**
+
+1. Los 29 pasos completan sin avisos (ningun paso gateado agota su maximo).
+2. En el replay, el paso 2 (centro) sostiene |yaw| <= 3°.
+3. El replay cumple los criterios de la seccion 21 (determinismo y fidelidad).
+4. La sesion se reproduce con `--replay` sin sensor y con el mismo resultado de
+   deteccion que en la grabacion en vivo.
+
+**Verificado.** Compilacion de la solucion en Release y suite de tests OK.
+Pendiente de prueba con Eduard: grabar la primera sesion real (luz buena y luz
+mala) y medir contra ella los criterios de la Vía B (§19/§20: yaw sostenido
+>=35° en el extremo, MAE por bines sin empeorar el centro, salto <=2° al cruzar
+el corte).
