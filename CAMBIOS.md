@@ -1,7 +1,30 @@
 # Estado frente al informe `Simtrack-Bridge-fallos-y-mejoras.md`
 
-Fecha: 2026-12-14. Rama `master` (y `mejoras/kinect-pose`).
+Fecha: 2026-12-15. Rama `master`.
 Hecho = implementado y compilado; probado cuando se indica.
+
+## Release 1.3.3 (2026-12-15)
+
+Desde la 1.3.2 (tag en `1477e8a`) entraron las PR #31–#38:
+
+- **PR #31** reproducibilidad UPNA: verificador + baseline versionado + correcciones
+  (PRUEBAS §18).
+- **PR #32/#33** medicion de saturacion de yaw en extremos (§19) y caracterizacion
+  de la formula 2D (`yaw2D` vs GT, §20); colapso por encima de ~25–30° GT.
+- **PR #34** FakeNect: grabacion (`SessionRecorder`) y reproduccion
+  (`SessionReplayer`) de sesiones `.skrec` sin sensor; formato SKREC01 documentado.
+- **PR #35** fix de unidades: doble conversion a grados en confianza por eje
+  (`qPitch`/`qRoll`).
+- **PR #36** captura de sesion de referencia guiada (`.skrec`) con guion por pasos.
+- **PR #37** reset total por grabacion y gates intermedios alcanzables (fraccion
+  del extremo medido); alineacion disco <12 GB y `devtools.flag`.
+- **PR #38** bloqueos 32–35 de la auditoria (PRUEBAS §26): tilt real del motor
+  (P/Invoke `freenect_update_tilt_state`/`freenect_get_tilt_state`/`get_tilt_degs`
+  con estado; antes se leia basura y salia 0), IR sin profundidad ya no vuelve a
+  dar al aire (pose degradada con aviso en el log), replay sobrevive la
+  conmutacion RGB→IR (alto 640×488 inferido del primer evento IR; los `.skrec`
+  antiguos siguen compatibles), y la captura guiada verifica que el `.skrec`
+  existe y crece antes de anunciar «COMPLETADA».
 
 ## Lista de mejoras actual (plan de diciembre 2026)
 
