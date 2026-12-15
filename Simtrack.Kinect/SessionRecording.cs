@@ -1,5 +1,3 @@
-#nullable disable // el proyecto Tests lo compila con Nullable activo; este archivo es estilo C# 5
-
 using System;
 using System.Diagnostics;
 using System.IO;

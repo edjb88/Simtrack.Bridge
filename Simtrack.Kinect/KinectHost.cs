@@ -1465,6 +1465,7 @@ namespace Simtrack.Kinect
                     // y se avisa (bloqueos 33: antes esto crasheaba con depth=null).
                     bool depthAvailable = depth != null && depth.Length >= 640 * 480;
                     bool depthOk = false;
+                    int headX = 0, headY = 0, headW = 0, headH = 0, headMm = 0;
 
                     if (depthAvailable)
                     {
@@ -1487,7 +1488,6 @@ namespace Simtrack.Kinect
 
                         UpdateDepthNoise(depthRaw, depthMean, depthVar, depthValid, ref depthInit);
 
-                        int headX, headY, headW, headH, headMm;
                         depthOk = FindHeadBox(depthRaw, depthValid, out headX, out headY, out headW, out headH, out headMm);
                     }
                     else
