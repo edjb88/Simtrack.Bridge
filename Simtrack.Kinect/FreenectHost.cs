@@ -9,7 +9,7 @@ namespace Simtrack.Kinect
     /// (infrarrojos), conmutable en caliente; la profundidad en mm va aparte.
     /// Usa doble buffer con intercambio de referencias para no clonar arrays.
     /// </summary>
-    internal sealed class FreenectHost : IDisposable
+    internal sealed class FreenectHost : IKinectSource
     {
         public const int VideoRgb = 0;
         public const int VideoIr10 = 3;
