@@ -754,11 +754,138 @@ extremo.
 `ms;yaw2d;yawpnp;pitch;roll;calidad;reprojerr`) y
 `saturacion_yaw_landmarks.csv` (landmarks LBF por frame, 1802 filas).
 
-**Pendiente.** Decision de via de arreglo, sin criterio de aceptacion todavía:
-(a) curva de compensacion medida sobre la 2D como preset opcional (techo en
-extremos por el colapso no monotono); (b) hibrido 2D-bajo / PnP-alto con punto
-de corte ~25-30° (riesgo del vaiven de PnP en bajo angulo); o (c) evaluator
-alternativo de landmarks (OpenSeeFace, 66 pts), que ademas atacaria la caida de
-deteccion del 99,99 % al 75-80 % con gafas + barba. Tras el arreglo, verificacion
-en Assetto Corsa evo mirando espejos a ambos lados y anotacion del yaw maximo
-sostenido; sin esa prueba no se declara resuelto.
+**Pendiente (actualizado 15-12-2026, decision en seccion 20).** Vias de arreglo
+decididas: (a) curva de compensacion DESCARTADA — la 2D→GT no es monotonica mas
+alla de ~25-30° (un mismo valor de 2D corresponde a ~12-15° y ~30-40° reales y en
+el extremo el signo puede invertirse), asi que ninguna curva f(2D) la puede
+deshacer (motivo completo en seccion 20); (b) hibrido 2D-bajo / PnP-alto con
+corte ~25-30° es la via principal, con criterio de aceptacion previo: yaw
+sostenido >=35° en el extremo de la sesion de Eduard, MAE por bines sin empeorar
+el centro y sin salto >2° al cruzar el corte; el PnP nunca se usa crudo (antes
+hace falta recalibrar su escala contra UPNA); (c) OpenSeeFace queda en sombra:
+A/B con dump-frames de gafas + barba (deteccion, yaw en extremo, jitter, lag,
+p95 ms) y entra solo si gana en deteccion sin empeorar lo demas. Tras el arreglo,
+verificacion en Assetto Corsa evo mirando espejos a ambos lados y anotacion del
+yaw maximo sostenido; sin esa prueba no se declara resuelto.
+
+## 20. Caracterizacion de la formula 2D: curva yaw2D vs GT y termino que colapsa (15-12-2026)
+
+**Metodo.** `tools/Analyze-Formula.ps1` (nuevo). Parte 1 (UPNA, anclada a GT):
+`multi_eval_upna_full.csv` (35.998 frames con ok=1 y gt_ok=1; se regenera como en
+§18), bines firmados de 5°. Parte 2 (sesion de Eduard, sin GT): recalculo de los
+terminos de la formula (`RgbHeadPose.TryEstimateYuNet`: `eyeDx = p[45]-p[36]`,
+centros de ojos 36-47 / boca 48-67 / nariz 30-35, `sinEye = -noseEye*450/135`,
+`sinMouth = -noseMouth*300/125`, `yaw = asin((sinEye+sinMouth)/2)`) desde
+`saturacion_yaw_landmarks.csv`, unido al rawlog por marca temporal.
+**Validacion: diff max del yaw2D recalculado vs rawYaw = 0,01° (100 % dentro de
+0,05°)** — el recalculo reproduce la formula del host exactamente. La sesion no
+tiene GT: los bines usan |yaw PnP| como proxy de angulo; los bines bajos quedan
+contaminados por el vaiven de PnP en frontal (§16) y los de >35° son fiables
+(error PnP 5-9° con GT, §18).
+
+**Curva UPNA (bines firmados de 5°; la etiqueta es el limite inferior del GT).**
+
+| bin | n | GT | 2D | abs2D | sesgo | RMSE | absPnP | signo% |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| -45 | 4 | -42,09 | -1,35 | 3,29 | 40,73 | 40,87 | 47,48 | 66,7 |
+| -40 | 44 | -36,72 | -10,13 | 10,13 | 26,58 | 26,83 | 48,82 | 100 |
+| -35 | 82 | -32,09 | -9,38 | 9,42 | 22,71 | 23,30 | 44,76 | 100 |
+| -30 | 401 | -27,21 | -17,26 | 17,27 | 9,95 | 11,26 | 42,48 | 100 |
+| -25 | 573 | -21,96 | -18,42 | 18,43 | 3,54 | 6,40 | 41,48 | 99,8 |
+| -20 | 918 | -17,68 | -18,16 | 18,16 | -0,48 | 5,07 | 38,21 | 100 |
+| -15 | 978 | -12,20 | -13,30 | 13,30 | -1,09 | 4,82 | 30,23 | 100 |
+| -10 | 1801 | -7,11 | -7,75 | 8,02 | -0,64 | 4,51 | 24,70 | 96,2 |
+| -5 | 11368 | -1,56 | -2,00 | 2,97 | -0,44 | 3,35 | 15,53 | n/a |
+| 0 | 14190 | 1,80 | -0,28 | 2,17 | -2,08 | 3,82 | 16,06 | n/a |
+| 5 | 2361 | 7,06 | 5,46 | 5,96 | -1,60 | 4,41 | 23,46 | 95,7 |
+| 10 | 1527 | 12,37 | 10,08 | 10,20 | -2,29 | 4,61 | 28,84 | 99,1 |
+| 15 | 886 | 17,10 | 13,27 | 13,73 | -3,83 | 6,70 | 32,74 | 96,9 |
+| 20 | 544 | 22,18 | 15,50 | 15,58 | -6,68 | 8,42 | 36,30 | 99,3 |
+| 25 | 187 | 27,28 | 16,46 | 16,46 | -10,82 | 12,62 | 38,18 | 100 |
+| 30 | 116 | 32,60 | 10,56 | 10,56 | -22,05 | 22,43 | 38,82 | 100 |
+| 35 | 18 | 35,39 | 8,92 | 8,99 | -26,47 | 26,70 | 38,30 | 100 |
+
+`signo%` = fraccion de frames con |GT|>=5 y |2D|>=2 cuyo signo coincide con el del
+GT; n/a = no aplica (bin con |GT|<5). Monotonicidad por |GT| (bines con n>=20):
+
+| binGT | n | absGT | abs2D | absPnP |
+| --- | --- | --- | --- | --- |
+| 0-5 | 25558 | 1,69 | 2,53 | 15,83 |
+| 5-10 | 4162 | 7,08 | 6,85 | 23,99 |
+| 10-15 | 2504 | 12,31 | 11,41 | 29,38 |
+| 15-20 | 1805 | 17,39 | 15,99 | 35,52 |
+| 20-25 | 1117 | 22,07 | 17,04 | 38,96 |
+| 25-30 | 588 | 27,23 | 17,01 | 41,11 |
+| 30-35 | 198 | 32,39 | 10,09 | 41,28 |
+| 35-40 | 62 | 36,33 | 9,80 | 45,77 |
+
+La |2D| **deja de crecer a partir del bin 30-35** (pico ~17° en 20-30° y caida a
+~10°): el crecimiento se detiene hacia |GT| 25-30° y colapsa desde ~30°. El GT
+maximo del banco es 42,5°: los bines >±42,5° no tienen datos en UPNA (el objetivo
+"hasta ±60°" no es alcanzable en UPNA; la sesion de Eduard llega a ~53° de proxy
+sin GT). El signo se conserva en todos los bines con |GT|>=5 salvo [-45,-40)
+(n=4, 66,7 %): en el extremo la 2D no solo comprime, puede invertir.
+
+**Que termino colapsa** (sesion de Eduard, bines por |PnP|; los bines <35° estan
+contaminados por el vaiven frontal del PnP):
+
+| absPnP | n | eyeLen/W | noseEye | sinEye | noseMouth | sinMouth | sinYaw | yaw2D |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 0-5 | 3 | 0,57 | -0,02 | 0,07 | 0,02 | -0,04 | 0,02 | 1,05 |
+| 5-10 | 8 | 0,57 | -0,05 | 0,16 | 0,03 | -0,07 | 0,05 | 2,65 |
+| 10-15 | 27 | 0,59 | -0,08 | 0,27 | 0,06 | -0,15 | 0,06 | 3,28 |
+| 15-20 | 57 | 0,59 | -0,07 | 0,25 | 0,07 | -0,16 | 0,04 | 2,53 |
+| 20-25 | 142 | 0,59 | -0,06 | 0,19 | 0,04 | -0,09 | 0,05 | 2,78 |
+| 25-30 | 361 | 0,58 | -0,04 | 0,13 | 0,02 | -0,04 | 0,04 | 2,45 |
+| 30-35 | 310 | 0,54 | -0,01 | 0,02 | -0,01 | 0,02 | 0,02 | 1,33 |
+| 35-40 | 306 | 0,52 | 0,01 | -0,02 | -0,04 | 0,09 | 0,04 | 2,12 |
+| 40-45 | 121 | 0,53 | 0,01 | -0,02 | -0,01 | 0,02 | 0,00 | 0,11 |
+| 45-50 | 88 | 0,52 | 0,04 | -0,14 | 0,00 | -0,01 | -0,08 | -4,36 |
+| 50-55 | 19 | 0,49 | 0,07 | -0,23 | 0,00 | 0,01 | -0,11 | -6,35 |
+
+- **Posicion de nariz (`noseEye`→`sinEye`): colapsa.** La calibracion propia de la
+  formula (anclaje UPNA: GT 12,4° → 2D 10,1° → sinYaw 0,175) exige desplazamientos
+  normalizados del orden de 0,05-0,07 ya a ~12° y ~4x mas (geometria tangente) a
+  45°; medido en los bines 40-55°: |noseEye| <= 0,07 y `noseMouth` ~0,00. El
+  senal compuesta |sinYaw| <= 0,11 frente a sin(45-55°) = 0,71-0,82 esperado:
+  colapso de ~6-8x. Con PnP marcando 40-55°, la 2D sale en -0,1..-6,4°.
+- **Ancho de ojos (`eyeLen/W`): no colapsa.** 0,57-0,59 en frontal → 0,49-0,53 en
+  el extremo (~15 % de descenso, menos del cos(45°)≈0,71 fisico porque la W de
+  YuNet tambien se encoge con el escorzo). La formula divide por eyeLen: si el
+  desplazamiento de nariz aguantara, esa division lo amplificaria; no es el caso.
+- **`asin`: no es el limitante.** |sinYaw| <= 0,11 en todos los bines; el clamp
+  ±1 queda lejos. La compresion ocurre aguas arriba, en los desplazamientos.
+
+Consistencia con GT (UPNA): el sesgo se acerca a 0 a medida que crece |GT| (bin
++25: -10,8°; +30: -22,1°; +35: -26,5°; espejo en el negativo) sin invertir el
+signo (salvo n=4 en [-45,-40)), mientras |PnP| crece monotonamente por bin (15,5°
+→ 48,8°) pero pasándose ~10-14° en los extremos (GT 25-30° → |PnP| 41,1°). La
+calidad (reproyeccion) cae a 0,18-0,20 en los bines extremos de la sesion (§19).
+
+**Via A (curva de compensacion): DESCARTADA.** La aplicacion 2D→GT es no
+monotonica a partir de ~25-30°: un mismo valor de 2D (~10°) corresponde a un giro
+real de ~12-15° (rama ascendente) y de ~30-40° (rama descendente) y en el extremo
+el signo puede invertirse. Una curva f(2D) no puede deshacer una aplicacion
+muchos-a-uno: la informacion esta perdida y no existe inversa unica. El criterio
+del plan (>=35° sostenidos sin empeorar el centro) es inalcanzable con un preset
+sobre la senal 2D.
+
+Nota: esto concreta el "NO son los landmarks" de §19. La configuracion de 68
+puntos sigue portando la pose (el PnP la sigue con error 5-9°), pero la razon
+normalizada desplazamiento-nombre/ancho-de-ojos que usa la formula 2D colapsa en
+perfil. Si eso se debe a la colocacion de los puntos LBF en perfil o a la propia
+geometria de la razon no se puede separar con estos logs; en cualquier caso el
+arreglo no puede vivir dentro de la formula 2D.
+
+**Consecuencias para la via B (hibrido 2D/PnP).** La 2D es util hasta ~20-25°
+(|sesgo| <= 4°, RMSE <= 8,4°); desde 30° esta muerta (|est| <= 10,6° con GT
+32,6°). El PnP sigue el giro monotonamente pero requiere recalibrar su escala
+contra UPNA antes de usarlo como yaw (sobre-paso ~10-14° en extremos + vaiven
+±20-35° en frontal, §16). El corte ~25-30° debe mezclar con suavidad: ahi las dos
+ramas erran en direcciones opuestas (sesgo 2D -10,8°; sobre-paso PnP +14°). El
+PnP crudo nunca es la salida.
+
+**Regeneracion.** `pwsh -File tools\Analyze-Formula.ps1 -FullCsv
+multi_eval_upna_full.csv -RawLog docs\mediciones\saturacion_yaw_raw.csv
+-LandmarkLog docs\mediciones\saturacion_yaw_landmarks.csv` (el CSV de UPNA se
+regenera como en §18; los CSVs de la sesion estan commiteados en docs/mediciones).
