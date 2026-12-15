@@ -530,5 +530,27 @@ double Deg(double rad) => rad * 180.0 / Math.PI;
     Check("perfil: json vacio", !ProfileFile.TryParse("", out _));
 }
 
+// Confianza por eje (AxisConfidence): la entrada es GRADOS, no radianes.
+// Fija el bug de unidades en el que el yaw (ya en grados) se multiplicaba
+// por 180/pi otra vez y qPitch/qRoll caian a su suelo con |yaw| > ~1,3 grados.
+{
+    Near("AxisConfidence: yaw 0 no penaliza pitch", AxisConfidence.PitchFactor(0), 1.0);
+    Near("AxisConfidence: yaw 30 penaliza lineal", AxisConfidence.PitchFactor(30), 1.0 - 30.0 / 75.0);
+    Near("AxisConfidence: pitch suelo a 75", AxisConfidence.PitchFactor(75), 0.25);
+    Near("AxisConfidence: pitch suelo por debajo de 75", AxisConfidence.PitchFactor(120), 0.25);
+    Near("AxisConfidence: roll 0 vale 0,85", AxisConfidence.RollFactor(0), 0.85);
+    Near("AxisConfidence: roll 30 vale 0,425", AxisConfidence.RollFactor(30), 0.85 * (1.0 - 30.0 / 60.0));
+    Near("AxisConfidence: roll suelo a 60", AxisConfidence.RollFactor(60), 0.85 * 0.15);
+    Near("AxisConfidence: signo irrelevante pitch", AxisConfidence.PitchFactor(-30), AxisConfidence.PitchFactor(30));
+    Near("AxisConfidence: signo irrelevante roll", AxisConfidence.RollFactor(-30), AxisConfidence.RollFactor(30));
+    // Regresion del bug: con 1,31 grados el factor viejo (yaw*180/pi) ya tocaba
+    // el suelo; el correcto es 1 - 1,31/75 = 0,9825.
+    Near("AxisConfidence: 1,31 grados no toca el suelo", AxisConfidence.PitchFactor(1.31), 1.0 - 1.31 / 75.0);
+    // Fija la unidad: si alguien pasara radianes (0,5 rad = 28,6 grados) el
+    // factor deberia seguir siendo ~0,993, no el de 0,5 grados.
+    Check("AxisConfidence: entrada en magnitud de grados", AxisConfidence.PitchFactor(0.5) > 0.99
+        && Math.Abs(AxisConfidence.PitchFactor(30) - 0.6) < 1e-9);
+}
+
 Console.WriteLine(failures == 0 ? "\nTodos los tests OK." : $"\n{failures} test(s) fallando.");
 return failures == 0 ? 0 : 1;

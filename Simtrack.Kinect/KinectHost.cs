@@ -1822,11 +1822,13 @@ namespace Simtrack.Kinect
                         qualityNow *= Clamp((pose.LastFaceRect.Width - 30) / 60.0, 0.3, 1.0);
 
                     // Confianza por eje: el yaw 2D aguanta mejor los giros que el
-                    // pitch/roll de PnP, y el roll es el mas debil.
-                    double yawDegNow = Math.Abs(yaw) * 180.0 / Math.PI;
+                    // pitch/roll de PnP, y el roll es el mas debil. UNIDADES: "yaw"
+                    // ya esta en GRADOS (TryEstimateYuNet y el PnP emiten grados),
+                    // asi que NO se vuelve a multiplicar por 180/pi; ese bug hacia
+                    // que qPitch/qRoll cayeran a su suelo con |yaw| > ~1,3 grados.
                     double qYawNow = qualityNow;
-                    double qPitchNow = qualityNow * Clamp(1.0 - yawDegNow / 75.0, 0.25, 1.0);
-                    double qRollNow = qualityNow * 0.85 * Clamp(1.0 - yawDegNow / 60.0, 0.15, 1.0);
+                    double qPitchNow = qualityNow * AxisConfidence.PitchFactor(yaw);
+                    double qRollNow = qualityNow * AxisConfidence.RollFactor(yaw);
 
                     lastQuality = qualityNow;
                     lastQYaw = qYawNow;
@@ -2025,6 +2027,12 @@ namespace Simtrack.Kinect
             SendPoseAt(x, y, z, yaw, pitch, roll, absoluteRotation, quality, quality, quality, quality);
         }
 
+        /// <summary>
+        /// Envia la pose por UDP al juego. UNIDADES: x/y/z en centimetros;
+        /// yaw/pitch/roll en GRADOS (toda la cadena del host trabaja en grados:
+        /// TryEstimateYuNet, PnP, filtros, CompensateTilt y NPClient). Las
+        /// confianzas qYaw/qPitch/qRoll son factores 0-1 sin unidades.
+        /// </summary>
         private static void SendPoseAt(double x, double y, double z, double yaw, double pitch, double roll, bool absoluteRotation,
             double quality, double qYaw, double qPitch, double qRoll)
         {

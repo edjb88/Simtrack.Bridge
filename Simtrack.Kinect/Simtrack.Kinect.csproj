@@ -32,6 +32,7 @@
     <Compile Include="SessionRecording.cs" />
     <Compile Include="RotationFilter.cs" />
     <Compile Include="IrMarkerDetector.cs" />
+    <Compile Include="AxisConfidence.cs" />
   </ItemGroup>
 
   <ItemGroup>
