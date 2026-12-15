@@ -528,6 +528,13 @@ public sealed class BridgeService : IDisposable
     public void BeginReferenceRecording(string recordPath)
     {
         _recordingReference = true;
+
+        // Reset total antes de grabar (PRUEBAS §25): el estado del filtro
+        // (suavizado, baseline, recentrado, velocidad) arrastra error entre
+        // sesiones, así que la sesión de referencia parte de cero. El puente
+        // también se reinicia (proceso nuevo) y fuerza --auto-focal.
+        _fusionKinect.Reset();
+
         StopKinectHost();
         Thread.Sleep(400);
         TryStartKinectHost(recordPath);
@@ -580,8 +587,11 @@ public sealed class BridgeService : IDisposable
             if (_kinectCamera == "rgb")
                 arguments += " --color";
 
-            if (_fusionKinect.Settings.FocalAuto)
+            if (recordPath != null || _fusionKinect.Settings.FocalAuto)
             {
+                // Las grabaciones de referencia fuerzan --auto-focal: la focal
+                // persistida arrastra error entre sesiones y el resultado debe
+                // depender solo de la grabación (PRUEBAS §25).
                 arguments += " --auto-focal";
             }
             else

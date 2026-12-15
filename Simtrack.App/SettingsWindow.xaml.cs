@@ -16,8 +16,10 @@ public partial class SettingsWindow : Window
         StatusText.Text = $"Fuente activa: {DescribeSource()}";
         AutostartCheck.IsChecked = IsAutostart();
 
-        // Herramientas de desarrollo: solo visibles con devtools.flag presente.
-        if (File.Exists(SimtrackPaths.LogPath("devtools.flag")))
+        // Herramientas de desarrollo: solo visibles con devtools.flag presente,
+        // junto a la app O en %LocalAppData%\Simtrack (como dice la documentación).
+        if (File.Exists(SimtrackPaths.LogPath("devtools.flag")) ||
+            File.Exists(System.IO.Path.Combine(AppContext.BaseDirectory, "devtools.flag")))
         {
             DevSeparator.Visibility = Visibility.Visible;
             DevHeader.Visibility = Visibility.Visible;

@@ -473,6 +473,43 @@ public sealed class PoseFusion
         RequestRecenter(false, true);
     }
 
+    /// <summary>
+    /// Reset total del filtro: olvida suavizado, baseline, recentrado y
+    /// velocidad. La próxima muestra vuelve a capturar la baseline desde cruda
+    /// (como en el primer arranque), así que la salida empieza centrada.
+    /// Se usa antes de cada grabación de referencia para que el resultado
+    /// dependa solo de esa sesión: nada de estado arrastrado de grabaciones
+    /// o sesiones anteriores (regla de reset total, PRUEBAS §25).
+    /// </summary>
+    public void Reset()
+    {
+        lock (_gate)
+        {
+            _raw = PoseSample.Zero;
+            _smoothed = PoseSample.Zero;
+            _recenterOffset = PoseSample.Zero;
+            _recenterFrom = PoseSample.Zero;
+            _recenterTo = PoseSample.Zero;
+            _recenterBlendStart = DateTime.MinValue;
+            _baselineCaptured = false;
+            _recenterPending = false;
+            _recenterPos = true;
+            _recenterRot = true;
+            _recenterCount = 0;
+            _recenterStart = DateTime.MinValue;
+            _rYaw = _rPitch = _rRoll = _rX = _rY = _rZ = 0.0;
+            _quality = 1.0;
+            _qualityYaw = 1.0;
+            _qualityPitch = 1.0;
+            _qualityRoll = 1.0;
+            _velYaw = _velPitch = _velRoll = _velX = _velY = _velZ = 0.0;
+            _lastSampleAt = DateTime.MinValue;
+            _lastCaptureAt = null;
+            _hasPreviousSample = false;
+            _sampleCount = 0;
+        }
+    }
+
     private void RequestRecenter(bool position, bool rotation)
     {
         lock (_gate)

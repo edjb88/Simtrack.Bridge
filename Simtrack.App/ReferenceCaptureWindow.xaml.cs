@@ -12,7 +12,15 @@ namespace Simtrack.App;
 /// Ventana de captura de sesiones de referencia guiadas.
 /// Reinicia el puente del Kinect con --record (ver BridgeService.BeginReferenceRecording)
 /// y guía a Eduard por un guion fijo de ~3,5 minutos: centro, giros extremos,
-/// intermedios con gate por banda (35°/25°/15°), pitch, roll y distancia.
+/// intermedios con gate por banda, pitch, roll y distancia.
+///
+/// Los intermedios NO se gatean por grados absolutos: la fórmula 2D colapsa
+/// por encima de ~25-30° (PRUEBAS §20/§24), así que un objetivo fijo de 35°
+/// era inalcanzable. En su lugar se gatea por fracción del extremo medido en
+/// los pasos de giro máximo de la misma sesión (75 %/50 %/30 %), con banda
+/// ±6°. La sesión parte de cero: BridgeService.BeginReferenceRecording resetea
+/// el filtro y fuerza --auto-focal (regla de reset total, PRUEBAS §25).
+///
 /// El resultado es un .skrec ininterrumpido que sirve de ÚNICA entrada de
 /// pruebas del algoritmo (criterio en PRUEBAS.md §23).
 /// </summary>
@@ -57,12 +65,16 @@ public partial class ReferenceCaptureWindow : Window
         public double Seconds;          // paso temporal (0 en los gated)
         public Kind Kind;
         public bool Left;              // extremo/gated: lado izquierdo
-        public double YawAbs;          // gated: |yaw| objetivo en grados
+        public double YawFraction;     // gated: fracción del extremo medido (0-1)
         public double HoldSeconds;     // gated: tiempo que debe mantenerse en banda
         public double MaxSeconds;      // gated: tiempo máximo con señal antes de rendirse
     }
 
     private const double BandDeg = 6.0;
+
+    /// <summary>Extremo 2D por defecto (lectura en la señal) si el paso de
+    /// giro máximo no llegó a producir una muestra fiable.</summary>
+    private const double DefaultExtremeDeg = 20.0;
 
     private static readonly Brush Accent = new SolidColorBrush(Color.FromRgb(0x39, 0xD9, 0x8A));
     private static readonly Brush Muted = new SolidColorBrush(Color.FromRgb(0x91, 0xA0, 0xB5));
@@ -88,6 +100,14 @@ public partial class ReferenceCaptureWindow : Window
     private bool _prepareStarted;
     private double _leftSign = -1;
     private double _rightSign = 1;
+
+    // Magnitud (en grados de la señal 2D) del giro máximo alcanzado en cada
+    // lado, medida en los pasos YawExtreme de ESTA sesión. Los pasos intermedios
+    // gatean sobre una fracción de estos valores (auto-calibración), porque la
+    // fórmula 2D colapsa sobre ~25-30° y un objetivo absoluto 35° no es
+    // alcanzable (PRUEBAS §20/§24). Empiezan en un valor por defecto razonable.
+    private double _leftExtremeAbs = DefaultExtremeDeg;
+    private double _rightExtremeAbs = DefaultExtremeDeg;
 
     public string? ResultMessage { get; private set; }
 
@@ -115,17 +135,21 @@ public partial class ReferenceCaptureWindow : Window
             new Step { Instruction = "GIRO MÁXIMO A LA DERECHA", Detail = "Al otro lado, igual de amplio. Aguantá.", Seconds = 12.0, Kind = Kind.YawExtreme, Left = false },
             new Step { Instruction = "VUELVE AL CENTRO", Detail = "Relaja el cuello.", Seconds = 4.0, Kind = Kind.Center },
 
-            Gated(35, true),
+            // Intermedios gateados por fracción del extremo medido en esta
+            // sesión (no por grados absolutos): la fórmula 2D colapsa sobre
+            // ~25-30° y un objetivo fijo de 35° era inalcanzable (PRUEBAS
+            // §20/§24). 75 % ≈ el giro de 35° real, 50 % ≈ 25°, 30 % ≈ 15°.
+            Gated(0.75, true),
             new Step { Instruction = "CENTRO", Detail = "Respira; el siguiente paso empieza cuando estés dentro del rango.", Seconds = 4.0, Kind = Kind.Center },
-            Gated(35, false),
+            Gated(0.75, false),
             new Step { Instruction = "CENTRO", Detail = "Relaja el cuello.", Seconds = 4.0, Kind = Kind.Center },
-            Gated(25, true),
+            Gated(0.50, true),
             new Step { Instruction = "CENTRO", Detail = "Respira.", Seconds = 4.0, Kind = Kind.Center },
-            Gated(25, false),
+            Gated(0.50, false),
             new Step { Instruction = "CENTRO", Detail = "Relaja el cuello.", Seconds = 4.0, Kind = Kind.Center },
-            Gated(15, true),
+            Gated(0.30, true),
             new Step { Instruction = "CENTRO", Detail = "Respira.", Seconds = 4.0, Kind = Kind.Center },
-            Gated(15, false),
+            Gated(0.30, false),
             new Step { Instruction = "CENTRO", Detail = "Relaja el cuello.", Seconds = 4.0, Kind = Kind.Center },
 
             new Step { Instruction = "MIRA ARRIBA", Detail = "Sube la barbilla sin mover hombros. Aguantá.", Seconds = 8.0, Kind = Kind.PitchUp },
@@ -144,16 +168,24 @@ public partial class ReferenceCaptureWindow : Window
         };
     }
 
-    private static Step Gated(double yawAbs, bool left)
+    /// <summary>
+    /// Paso intermedio gateado. El objetivo NO es un ángulo fijo: la fórmula 2D
+    /// colapsa por encima de ~25-30° y un objetivo absoluto de 35° sería
+    /// inalcanzable (PRUEBAS §20/§24). En su lugar se gatea por fracción del
+    /// extremo que la propia señal alcanza en los pasos de giro máximo de esta
+    /// sesión, de modo que el objetivo siempre es alcanzable.
+    /// </summary>
+    private static Step Gated(double fraction, bool left)
     {
+        int pct = (int)Math.Round(fraction * 100);
         return new Step
         {
-            Instruction = "MANTÉN ≈" + yawAbs.ToString("F0") + "° " + (left ? "A LA IZQUIERDA" : "A LA DERECHA"),
-            Detail = "El compte atrás solo avanza cuando estás dentro del rango (±" + BandDeg.ToString("F0") + "°). No hay prisa; máx. 30 s.",
+            Instruction = "MANTÉN EL " + pct + "% DE TU GIRO MÁXIMO " + (left ? "A LA IZQUIERDA" : "A LA DERECHA"),
+            Detail = "Gira hasta la marca OBJETIVO de abajo (una fracción de tu giro máximo de esta sesión). El compte solo avanza dentro del rango (±" + BandDeg.ToString("F0") + "°). No hay prisa; máx. 30 s.",
             Seconds = 0,
             Kind = Kind.YawGated,
             Left = left,
-            YawAbs = yawAbs,
+            YawFraction = fraction,
             HoldSeconds = 8.0,
             MaxSeconds = 30.0
         };
@@ -215,9 +247,12 @@ public partial class ReferenceCaptureWindow : Window
         try
         {
             string? root = IoPath.GetPathRoot(path);
-            if (root != null && new DriveInfo(root).AvailableFreeSpace < 4L * 1024 * 1024 * 1024)
+            // Una sesión completa son ~10-15 GB. Bloquear por debajo de 12 GB
+            // libres: con menos, la grabación puede llenar el disco a mitad y
+            // quedar invalidada (auditoría PR #36).
+            if (root != null && new DriveInfo(root).AvailableFreeSpace < 12L * 1024 * 1024 * 1024)
             {
-                DiskNote.Text = "Espacio insuficiente: hacen falta al menos 4 GB libres.";
+                DiskNote.Text = "Espacio insuficiente: hacen falta al menos 12 GB libres para una sesión de referencia.";
                 DiskNote.Foreground = Alert;
                 return;
             }
@@ -374,12 +409,35 @@ public partial class ReferenceCaptureWindow : Window
             CompleteStep();
     }
 
+    /// <summary>
+    /// Ángulo objetivo (grados, con signo) de un paso gateado: una fracción del
+    /// extremo que la señal 2D alcanzó en ese lado durante los pasos de giro
+    /// máximo de esta sesión. Auto-calibrado, así el objetivo siempre es
+    /// alcanzable aunque la fórmula 2D colapse en los extremos.
+    /// </summary>
+    private double GatedTargetDegrees(Step step)
+    {
+        double extremeAbs = step.Left ? _leftExtremeAbs : _rightExtremeAbs;
+        double sign = step.Left ? _leftSign : _rightSign;
+        return sign * step.YawFraction * extremeAbs;
+    }
+
+    /// <summary>Semia banda del gate: escala con el objetivo pero nunca baja de
+    /// 3° ni sube de la banda fija (±6°), para no exigirtela de más en los
+    /// intermedios ni aflojarla de más en los cercanos al centro.</summary>
+    private double GatedBand(Step step)
+    {
+        double targetMag = Math.Abs(GatedTargetDegrees(step));
+        return Math.Clamp(0.35 * targetMag, 3.0, BandDeg);
+    }
+
     private void TickGatedStep(Step step, double yawDeg, double delta)
     {
-        double sign = step.Left ? _leftSign : _rightSign;
-        double target = sign * step.YawAbs;
+        double target = GatedTargetDegrees(step);
+        double band = GatedBand(step);
+        double targetMag = Math.Abs(target);
         double mag = Math.Abs(yawDeg);
-        bool inBand = Math.Abs(yawDeg - target) <= BandDeg;
+        bool inBand = Math.Abs(yawDeg - target) <= band;
 
         if (inBand)
         {
@@ -392,7 +450,7 @@ public partial class ReferenceCaptureWindow : Window
             TargetText.Foreground = Warm;
             if (Math.Sign(yawDeg) != Math.Sign(target) && mag > 3)
                 TargetText.Text = "OBJETIVO " + target.ToString("F0") + "° · ACTUAL " + yawDeg.ToString("F1") + "° · GIRAS AL LADO CONTRARIO";
-            else if (mag < step.YawAbs - BandDeg)
+            else if (mag < targetMag - band)
                 TargetText.Text = "OBJETIVO " + target.ToString("F0") + "° · ACTUAL " + yawDeg.ToString("F1") + "° · GIRA MÁS";
             else
                 TargetText.Text = "OBJETIVO " + target.ToString("F0") + "° · ACTUAL " + yawDeg.ToString("F1") + "° · VUELVE UN POCO";
@@ -431,9 +489,8 @@ public partial class ReferenceCaptureWindow : Window
 
         if (step.Kind == Kind.YawGated)
         {
-            double sign = step.Left ? _leftSign : _rightSign;
             TargetText.Foreground = Muted;
-            TargetText.Text = "OBJETIVO " + (sign * step.YawAbs).ToString("F0") + "° · el compte solo avanza dentro del rango (±" + BandDeg.ToString("F0") + "°)";
+            TargetText.Text = "OBJETIVO " + GatedTargetDegrees(step).ToString("F0") + "° · el compte solo avanza dentro del rango (±" + GatedBand(step).ToString("F0") + "°)";
             CountdownText.Text = Math.Ceiling(step.HoldSeconds).ToString("0");
             Tone(880, 70);
         }
@@ -451,11 +508,14 @@ public partial class ReferenceCaptureWindow : Window
 
         if (step.Kind == Kind.YawExtreme && _extremeYaw.Count > 0)
         {
+            // La mediana de las muestras sostenidas en el giro máximo es la
+            // magnitud de referencia (en grados de la señal 2D) para los pasos
+            // intermedios gateados. También fija el signo del lado.
             double med = Median(_extremeYaw);
             if (Math.Abs(med) > 8)
             {
-                if (step.Left) _leftSign = Math.Sign(med);
-                else _rightSign = Math.Sign(med);
+                if (step.Left) { _leftSign = Math.Sign(med); _leftExtremeAbs = Math.Abs(med); }
+                else { _rightSign = Math.Sign(med); _rightExtremeAbs = Math.Abs(med); }
             }
         }
 
