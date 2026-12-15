@@ -1,3 +1,4 @@
+using System.IO;
 using System.Windows;
 using Microsoft.Win32;
 
@@ -14,6 +15,15 @@ public partial class SettingsWindow : Window
 
         StatusText.Text = $"Fuente activa: {DescribeSource()}";
         AutostartCheck.IsChecked = IsAutostart();
+
+        // Herramientas de desarrollo: solo visibles con devtools.flag presente.
+        if (File.Exists(SimtrackPaths.LogPath("devtools.flag")))
+        {
+            DevSeparator.Visibility = Visibility.Visible;
+            DevHeader.Visibility = Visibility.Visible;
+            DevText.Visibility = Visibility.Visible;
+            ReferenceCaptureButton.Visibility = Visibility.Visible;
+        }
 
         Closed += (_, _) => { };
     }
@@ -46,6 +56,20 @@ public partial class SettingsWindow : Window
         window.ShowDialog();
 
         StatusText.Text = window.ResultMessage ?? "Calibración cerrada.";
+    }
+
+    private void ReferenceCaptureButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (!_bridge.IsRunning)
+        {
+            StatusText.Text = "El motor está detenido: pulsa INICIAR en la ventana principal.";
+            return;
+        }
+
+        var window = new ReferenceCaptureWindow(_bridge) { Owner = this };
+        window.ShowDialog();
+
+        StatusText.Text = window.ResultMessage ?? "Captura de referencia cerrada.";
     }
 
     private void CameraUpButton_Click(object sender, RoutedEventArgs e)

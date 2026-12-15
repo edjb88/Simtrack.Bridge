@@ -500,13 +500,60 @@ public sealed class BridgeService : IDisposable
     /// <summary>Reinicia el puente del Kinect (aplica cambios como la focal).</summary>
     public void RestartKinectHost()
     {
+        if (_recordingReference)
+        {
+            Log("Kinect: reinicio ignorado; hay una grabación de referencia en curso.");
+            return;
+        }
+
         StopKinectHost();
         Thread.Sleep(400);
         TryStartKinectHost();
     }
 
+    private bool _recordingReference;
+
+    /// <summary>True mientras el puente corre con --record (sesión de referencia).</summary>
+    public bool IsRecordingReference => _recordingReference;
+
+    /// <summary>True si el proceso del puente del Kinect está vivo.</summary>
+    public bool KinectHostRunning => _kinectProcess is { HasExited: false };
+
+    /// <summary>
+    /// Inicia una sesión de grabación de referencia: reinicia el puente con
+    /// --record para que TODOS los frames (RGB + profundidad) queden escritos
+    /// en un .skrec. El tracking sigue funcionando con normalidad: el puente
+    /// continúa enviando la pose por UDP.
+    /// </summary>
+    public void BeginReferenceRecording(string recordPath)
+    {
+        _recordingReference = true;
+        StopKinectHost();
+        Thread.Sleep(400);
+        TryStartKinectHost(recordPath);
+        Log("Kinect: grabación de referencia iniciada -> " + recordPath);
+    }
+
+    /// <summary>
+    /// Termina la sesión de grabación de referencia. El cierre limpio del
+    /// puente finaliza el .skrec; después se restaura el puente normal.
+    /// </summary>
+    public void EndReferenceRecording()
+    {
+        if (!_recordingReference)
+            return;
+
+        _recordingReference = false;
+        StopKinectHost();
+        Thread.Sleep(400);
+        TryStartKinectHost();
+        Log("Kinect: grabación de referencia terminada; puente normal restaurado.");
+    }
+
     /// <summary>Arranca el puente del Kinect si está junto al ejecutable.</summary>
-    private void TryStartKinectHost()
+    /// <param name="recordPath">Si no es null, el puente graba todos los frames
+    /// crudos a ese .skrec (sesión de referencia; ver ReferenceCaptureWindow).</param>
+    private void TryStartKinectHost(string? recordPath = null)
     {
         try
         {
@@ -544,6 +591,11 @@ public sealed class BridgeService : IDisposable
                     arguments += " --focal=" + focal.ToString(System.Globalization.CultureInfo.InvariantCulture);
             }
 
+            if (recordPath != null)
+            {
+                arguments += " --record=" + (recordPath.Contains(" ") ? "\"" + recordPath + "\"" : recordPath);
+            }
+
             _kinectProcess = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(exe, arguments)
             {
                 UseShellExecute = false,
@@ -551,7 +603,9 @@ public sealed class BridgeService : IDisposable
             });
             _kinectProcessStartAt = DateTime.UtcNow;
 
-            Log("Kinect: puente iniciado.");
+            Log(recordPath != null
+                ? "Kinect: puente iniciado grabando a " + recordPath + "."
+                : "Kinect: puente iniciado.");
         }
         catch (Exception ex)
         {
@@ -565,6 +619,17 @@ public sealed class BridgeService : IDisposable
         {
             if (_kinectProcess != null && _kinectProcess.HasExited)
             {
+                if (_recordingReference)
+                {
+                    // No reiniciar automáticamente durante la grabación: el
+                    // proceso nuevo no llevaría --record y la sesión se
+                    // perdería. La ventana de captura detecta la caída y aborta.
+                    Log("Kinect: el puente se cerró durante la grabación; no se reinicia.");
+                    _kinectProcess.Dispose();
+                    _kinectProcess = null;
+                    return;
+                }
+
                 Log("Kinect: el puente se ha cerrado; reiniciando.");
                 _kinectProcess.Dispose();
                 _kinectProcess = null;
@@ -580,7 +645,8 @@ public sealed class BridgeService : IDisposable
             // El proceso sigue vivo pero puede estar colgado (USB, libfreenect,
             // suspender el equipo...). La telemetria llega cada segundo aunque no
             // haya cara; si deja de llegar, se reinicia el puente (con espera).
-            if (_kinectProcess != null && !_kinectProcess.HasExited && _telemetry.PacketsReceived > 0
+            if (!_recordingReference
+                && _kinectProcess != null && !_kinectProcess.HasExited && _telemetry.PacketsReceived > 0
                 && (DateTime.UtcNow - _kinectProcessStartAt).TotalSeconds > 15.0
                 && _telemetry.LastAt != DateTime.MinValue
                 && (DateTime.UtcNow - _telemetry.LastAt).TotalSeconds > 10.0
