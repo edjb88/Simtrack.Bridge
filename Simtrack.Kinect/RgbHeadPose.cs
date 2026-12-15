@@ -132,7 +132,12 @@ namespace Simtrack.Kinect
 
         public bool YuNetEnabled { get { return _yunet != null; } }
 
-        /// <summary>Deteccion con YuNet sobre imagen BGR (RGB de libfreenect ya convertida).</summary>
+        /// <summary>
+        /// Deteccion con YuNet sobre imagen BGR (RGB de libfreenect ya convertida).
+        /// UNIDADES de las salidas: x/y/z en milimetros; yaw/pitch/roll en GRADOS
+        /// (la formula 2D y el PnP convierten internamente de radianes a grados).
+        /// Quien consuma estos valores no debe volver a convertir.
+        /// </summary>
         public bool TryEstimateYuNet(byte[] bgr, out double x, out double y, out double z, out double yaw, out double pitch, out double roll)
         {
             x = 0;

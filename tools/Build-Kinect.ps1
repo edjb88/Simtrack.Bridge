@@ -23,6 +23,7 @@ $freenectSource = Join-Path $root 'Simtrack.Kinect\FreenectHost.cs'
 $sessionSource = Join-Path $root 'Simtrack.Kinect\SessionRecording.cs'
 $rotationSource = Join-Path $root 'Simtrack.Kinect\RotationFilter.cs'
 $markerSource = Join-Path $root 'Simtrack.Kinect\IrMarkerDetector.cs'
+$axisSource = Join-Path $root 'Simtrack.Kinect\AxisConfidence.cs'
 $deps = Join-Path $root 'Simtrack.Kinect\deps'
 
 $openCvDll = Join-Path $deps 'lib\OpenCvSharp.dll'
@@ -64,7 +65,8 @@ Write-Host 'Compilando KinectHost (libfreenect + YuNet/LBF)' -ForegroundColor Cy
     $freenectSource `
     $sessionSource `
     $rotationSource `
-    $markerSource
+    $markerSource `
+    $axisSource
 
 if ($LASTEXITCODE -ne 0) {
     throw 'La compilacion ha fallado.'
