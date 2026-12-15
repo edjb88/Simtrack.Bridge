@@ -1041,3 +1041,64 @@ Pendiente de prueba con Eduard: grabar la primera sesion real (luz buena y luz
 mala) y medir contra ella los criterios de la Vía B (§19/§20: yaw sostenido
 >=35° en el extremo, MAE por bines sin empeorar el centro, salto <=2° al cruzar
 el corte).
+
+## 24. Primera grabacion de referencia guiada (luz buena): verificacion de los gates (15-12-2026)
+
+**Sesion.** `referencia_luzbuena_2026-12-15_120320.skrec` — 14.606.050.852 bytes
+(~14,6 GB), 12:03:20–12:08:46 (5 min 26 s), RGB+profundidad @30 fps, solo luz
+buena; la de luz mala queda pendiente. Grabada con el host en vivo con sensor
+(PR #36). El .skrec contiene solo frames crudos (§21): las poses se recalculan
+en el replay. Duro mayor que el estimado de §23 (~3,5 min / 10 GB) porque los
+gates agotaron su maximo y alargaron la sesion.
+
+**Metodo de verificacion.** Replay sin sensor (`Simtrack.KinectHost.exe
+--replay=... --log=...`) con pose a 1 Hz (315 muestras): `tools/replay_pose_log.txt`
+(crudo) y `tools/replay_yaw_series.csv` (parseado). Contraste con la curva §20 y
+el guion §23.
+
+**Hechos.**
+
+1. **Arranque limpio — no hay contaminacion.** Los primeros ~27 s leen
+   yaw/pitch/roll ≈ 0,0° (|yaw| <= 0,4°) tras el recentrado. La grabacion
+   comienza con el host recién iniciado y los filtros de cero: no hay estado
+   residual de sesiones anteriores. Criterio §23.2 (centro |yaw| <= 3°) cumplido.
+2. **Los extremos leen 14–22,8°.** En los pasos de giro maximo la 2D marca
+   13,9–17,8° y el maximo sostenido es 20,7–22,8° (~10 s) — coherente con §20
+   (GT 30–35° → 2D ~10,6°; GT 35°+ → ~8,9°). El usuario giro ~35–40° reales.
+3. **El gate 35° era inalcanzable.** Banda ±6° ⇒ rango exigido 29–41°; la 2D no
+   paso de 22,8° ⇒ agotamiento garantizado (30 s). El gate 25° (19–31°) solo se
+   rozó (meseta 20,7–22,8°); el 15° (9–21°) era alcanzable pero con vaiven.
+4. **La duracion confirma los agotamientos.** El guion fijo de §23 suma 144 s
+   (los pasos temporizados avanzan siempre); la sesion duro 326 s ⇒ ~182 s
+   restantes en los 6 pasos gateados ≈ 6 × 30 s: prácticamente todos los gates
+   agotaron su maximo (como mucho un hold borderline). Criterio §23.1 ("sin
+   avisos") NO cumplido: la pantalla final debia mostrar avisos "no se alcanzo
+   el rango antes del maximo".
+5. **Perdida de cara en los extremos.** 221 eventos `noface` en el replay
+   (perfil a yaw extremo → YuNet/LBF pierden la cara): la pose se degrada justo
+   donde el gate la necesita; afecta tambien al futuro banco de landmarks.
+6. **El .skrec esta intacto y es reproducible**: replay completo (315 s), salida
+   0, fps 26–28, sin crashes → valido como referencia (entrada cruda para Vía B
+   offline, regla 0c).
+
+**Conclusion.** Los grados que fallaban **no eran contaminacion de antes**: la
+causa es el colapso de la 2D por encima de ~25–30° (§20) + el vaiven en el
+extremo + la perdida de cara. El gate comparaba el yaw fundido de la app
+(retenido adicional menor). Con el pipeline 2D actual los objetivos 35°/25° del
+guion no son alcanzables; el 15° es inestable.
+
+**Acciones derivadas.**
+
+- Guion guiado: bajar los objetivos gateados a <=20° (donde la 2D es fiable,
+  §20), o gatear sobre yaw PnP calibrado (Vía B), o volver los gates
+  informativos (no bloqueantes). Decidir despues de la sesion de luz mala
+  (mismo guion; si se cambia el guion, regrabar luz buena tambien).
+- La Vía B hibrida queda reforzada: la 2D solo es util hasta ~20–25° y los
+  extremos exigen PnP (consecuencias §20). Esta grabacion es el primer banco
+  limpio y reproducible para ello.
+- Pendiente: grabacion de luz mala con el mismo guion.
+
+**Nota de cambios sin documentar antes.** La PR #35 (quitar la doble conversion a
+grados en la confianza por eje qPitch/qRoll, 753fc19) no tenia seccion propia:
+afecta solo a la confianza por eje del paquete de pose, no al yaw emitido; las
+mediciones de §19-§20 no se ven afectadas.

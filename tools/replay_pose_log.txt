@@ -1,0 +1,675 @@
+﻿Simtrack Kinect host v0.5 (libfreenect)
+Focal: 533.0 px
+YuNet: cargado.
+Reproduciendo grabacion: C:\Users\Eduard\AppData\Local\Simtrack\referencia_luzbuena_2026-12-15_120320.skrec (sin sensor Kinect).
+Motor: angulo real 0 grados (compensado en la pose).
+Control: Solo se permite un uso de cada dirección de socket (protocolo/dirección de red/puerto)
+Freenect abierto (RGB/IR + profundidad). Enviando pose a 127.0.0.1:4246.
+freenect frames=28 poses=26 modo=RGB err=5,2 prof=ok | fps=28;poses=26;acc=26;noface=0;err=0;gate=2;range=0;spike=1;det50=3.98;det95=5.14;lbf50=2.35;lbf95=7.27;pnp50=0.82;pnp95=1.318;filt50=0.002;filt95=0.561;age50=8.50;age95=10.50;mode=RGB;dist=71;focal=533;focalerr=0.0
+pose X=  -2,9 Y=  -1,1 Z=  70,5 yaw=  -0,3 pitch=  -0,2 roll=   0,7
+freenect frames=30 poses=28 modo=RGB err=7,1 prof=ok | fps=30;poses=28;acc=28;noface=0;err=2;gate=0;range=0;spike=0;det50=3.98;det95=5.13;lbf50=2.28;lbf95=3.33;pnp50=0.82;pnp95=1.187;filt50=0.002;filt95=0.006;age50=8.50;age95=11.00;mode=RGB;dist=71;focal=533;focalerr=0.0
+pose X=  -2,9 Y=  -1,3 Z=  70,5 yaw=   0,6 pitch=  -0,4 roll=   0,0
+freenect frames=29 poses=29 modo=RGB err=7,2 prof=ok | fps=29;poses=29;acc=29;noface=0;err=0;gate=0;range=0;spike=0;det50=3.98;det95=5.18;lbf50=2.30;lbf95=3.33;pnp50=0.82;pnp95=1.187;filt50=0.002;filt95=0.006;age50=8.50;age95=11.50;mode=RGB;dist=71;focal=533;focalerr=0.0
+pose X=  -2,9 Y=  -1,3 Z=  71,0 yaw=   0,4 pitch=  -0,9 roll=  -0,1
+freenect frames=27 poses=26 modo=RGB err=7,2 prof=ok | fps=27;poses=26;acc=26;noface=0;err=1;gate=0;range=0;spike=0;det50=4.13;det95=5.72;lbf50=2.32;lbf95=3.33;pnp50=0.82;pnp95=1.187;filt50=0.002;filt95=0.006;age50=8.50;age95=11.50;mode=RGB;dist=71;focal=533;focalerr=0.0
+pose X=  -2,9 Y=  -1,1 Z=  70,7 yaw=  -0,1 pitch=  -0,9 roll=   0,4
+freenect frames=28 poses=27 modo=RGB err=5,1 prof=ok | fps=28;poses=27;acc=27;noface=0;err=1;gate=0;range=0;spike=0;det50=4.25;det95=5.93;lbf50=2.32;lbf95=3.33;pnp50=0.84;pnp95=1.291;filt50=0.002;filt95=0.005;age50=9.00;age95=11.50;mode=RGB;dist=71;focal=533;focalerr=0.0
+pose X=  -2,9 Y=  -1,3 Z=  70,5 yaw=  -0,8 pitch=   0,2 roll=   0,1
+freenect frames=28 poses=28 modo=RGB err=4,9 prof=ok | fps=28;poses=28;acc=28;noface=0;err=0;gate=0;range=0;spike=0;det50=4.34;det95=6.06;lbf50=2.29;lbf95=3.29;pnp50=0.82;pnp95=1.244;filt50=0.002;filt95=0.005;age50=9.00;age95=11.50;mode=RGB;dist=71;focal=533;focalerr=0.0
+pose X=  -3,0 Y=  -1,1 Z=  70,5 yaw=  -0,1 pitch=   0,6 roll=   1,0
+freenect frames=28 poses=27 modo=RGB err=7,9 prof=ok | fps=28;poses=27;acc=27;noface=0;err=1;gate=0;range=0;spike=0;det50=4.34;det95=5.94;lbf50=2.24;lbf95=3.25;pnp50=0.81;pnp95=1.223;filt50=0.002;filt95=0.005;age50=8.50;age95=11.50;mode=RGB;dist=71;focal=533;focalerr=0.0
+pose X=  -2,9 Y=  -1,3 Z=  70,7 yaw=   0,1 pitch=   0,7 roll=   0,6
+freenect frames=28 poses=27 modo=RGB err=7,7 prof=ok | fps=28;poses=27;acc=27;noface=0;err=1;gate=0;range=0;spike=0;det50=4.34;det95=5.93;lbf50=2.20;lbf95=3.23;pnp50=0.80;pnp95=1.187;filt50=0.002;filt95=0.005;age50=8.50;age95=11.50;mode=RGB;dist=71;focal=533;focalerr=0.0
+pose X=  -3,0 Y=  -1,7 Z=  70,8 yaw=  -0,6 pitch=   2,2 roll=   0,2
+freenect frames=28 poses=27 modo=RGB err=5,7 prof=ok | fps=28;poses=27;acc=27;noface=0;err=1;gate=0;range=0;spike=0;det50=4.29;det95=5.72;lbf50=2.16;lbf95=3.22;pnp50=0.79;pnp95=1.186;filt50=0.002;filt95=0.004;age50=8.50;age95=11.01;mode=RGB;dist=71;focal=533;focalerr=0.0
+pose X=  -2,9 Y=  -1,1 Z=  71,1 yaw=  -0,1 pitch=   0,3 roll=   0,9
+freenect frames=28 poses=27 modo=RGB err=5,7 prof=ok | fps=28;poses=27;acc=27;noface=0;err=1;gate=0;range=0;spike=0;det50=4.25;det95=5.71;lbf50=2.12;lbf95=3.15;pnp50=0.79;pnp95=1.187;filt50=0.002;filt95=0.004;age50=8.50;age95=11.00;mode=RGB;dist=71;focal=533;focalerr=0.0
+pose X=  -2,9 Y=  -1,1 Z=  71,0 yaw=   0,0 pitch=   0,2 roll=   0,4
+freenect frames=28 poses=27 modo=RGB err=5,6 prof=ok | fps=28;poses=27;acc=27;noface=0;err=1;gate=0;range=0;spike=0;det50=4.19;det95=5.66;lbf50=2.11;lbf95=3.09;pnp50=0.79;pnp95=1.179;filt50=0.002;filt95=0.004;age50=8.50;age95=11.00;mode=RGB;dist=71;focal=533;focalerr=0.0
+pose X=  -2,9 Y=  -1,3 Z=  70,7 yaw=  -0,3 pitch=   1,1 roll=   0,7
+freenect frames=28 poses=28 modo=RGB err=5,6 prof=ok | fps=28;poses=28;acc=28;noface=0;err=0;gate=0;range=0;spike=0;det50=4.14;det95=5.66;lbf50=2.07;lbf95=2.99;pnp50=0.79;pnp95=1.197;filt50=0.002;filt95=0.004;age50=8.50;age95=11.00;mode=RGB;dist=71;focal=533;focalerr=0.0
+pose X=  -2,8 Y=  -1,2 Z=  70,7 yaw=   0,0 pitch=   0,8 roll=   0,9
+freenect frames=27 poses=27 modo=RGB err=5,4 prof=ok | fps=27;poses=27;acc=27;noface=0;err=0;gate=0;range=0;spike=0;det50=4.07;det95=5.66;lbf50=2.06;lbf95=2.92;pnp50=0.79;pnp95=1.232;filt50=0.002;filt95=0.003;age50=8.00;age95=10.50;mode=RGB;dist=71;focal=533;focalerr=0.0
+pose X=  -2,9 Y=  -1,2 Z=  71,0 yaw=   0,1 pitch=   0,9 roll=   1,0
+freenect frames=28 poses=28 modo=RGB err=6,0 prof=ok | fps=28;poses=28;acc=28;noface=0;err=0;gate=0;range=0;spike=0;det50=4.06;det95=5.54;lbf50=2.04;lbf95=2.63;pnp50=0.79;pnp95=1.232;filt50=0.002;filt95=0.003;age50=8.00;age95=10.50;mode=RGB;dist=71;focal=533;focalerr=0.0
+freenect frames=28 poses=27 modo=RGB err=4,7 prof=ok | fps=28;poses=27;acc=27;noface=0;err=1;gate=0;range=0;spike=0;det50=4.01;det95=5.28;lbf50=2.00;lbf95=2.44;pnp50=0.79;pnp95=1.199;filt50=0.002;filt95=0.003;age50=8.00;age95=10.00;mode=RGB;dist=71;focal=533;focalerr=0.0
+pose X=  -2,9 Y=  -1,2 Z=  70,8 yaw=  -0,2 pitch=   1,2 roll=   1,3
+freenect frames=26 poses=25 modo=RGB err=5,2 prof=ok | fps=26;poses=25;acc=25;noface=0;err=1;gate=0;range=0;spike=0;det50=3.95;det95=5.10;lbf50=1.98;lbf95=2.40;pnp50=0.78;pnp95=1.199;filt50=0.002;filt95=0.003;age50=8.00;age95=9.00;mode=RGB;dist=71;focal=533;focalerr=0.0
+pose X=  -2,8 Y=  -1,1 Z=  70,5 yaw=   0,0 pitch=   0,6 roll=   1,0
+freenect frames=29 poses=29 modo=RGB err=5,9 prof=ok | fps=29;poses=29;acc=29;noface=0;err=0;gate=0;range=0;spike=0;det50=3.93;det95=4.82;lbf50=1.97;lbf95=2.35;pnp50=0.79;pnp95=1.232;filt50=0.002;filt95=0.003;age50=8.00;age95=9.00;mode=RGB;dist=71;focal=533;focalerr=0.0
+pose X=  -2,8 Y=  -1,2 Z=  70,8 yaw=   0,4 pitch=   1,1 roll=   1,0
+freenect frames=28 poses=28 modo=RGB err=6,7 prof=ok | fps=28;poses=28;acc=28;noface=0;err=0;gate=0;range=0;spike=0;det50=3.91;det95=4.77;lbf50=1.97;lbf95=2.38;pnp50=0.79;pnp95=1.255;filt50=0.002;filt95=0.003;age50=8.00;age95=9.00;mode=RGB;dist=71;focal=533;focalerr=0.0
+pose X=  -2,8 Y=  -1,1 Z=  70,5 yaw=  -0,6 pitch=  -0,2 roll=   0,1
+freenect frames=27 poses=26 modo=RGB err=5,8 prof=ok | fps=27;poses=26;acc=26;noface=0;err=1;gate=0;range=0;spike=0;det50=3.88;det95=4.77;lbf50=1.97;lbf95=2.40;pnp50=0.80;pnp95=1.255;filt50=0.002;filt95=0.003;age50=8.00;age95=9.00;mode=RGB;dist=71;focal=533;focalerr=0.0
+pose X=  -2,8 Y=  -1,1 Z=  71,1 yaw=   0,1 pitch=   0,2 roll=   0,9
+freenect frames=26 poses=26 modo=RGB err=5,6 prof=ok | fps=26;poses=26;acc=26;noface=0;err=0;gate=0;range=0;spike=0;det50=3.82;det95=4.77;lbf50=1.97;lbf95=2.40;pnp50=0.80;pnp95=1.256;filt50=0.002;filt95=0.003;age50=8.00;age95=9.00;mode=RGB;dist=70;focal=533;focalerr=0.0
+pose X=  -2,8 Y=  -1,3 Z=  70,8 yaw=  -0,2 pitch=   0,6 roll=   0,3
+freenect frames=30 poses=29 modo=RGB err=7,9 prof=ok | fps=30;poses=29;acc=29;noface=0;err=1;gate=0;range=0;spike=0;det50=3.78;det95=4.71;lbf50=1.97;lbf95=2.40;pnp50=0.80;pnp95=1.255;filt50=0.002;filt95=0.003;age50=8.00;age95=9.00;mode=RGB;dist=71;focal=533;focalerr=0.0
+pose X=  -2,8 Y=  -1,1 Z=  70,7 yaw=  -0,9 pitch=  -0,6 roll=   0,4
+freenect frames=27 poses=26 modo=RGB err=4,8 prof=ok | fps=27;poses=26;acc=26;noface=0;err=1;gate=0;range=0;spike=0;det50=3.78;det95=4.71;lbf50=1.97;lbf95=2.37;pnp50=0.81;pnp95=1.256;filt50=0.002;filt95=0.003;age50=8.00;age95=9.00;mode=RGB;dist=71;focal=533;focalerr=0.0
+pose X=  -2,8 Y=  -1,1 Z=  71,0 yaw=  -0,8 pitch=   0,8 roll=   1,0
+freenect frames=28 poses=28 modo=RGB err=5,8 prof=ok | fps=28;poses=28;acc=28;noface=0;err=0;gate=0;range=0;spike=0;det50=3.80;det95=4.71;lbf50=1.96;lbf95=2.36;pnp50=0.80;pnp95=1.255;filt50=0.002;filt95=0.003;age50=8.00;age95=9.00;mode=RGB;dist=71;focal=533;focalerr=0.0
+pose X=  -2,8 Y=  -1,0 Z=  70,8 yaw=  -0,1 pitch=   1,2 roll=   1,2
+freenect frames=29 poses=28 modo=RGB err=6,4 prof=ok | fps=29;poses=28;acc=28;noface=0;err=1;gate=0;range=0;spike=0;det50=3.80;det95=4.71;lbf50=1.96;lbf95=2.36;pnp50=0.81;pnp95=1.230;filt50=0.002;filt95=0.003;age50=8.00;age95=9.00;mode=RGB;dist=71;focal=533;focalerr=0.0
+pose X=  -2,8 Y=  -1,2 Z=  70,7 yaw=  -0,7 pitch=   1,1 roll=   0,9
+freenect frames=30 poses=30 modo=RGB err=5,4 prof=ok | fps=30;poses=30;acc=30;noface=0;err=0;gate=0;range=0;spike=0;det50=3.78;det95=4.70;lbf50=1.96;lbf95=2.36;pnp50=0.82;pnp95=1.273;filt50=0.002;filt95=0.003;age50=8.00;age95=9.00;mode=RGB;dist=71;focal=533;focalerr=0.0
+pose X=  -2,8 Y=  -1,0 Z=  70,5 yaw=  -0,7 pitch=   0,1 roll=   1,1
+freenect frames=30 poses=29 modo=RGB err=6,2 prof=ok | fps=30;poses=29;acc=29;noface=0;err=1;gate=0;range=0;spike=0;det50=3.78;det95=4.80;lbf50=1.97;lbf95=2.44;pnp50=0.83;pnp95=1.278;filt50=0.002;filt95=0.003;age50=8.00;age95=9.50;mode=RGB;dist=71;focal=533;focalerr=0.0
+pose X=  -2,8 Y=  -1,0 Z=  70,8 yaw=  -0,4 pitch=  -0,2 roll=   1,0
+freenect frames=24 poses=24 modo=RGB err=5,4 prof=ok | fps=24;poses=24;acc=24;noface=0;err=0;gate=0;range=0;spike=0;det50=3.80;det95=6.05;lbf50=1.98;lbf95=3.82;pnp50=0.87;pnp95=1.620;filt50=0.002;filt95=0.004;age50=8.00;age95=13.00;mode=RGB;dist=71;focal=533;focalerr=0.0
+freenect frames=24 poses=24 modo=RGB err=7,5 prof=ok | fps=24;poses=24;acc=24;noface=0;err=0;gate=0;range=0;spike=0;det50=3.82;det95=6.48;lbf50=2.01;lbf95=4.35;pnp50=0.89;pnp95=1.757;filt50=0.002;filt95=0.004;age50=8.00;age95=14.00;mode=RGB;dist=71;focal=533;focalerr=0.0
+pose X=  -2,8 Y=  -1,1 Z=  70,8 yaw=  -0,6 pitch=  -0,2 roll=   0,9
+freenect frames=25 poses=25 modo=RGB err=5,7 prof=ok | fps=25;poses=25;acc=25;noface=0;err=0;gate=0;range=0;spike=0;det50=3.87;det95=6.76;lbf50=2.05;lbf95=4.68;pnp50=0.93;pnp95=1.801;filt50=0.002;filt95=0.005;age50=8.00;age95=14.50;mode=RGB;dist=70;focal=533;focalerr=0.0
+pose X=  -2,8 Y=  -1,1 Z=  70,8 yaw=  -0,4 pitch=  -0,3 roll=   0,7
+freenect frames=28 poses=27 modo=RGB err=5,6 prof=ok | fps=28;poses=27;acc=27;noface=0;err=1;gate=0;range=0;spike=0;det50=3.95;det95=7.09;lbf50=2.11;lbf95=5.00;pnp50=0.98;pnp95=1.924;filt50=0.002;filt95=0.005;age50=8.00;age95=15.00;mode=RGB;dist=71;focal=533;focalerr=0.0
+pose X=  -2,8 Y=  -1,1 Z=  70,7 yaw=  -0,4 pitch=   0,2 roll=   0,6
+freenect frames=23 poses=23 modo=RGB err=6,0 prof=ok | fps=23;poses=23;acc=23;noface=0;err=0;gate=0;range=0;spike=0;det50=4.15;det95=7.34;lbf50=2.20;lbf95=5.08;pnp50=1.02;pnp95=1.939;filt50=0.002;filt95=0.005;age50=8.50;age95=15.99;mode=RGB;dist=71;focal=533;focalerr=0.0
+pose X=  -2,7 Y=  -1,2 Z=  70,7 yaw=  -0,3 pitch=   0,3 roll=   0,8
+freenect frames=23 poses=23 modo=RGB err=4,4 prof=ok | fps=23;poses=23;acc=23;noface=0;err=0;gate=0;range=0;spike=0;det50=4.86;det95=7.50;lbf50=2.54;lbf95=5.19;pnp50=1.08;pnp95=2.010;filt50=0.002;filt95=0.005;age50=11.00;age95=16.00;mode=RGB;dist=71;focal=533;focalerr=0.0
+freenect frames=22 poses=21 modo=RGB err=3,4 prof=ok | fps=22;poses=21;acc=21;noface=0;err=1;gate=0;range=0;spike=1;det50=5.40;det95=7.60;lbf50=3.45;lbf95=5.24;pnp50=1.08;pnp95=2.010;filt50=0.003;filt95=0.005;age50=12.00;age95=16.00;mode=RGB;dist=72;focal=533;focalerr=0.0
+pose X=   1,0 Y=  -1,0 Z=  71,7 yaw=  16,8 pitch=  -3,9 roll=  -4,9
+freenect frames=24 poses=24 modo=RGB err=3,3 prof=ok | fps=24;poses=24;acc=24;noface=0;err=0;gate=0;range=0;spike=0;det50=5.74;det95=7.89;lbf50=3.59;lbf95=5.26;pnp50=1.08;pnp95=2.010;filt50=0.003;filt95=0.006;age50=12.50;age95=16.01;mode=RGB;dist=72;focal=533;focalerr=0.0
+pose X=   1,0 Y=  -0,9 Z=  71,4 yaw=  13,9 pitch=  -3,7 roll=  -4,6
+freenect frames=24 poses=24 modo=RGB err=2,9 prof=ok | fps=24;poses=24;acc=24;noface=0;err=0;gate=0;range=0;spike=1;det50=5.93;det95=7.90;lbf50=3.67;lbf95=5.34;pnp50=1.08;pnp95=2.010;filt50=0.003;filt95=0.006;age50=13.00;age95=16.49;mode=RGB;dist=72;focal=533;focalerr=0.0
+pose X=   0,9 Y=  -1,0 Z=  71,6 yaw=  16,7 pitch=  -2,9 roll=  -3,7
+freenect frames=24 poses=24 modo=RGB err=2,6 prof=ok | fps=24;poses=24;acc=24;noface=0;err=0;gate=0;range=0;spike=0;det50=6.12;det95=7.98;lbf50=3.75;lbf95=5.34;pnp50=1.07;pnp95=2.010;filt50=0.003;filt95=0.006;age50=13.00;age95=16.50;mode=RGB;dist=72;focal=533;focalerr=0.0
+pose X=   0,9 Y=  -1,0 Z=  71,9 yaw=  15,0 pitch=  -3,0 roll=  -3,4
+freenect frames=25 poses=25 modo=RGB err=3,5 prof=ok | fps=25;poses=25;acc=25;noface=0;err=0;gate=0;range=0;spike=0;det50=6.27;det95=8.05;lbf50=3.82;lbf95=5.48;pnp50=1.06;pnp95=2.010;filt50=0.003;filt95=0.006;age50=13.00;age95=16.50;mode=RGB;dist=72;focal=533;focalerr=0.0
+freenect frames=26 poses=26 modo=RGB err=3,4 prof=ok | fps=26;poses=26;acc=26;noface=0;err=0;gate=0;range=0;spike=1;det50=6.39;det95=8.07;lbf50=3.90;lbf95=5.71;pnp50=1.04;pnp95=2.062;filt50=0.003;filt95=0.006;age50=13.50;age95=16.50;mode=RGB;dist=72;focal=533;focalerr=0.0
+pose X=   1,0 Y=  -1,1 Z=  71,6 yaw=  16,2 pitch=  -3,0 roll=  -4,2
+freenect frames=28 poses=28 modo=RGB err=2,7 prof=ok | fps=28;poses=28;acc=28;noface=0;err=0;gate=0;range=0;spike=1;det50=6.44;det95=8.14;lbf50=3.91;lbf95=5.71;pnp50=0.88;pnp95=1.937;filt50=0.003;filt95=0.006;age50=13.50;age95=16.50;mode=RGB;dist=72;focal=533;focalerr=0.0
+pose X=   1,3 Y=  -1,3 Z=  71,7 yaw=  12,2 pitch=  -4,2 roll=  -4,6
+freenect frames=23 poses=23 modo=RGB err=3,7 prof=ok | fps=23;poses=23;acc=23;noface=0;err=0;gate=0;range=0;spike=0;det50=6.48;det95=8.25;lbf50=3.88;lbf95=5.47;pnp50=0.80;pnp95=1.911;filt50=0.003;filt95=0.006;age50=13.50;age95=16.49;mode=RGB;dist=71;focal=533;focalerr=0.0
+pose X=   1,3 Y=  -1,5 Z=  71,4 yaw=  11,0 pitch=  -5,8 roll=  -3,5
+freenect frames=26 poses=26 modo=RGB err=3,5 prof=ok | fps=26;poses=26;acc=26;noface=0;err=0;gate=0;range=0;spike=0;det50=6.57;det95=8.40;lbf50=3.88;lbf95=5.39;pnp50=0.74;pnp95=1.865;filt50=0.004;filt95=0.006;age50=13.50;age95=16.49;mode=RGB;dist=72;focal=533;focalerr=0.0
+pose X=   1,3 Y=  -1,7 Z=  71,7 yaw=   8,6 pitch=  -5,8 roll=  -4,7
+freenect frames=26 poses=26 modo=RGB err=4,1 prof=ok | fps=26;poses=26;acc=26;noface=0;err=0;gate=0;range=0;spike=1;det50=6.58;det95=8.55;lbf50=3.86;lbf95=5.30;pnp50=0.71;pnp95=1.757;filt50=0.004;filt95=0.006;age50=13.50;age95=16.00;mode=RGB;dist=72;focal=533;focalerr=0.0
+pose X=   1,0 Y=  -1,4 Z=  71,7 yaw=  15,9 pitch=  -4,5 roll=  -1,4
+freenect frames=25 poses=25 modo=RGB err=3,5 prof=ok | fps=25;poses=25;acc=25;noface=0;err=0;gate=0;range=0;spike=0;det50=6.61;det95=8.55;lbf50=3.84;lbf95=5.39;pnp50=0.69;pnp95=1.524;filt50=0.004;filt95=0.006;age50=13.00;age95=16.00;mode=RGB;dist=71;focal=533;focalerr=0.0
+freenect frames=23 poses=23 modo=RGB err=3,1 prof=ok | fps=23;poses=23;acc=23;noface=0;err=0;gate=0;range=0;spike=0;det50=6.61;det95=8.53;lbf50=3.82;lbf95=5.23;pnp50=0.66;pnp95=1.247;filt50=0.004;filt95=0.006;age50=13.00;age95=16.00;mode=RGB;dist=72;focal=533;focalerr=0.0
+pose X=   0,9 Y=  -1,5 Z=  71,7 yaw=  15,5 pitch=  -5,1 roll=  -1,0
+freenect frames=27 poses=27 modo=RGB err=3,5 prof=ok | fps=27;poses=27;acc=27;noface=0;err=0;gate=0;range=0;spike=0;det50=6.55;det95=8.53;lbf50=3.76;lbf95=5.21;pnp50=0.64;pnp95=1.165;filt50=0.004;filt95=0.006;age50=13.00;age95=16.00;mode=RGB;dist=72;focal=533;focalerr=0.0
+pose X=   1,0 Y=  -1,6 Z=  71,7 yaw=  17,8 pitch=  -5,0 roll=  -0,6
+freenect frames=28 poses=27 modo=RGB err=4,7 prof=ok | fps=28;poses=27;acc=27;noface=0;err=1;gate=0;range=0;spike=2;det50=6.44;det95=8.44;lbf50=3.72;lbf95=5.07;pnp50=0.62;pnp95=1.144;filt50=0.003;filt95=0.006;age50=12.99;age95=15.51;mode=RGB;dist=71;focal=533;focalerr=0.0
+pose X=  -3,0 Y=  -2,2 Z=  69,8 yaw=   1,5 pitch=  -1,4 roll=  -0,4
+freenect frames=29 poses=26 modo=RGB err=5,5 prof=ok | fps=29;poses=26;acc=26;noface=0;err=3;gate=0;range=0;spike=0;det50=6.27;det95=8.44;lbf50=3.66;lbf95=5.07;pnp50=0.63;pnp95=1.165;filt50=0.003;filt95=0.006;age50=12.50;age95=15.50;mode=RGB;dist=70;focal=533;focalerr=0.0
+pose X=  -3,1 Y=  -2,2 Z=  70,4 yaw=   1,5 pitch=   1,0 roll=   2,0
+freenect frames=30 poses=29 modo=RGB err=5,9 prof=ok | fps=30;poses=29;acc=29;noface=0;err=1;gate=0;range=0;spike=0;det50=5.99;det95=8.40;lbf50=3.43;lbf95=4.97;pnp50=0.63;pnp95=1.136;filt50=0.003;filt95=0.005;age50=12.00;age95=15.50;mode=RGB;dist=70;focal=533;focalerr=0.0
+pose X=  -2,9 Y=  -2,1 Z=  70,1 yaw=   3,6 pitch=  -0,6 roll=   2,3
+freenect frames=27 poses=27 modo=RGB err=6,1 prof=ok | fps=27;poses=27;acc=27;noface=0;err=0;gate=0;range=0;spike=0;det50=5.48;det95=8.30;lbf50=3.22;lbf95=4.86;pnp50=0.63;pnp95=1.134;filt50=0.003;filt95=0.005;age50=11.00;age95=15.50;mode=RGB;dist=70;focal=533;focalerr=0.0
+pose X=  -2,8 Y=  -2,4 Z=  69,7 yaw=  -1,4 pitch=  -2,8 roll=   1,7
+freenect frames=28 poses=26 modo=RGB err=6,1 prof=ok | fps=28;poses=26;acc=26;noface=0;err=2;gate=0;range=0;spike=0;det50=5.19;det95=8.27;lbf50=2.86;lbf95=4.80;pnp50=0.64;pnp95=1.135;filt50=0.003;filt95=0.005;age50=10.00;age95=15.49;mode=RGB;dist=71;focal=533;focalerr=0.0
+pose X=  -7,8 Y=  -3,3 Z=  71,9 yaw=   3,9 pitch=  10,6 roll=  19,4
+freenect frames=29 poses=29 modo=RGB err=6,7 prof=ok | fps=29;poses=29;acc=29;noface=0;err=0;gate=0;range=0;spike=0;det50=4.90;det95=8.08;lbf50=2.56;lbf95=4.48;pnp50=0.63;pnp95=1.116;filt50=0.002;filt95=0.005;age50=9.50;age95=15.00;mode=RGB;dist=72;focal=533;focalerr=0.0
+pose X=  -7,9 Y=  -3,3 Z=  71,7 yaw=   4,9 pitch=  10,6 roll=  19,6
+freenect frames=30 poses=30 modo=RGB err=6,6 prof=ok | fps=30;poses=30;acc=30;noface=0;err=0;gate=0;range=0;spike=0;det50=4.73;det95=7.77;lbf50=2.44;lbf95=4.40;pnp50=0.60;pnp95=1.109;filt50=0.002;filt95=0.005;age50=9.00;age95=14.50;mode=RGB;dist=72;focal=533;focalerr=0.0
+pose X=  -8,0 Y=  -3,4 Z=  71,7 yaw=   5,8 pitch=  10,2 roll=  19,7
+freenect frames=30 poses=30 modo=RGB err=7,1 prof=ok | fps=30;poses=30;acc=30;noface=0;err=0;gate=0;range=0;spike=0;det50=4.51;det95=7.13;lbf50=2.32;lbf95=4.08;pnp50=0.58;pnp95=1.107;filt50=0.002;filt95=0.004;age50=9.00;age95=13.50;mode=RGB;dist=72;focal=533;focalerr=0.0
+pose X=  -7,8 Y=  -3,4 Z=  71,6 yaw=   6,3 pitch=  10,6 roll=  20,0
+freenect frames=28 poses=28 modo=RGB err=6,7 prof=ok | fps=28;poses=28;acc=28;noface=0;err=0;gate=0;range=0;spike=0;det50=4.45;det95=6.60;lbf50=2.25;lbf95=3.72;pnp50=0.58;pnp95=1.105;filt50=0.002;filt95=0.004;age50=8.50;age95=12.00;mode=RGB;dist=72;focal=533;focalerr=0.0
+pose X=  -7,7 Y=  -3,5 Z=  71,7 yaw=   6,2 pitch=  10,1 roll=  19,9
+freenect frames=29 poses=29 modo=RGB err=6,8 prof=ok | fps=29;poses=29;acc=29;noface=0;err=0;gate=0;range=0;spike=0;det50=4.45;det95=6.15;lbf50=2.20;lbf95=3.36;pnp50=0.58;pnp95=1.096;filt50=0.002;filt95=0.004;age50=8.50;age95=11.00;mode=RGB;dist=72;focal=533;focalerr=0.0
+pose X=  -7,7 Y=  -3,6 Z=  71,6 yaw=   6,1 pitch=  10,6 roll=  20,2
+freenect frames=29 poses=29 modo=RGB err=6,3 prof=ok | fps=29;poses=29;acc=29;noface=0;err=0;gate=0;range=0;spike=0;det50=4.48;det95=6.13;lbf50=2.20;lbf95=3.36;pnp50=0.58;pnp95=1.096;filt50=0.002;filt95=0.004;age50=8.50;age95=11.00;mode=RGB;dist=72;focal=533;focalerr=0.0
+pose X=  -8,0 Y=  -3,5 Z=  71,7 yaw=   5,2 pitch=   9,7 roll=  20,4
+freenect frames=28 poses=28 modo=RGB err=6,3 prof=ok | fps=28;poses=28;acc=28;noface=0;err=0;gate=0;range=0;spike=0;det50=4.48;det95=6.17;lbf50=2.17;lbf95=3.33;pnp50=0.57;pnp95=1.044;filt50=0.002;filt95=0.004;age50=8.50;age95=11.00;mode=RGB;dist=72;focal=533;focalerr=0.0
+pose X=  -8,0 Y=  -3,6 Z=  71,7 yaw=   5,4 pitch=   9,3 roll=  20,7
+freenect frames=28 poses=28 modo=RGB err=6,8 prof=ok | fps=28;poses=28;acc=28;noface=0;err=0;gate=0;range=0;spike=0;det50=4.41;det95=6.13;lbf50=2.17;lbf95=3.32;pnp50=0.56;pnp95=0.892;filt50=0.002;filt95=0.004;age50=8.50;age95=11.00;mode=RGB;dist=72;focal=533;focalerr=0.0
+pose X=  -7,8 Y=  -3,6 Z=  71,7 yaw=   5,2 pitch=   9,2 roll=  20,5
+freenect frames=29 poses=29 modo=RGB err=6,5 prof=ok | fps=29;poses=29;acc=29;noface=0;err=0;gate=0;range=0;spike=0;det50=4.35;det95=6.01;lbf50=2.14;lbf95=3.28;pnp50=0.55;pnp95=0.873;filt50=0.002;filt95=0.004;age50=8.50;age95=11.00;mode=RGB;dist=72;focal=533;focalerr=0.0
+pose X=  -7,7 Y=  -3,8 Z=  71,6 yaw=   5,0 pitch=   9,5 roll=  20,7
+freenect frames=29 poses=29 modo=RGB err=6,4 prof=ok | fps=29;poses=29;acc=29;noface=0;err=0;gate=0;range=0;spike=0;det50=4.25;det95=5.94;lbf50=2.11;lbf95=3.19;pnp50=0.54;pnp95=0.849;filt50=0.002;filt95=0.004;age50=8.00;age95=10.50;mode=RGB;dist=72;focal=533;focalerr=0.0
+pose X=  -7,9 Y=  -3,7 Z=  71,7 yaw=   3,9 pitch=   8,4 roll=  20,6
+freenect frames=28 poses=28 modo=RGB err=7,0 prof=ok | fps=28;poses=28;acc=28;noface=0;err=0;gate=0;range=0;spike=0;det50=4.19;det95=5.94;lbf50=2.10;lbf95=3.14;pnp50=0.55;pnp95=0.822;filt50=0.002;filt95=0.003;age50=8.00;age95=10.50;mode=RGB;dist=72;focal=533;focalerr=0.0
+freenect frames=28 poses=28 modo=RGB err=6,6 prof=ok | fps=28;poses=28;acc=28;noface=0;err=0;gate=0;range=0;spike=0;det50=4.13;det95=5.89;lbf50=2.07;lbf95=3.01;pnp50=0.55;pnp95=0.786;filt50=0.002;filt95=0.003;age50=8.00;age95=10.50;mode=RGB;dist=72;focal=533;focalerr=0.0
+pose X=  -8,0 Y=  -3,6 Z=  71,7 yaw=   5,0 pitch=   9,0 roll=  20,6
+freenect frames=27 poses=22 modo=RGB err=6,1 prof=ok | fps=27;poses=22;acc=22;noface=0;err=5;gate=0;range=0;spike=1;det50=4.16;det95=5.88;lbf50=2.06;lbf95=2.97;pnp50=0.55;pnp95=0.915;filt50=0.002;filt95=0.003;age50=8.00;age95=10.50;mode=RGB;dist=71;focal=533;focalerr=0.0
+pose X=  -3,4 Y=  -2,0 Z=  70,8 yaw=  -4,0 pitch=  -2,9 roll=   1,4
+freenect frames=29 poses=26 modo=RGB err=7,4 prof=inestable | fps=29;poses=26;acc=26;noface=0;err=3;gate=0;range=0;spike=0;det50=4.13;det95=5.85;lbf50=2.05;lbf95=2.92;pnp50=0.56;pnp95=0.943;filt50=0.002;filt95=0.003;age50=8.00;age95=10.00;mode=RGB;dist=79;focal=533;focalerr=0.0
+pose X=  -3,3 Y=  -2,4 Z=  70,4 yaw=   0,0 pitch=   1,7 roll=  -0,7
+freenect frames=27 poses=25 modo=RGB err=7,4 prof=ok | fps=27;poses=25;acc=25;noface=0;err=2;gate=0;range=0;spike=0;det50=4.05;det95=5.50;lbf50=2.03;lbf95=2.63;pnp50=0.58;pnp95=0.982;filt50=0.002;filt95=0.003;age50=8.00;age95=10.00;mode=RGB;dist=71;focal=533;focalerr=0.0
+pose X=  -3,3 Y=  -2,6 Z=  70,5 yaw=   1,1 pitch=   1,0 roll=   1,7
+freenect frames=27 poses=27 modo=RGB err=6,8 prof=ok | fps=27;poses=27;acc=27;noface=0;err=0;gate=0;range=0;spike=0;det50=4.04;det95=5.20;lbf50=2.02;lbf95=2.55;pnp50=0.59;pnp95=0.982;filt50=0.002;filt95=0.003;age50=8.00;age95=9.50;mode=RGB;dist=71;focal=533;focalerr=0.0
+pose X=  -3,1 Y=  -2,6 Z=  71,0 yaw=  -1,6 pitch=   1,7 roll=   1,7
+freenect frames=26 poses=26 modo=RGB err=6,7 prof=ok | fps=26;poses=26;acc=26;noface=0;err=0;gate=0;range=0;spike=0;det50=4.02;det95=5.03;lbf50=2.02;lbf95=2.50;pnp50=0.62;pnp95=0.997;filt50=0.002;filt95=0.003;age50=8.00;age95=9.01;mode=RGB;dist=71;focal=533;focalerr=0.0
+pose X=  -3,1 Y=  -2,7 Z=  71,1 yaw=  -3,0 pitch=   1,5 roll=   1,2
+freenect frames=28 poses=27 modo=RGB err=4,7 prof=ok | fps=28;poses=27;acc=27;noface=0;err=1;gate=0;range=0;spike=0;det50=4.02;det95=4.78;lbf50=2.02;lbf95=2.45;pnp50=0.63;pnp95=1.053;filt50=0.002;filt95=0.003;age50=8.00;age95=9.00;mode=RGB;dist=72;focal=533;focalerr=0.0
+pose X=  -1,7 Y=  -2,3 Z=  72,5 yaw=   3,5 pitch=  -2,8 roll=  -6,4
+freenect frames=28 poses=27 modo=RGB err=4,7 prof=ok | fps=28;poses=27;acc=27;noface=0;err=1;gate=0;range=0;spike=1;det50=4.02;det95=4.81;lbf50=2.03;lbf95=2.46;pnp50=0.63;pnp95=1.089;filt50=0.002;filt95=0.003;age50=8.00;age95=9.00;mode=RGB;dist=72;focal=533;focalerr=0.0
+pose X=  -1,2 Y=  -2,1 Z=  72,0 yaw=   6,4 pitch=  -4,3 roll=  -5,4
+freenect frames=28 poses=28 modo=RGB err=4,9 prof=ok | fps=28;poses=28;acc=28;noface=0;err=0;gate=0;range=0;spike=0;det50=4.07;det95=4.95;lbf50=2.04;lbf95=2.48;pnp50=0.63;pnp95=1.089;filt50=0.002;filt95=0.003;age50=8.00;age95=9.00;mode=RGB;dist=72;focal=533;focalerr=0.0
+pose X=  -1,4 Y=  -2,3 Z=  72,2 yaw=   7,5 pitch=  -4,9 roll=  -4,7
+freenect frames=28 poses=28 modo=RGB err=4,7 prof=ok | fps=28;poses=28;acc=28;noface=0;err=0;gate=0;range=0;spike=0;det50=4.09;det95=4.95;lbf50=2.06;lbf95=2.49;pnp50=0.63;pnp95=1.089;filt50=0.002;filt95=0.003;age50=8.00;age95=9.00;mode=RGB;dist=72;focal=533;focalerr=0.0
+pose X=  -1,3 Y=  -2,2 Z=  72,3 yaw=   4,7 pitch=  -4,1 roll=  -6,1
+freenect frames=29 poses=29 modo=RGB err=4,9 prof=ok | fps=29;poses=29;acc=29;noface=0;err=0;gate=0;range=0;spike=0;det50=4.14;det95=4.95;lbf50=2.06;lbf95=2.48;pnp50=0.62;pnp95=1.089;filt50=0.002;filt95=0.003;age50=8.00;age95=9.00;mode=RGB;dist=73;focal=533;focalerr=0.0
+pose X=  -1,3 Y=  -2,2 Z=  72,3 yaw=   5,7 pitch=  -3,6 roll=  -6,0
+freenect frames=29 poses=29 modo=RGB err=5,6 prof=ok | fps=29;poses=29;acc=29;noface=0;err=0;gate=0;range=0;spike=0;det50=4.15;det95=4.91;lbf50=2.06;lbf95=2.49;pnp50=0.62;pnp95=1.089;filt50=0.002;filt95=0.003;age50=8.00;age95=9.00;mode=RGB;dist=72;focal=533;focalerr=0.0
+pose X=  -1,2 Y=  -2,3 Z=  72,2 yaw=   5,3 pitch=  -4,3 roll=  -5,5
+freenect frames=28 poses=28 modo=RGB err=5,1 prof=ok | fps=28;poses=28;acc=28;noface=0;err=0;gate=0;range=0;spike=0;det50=4.14;det95=4.94;lbf50=2.06;lbf95=2.50;pnp50=0.60;pnp95=1.035;filt50=0.002;filt95=0.003;age50=8.00;age95=9.01;mode=RGB;dist=72;focal=533;focalerr=0.0
+pose X=  -1,4 Y=  -2,2 Z=  72,2 yaw=   7,1 pitch=  -4,3 roll=  -4,5
+freenect frames=30 poses=30 modo=RGB err=5,3 prof=ok | fps=30;poses=30;acc=30;noface=0;err=0;gate=0;range=0;spike=0;det50=4.18;det95=5.00;lbf50=2.07;lbf95=2.49;pnp50=0.56;pnp95=1.013;filt50=0.002;filt95=0.003;age50=8.00;age95=9.01;mode=RGB;dist=72;focal=533;focalerr=0.0
+freenect frames=28 poses=28 modo=RGB err=5,4 prof=ok | fps=28;poses=28;acc=28;noface=0;err=0;gate=0;range=0;spike=0;det50=4.18;det95=5.00;lbf50=2.07;lbf95=2.51;pnp50=0.54;pnp95=0.929;filt50=0.002;filt95=0.003;age50=8.00;age95=9.00;mode=RGB;dist=73;focal=533;focalerr=0.0
+pose X=  -1,4 Y=  -2,2 Z=  72,3 yaw=   4,3 pitch=  -2,4 roll=  -5,7
+freenect frames=28 poses=28 modo=RGB err=5,7 prof=ok | fps=28;poses=28;acc=28;noface=0;err=0;gate=0;range=0;spike=0;det50=4.15;det95=5.00;lbf50=2.06;lbf95=2.51;pnp50=0.52;pnp95=0.893;filt50=0.002;filt95=0.003;age50=8.00;age95=9.00;mode=RGB;dist=72;focal=533;focalerr=0.0
+pose X=  -1,6 Y=  -2,2 Z=  72,6 yaw=   4,7 pitch=  -2,7 roll=  -5,8
+freenect frames=29 poses=29 modo=RGB err=4,7 prof=ok | fps=29;poses=29;acc=29;noface=0;err=0;gate=0;range=0;spike=0;det50=4.14;det95=4.93;lbf50=2.06;lbf95=2.50;pnp50=0.50;pnp95=0.875;filt50=0.002;filt95=0.003;age50=8.00;age95=9.00;mode=RGB;dist=73;focal=533;focalerr=0.0
+pose X=  -1,6 Y=  -2,3 Z=  72,8 yaw=   5,4 pitch=  -3,2 roll=  -6,7
+freenect frames=29 poses=29 modo=RGB err=5,8 prof=ok | fps=29;poses=29;acc=29;noface=0;err=0;gate=0;range=0;spike=0;det50=4.10;det95=4.93;lbf50=2.04;lbf95=2.51;pnp50=0.50;pnp95=0.743;filt50=0.002;filt95=0.003;age50=8.00;age95=9.00;mode=RGB;dist=73;focal=533;focalerr=0.0
+pose X=  -1,4 Y=  -2,2 Z=  72,5 yaw=   4,8 pitch=  -3,8 roll=  -5,9
+freenect frames=30 poses=29 modo=RGB err=6,5 prof=ok | fps=30;poses=29;acc=29;noface=0;err=1;gate=0;range=0;spike=0;det50=4.08;det95=4.93;lbf50=2.03;lbf95=2.51;pnp50=0.49;pnp95=0.740;filt50=0.002;filt95=0.003;age50=8.00;age95=9.00;mode=RGB;dist=73;focal=533;focalerr=0.0
+pose X=  -1,6 Y=  -2,2 Z=  72,9 yaw=   4,6 pitch=  -2,3 roll=  -5,0
+freenect frames=28 poses=26 modo=RGB err=5,8 prof=ok | fps=28;poses=26;acc=26;noface=0;err=2;gate=0;range=0;spike=0;det50=4.03;det95=4.91;lbf50=2.02;lbf95=2.50;pnp50=0.50;pnp95=0.748;filt50=0.002;filt95=0.003;age50=8.00;age95=9.00;mode=RGB;dist=72;focal=533;focalerr=0.0
+pose X=  -1,6 Y=  -2,1 Z=  72,5 yaw=   4,7 pitch=  -2,7 roll=  -4,5
+freenect frames=30 poses=30 modo=RGB err=7,8 prof=ok | fps=30;poses=30;acc=30;noface=0;err=0;gate=0;range=0;spike=0;det50=4.05;det95=4.92;lbf50=2.02;lbf95=2.51;pnp50=0.50;pnp95=0.761;filt50=0.002;filt95=0.003;age50=8.00;age95=9.00;mode=RGB;dist=73;focal=533;focalerr=0.0
+pose X=  -1,6 Y=  -2,1 Z=  72,8 yaw=   3,4 pitch=  -2,6 roll=  -5,2
+freenect frames=28 poses=27 modo=RGB err=5,2 prof=ok | fps=28;poses=27;acc=27;noface=0;err=1;gate=0;range=0;spike=0;det50=4.02;det95=4.93;lbf50=2.01;lbf95=2.51;pnp50=0.51;pnp95=0.749;filt50=0.002;filt95=0.003;age50=8.00;age95=9.00;mode=RGB;dist=73;focal=533;focalerr=0.0
+pose X=  -1,5 Y=  -2,2 Z=  72,5 yaw=   4,7 pitch=  -3,2 roll=  -5,7
+freenect frames=27 poses=27 modo=RGB err=6,0 prof=ok | fps=27;poses=27;acc=27;noface=0;err=0;gate=0;range=0;spike=0;det50=4.00;det95=4.95;lbf50=2.01;lbf95=2.51;pnp50=0.51;pnp95=0.749;filt50=0.002;filt95=0.003;age50=8.00;age95=9.00;mode=RGB;dist=73;focal=533;focalerr=0.0
+pose X=  -1,6 Y=  -2,3 Z=  73,1 yaw=   4,6 pitch=  -2,4 roll=  -5,6
+freenect frames=27 poses=26 modo=RGB err=8,8 prof=ok | fps=27;poses=26;acc=26;noface=0;err=1;gate=0;range=0;spike=0;det50=3.98;det95=4.91;lbf50=2.01;lbf95=2.50;pnp50=0.52;pnp95=0.761;filt50=0.002;filt95=0.003;age50=8.00;age95=9.00;mode=RGB;dist=73;focal=533;focalerr=0.0
+pose X=  -1,7 Y=  -2,3 Z=  72,9 yaw=   5,3 pitch=  -1,0 roll=  -4,7
+freenect frames=29 poses=26 modo=RGB err=8,4 prof=ok | fps=29;poses=26;acc=26;noface=0;err=3;gate=0;range=0;spike=0;det50=3.98;det95=4.93;lbf50=2.01;lbf95=2.50;pnp50=0.52;pnp95=0.782;filt50=0.002;filt95=0.003;age50=8.00;age95=9.00;mode=RGB;dist=73;focal=533;focalerr=0.0
+pose X=  -1,5 Y=  -2,2 Z=  72,8 yaw=   6,4 pitch=  -0,6 roll=  -3,8
+freenect frames=29 poses=29 modo=RGB err=5,5 prof=ok | fps=29;poses=29;acc=29;noface=0;err=0;gate=0;range=0;spike=0;det50=3.98;det95=4.92;lbf50=2.00;lbf95=2.44;pnp50=0.52;pnp95=0.786;filt50=0.002;filt95=0.003;age50=8.00;age95=9.00;mode=RGB;dist=73;focal=533;focalerr=0.0
+pose X=  -1,6 Y=  -2,2 Z=  72,5 yaw=   4,0 pitch=  -1,2 roll=  -4,5
+freenect frames=28 poses=27 modo=RGB err=5,4 prof=ok | fps=28;poses=27;acc=27;noface=0;err=1;gate=0;range=0;spike=0;det50=3.95;det95=4.91;lbf50=2.00;lbf95=2.44;pnp50=0.52;pnp95=0.767;filt50=0.002;filt95=0.003;age50=7.99;age95=9.00;mode=RGB;dist=72;focal=533;focalerr=0.0
+pose X=  -1,4 Y=  -2,3 Z=  72,5 yaw=   3,4 pitch=  -0,1 roll=  -5,3
+freenect frames=28 poses=28 modo=RGB err=8,3 prof=ok | fps=28;poses=28;acc=28;noface=0;err=0;gate=0;range=0;spike=0;det50=3.94;det95=4.91;lbf50=1.99;lbf95=2.44;pnp50=0.52;pnp95=0.761;filt50=0.002;filt95=0.003;age50=7.50;age95=9.00;mode=RGB;dist=73;focal=533;focalerr=0.0
+pose X=  -1,6 Y=  -2,4 Z=  72,3 yaw=   4,0 pitch=  -2,8 roll=  -6,5
+freenect frames=29 poses=29 modo=RGB err=5,8 prof=ok | fps=29;poses=29;acc=29;noface=0;err=0;gate=0;range=0;spike=0;det50=3.95;det95=4.92;lbf50=2.00;lbf95=2.44;pnp50=0.53;pnp95=0.761;filt50=0.002;filt95=0.003;age50=7.68;age95=9.00;mode=RGB;dist=73;focal=533;focalerr=0.0
+pose X=  -1,8 Y=  -2,1 Z=  72,9 yaw=   3,7 pitch=  -0,1 roll=  -3,3
+freenect frames=29 poses=26 modo=RGB err=9,1 prof=ok | fps=29;poses=26;acc=26;noface=0;err=3;gate=0;range=0;spike=0;det50=3.95;det95=4.91;lbf50=1.99;lbf95=2.42;pnp50=0.53;pnp95=0.767;filt50=0.002;filt95=0.003;age50=7.50;age95=9.00;mode=RGB;dist=73;focal=533;focalerr=0.0
+pose X=  -1,6 Y=  -2,4 Z=  72,9 yaw=   3,3 pitch=  -1,1 roll=  -5,5
+freenect frames=28 poses=28 modo=RGB err=4,7 prof=ok | fps=28;poses=28;acc=28;noface=0;err=0;gate=0;range=0;spike=0;det50=3.95;det95=4.91;lbf50=1.99;lbf95=2.40;pnp50=0.53;pnp95=0.767;filt50=0.002;filt95=0.003;age50=7.50;age95=9.00;mode=RGB;dist=73;focal=533;focalerr=0.0
+pose X=  -1,6 Y=  -2,4 Z=  72,6 yaw=   4,0 pitch=  -1,6 roll=  -5,9
+freenect frames=27 poses=27 modo=RGB err=5,1 prof=ok | fps=27;poses=27;acc=27;noface=0;err=0;gate=0;range=0;spike=0;det50=3.95;det95=4.88;lbf50=1.99;lbf95=2.40;pnp50=0.53;pnp95=0.762;filt50=0.002;filt95=0.003;age50=7.50;age95=9.00;mode=RGB;dist=73;focal=533;focalerr=0.0
+freenect frames=28 poses=28 modo=RGB err=5,6 prof=ok | fps=28;poses=28;acc=28;noface=0;err=0;gate=0;range=0;spike=0;det50=3.92;det95=4.88;lbf50=1.99;lbf95=2.40;pnp50=0.52;pnp95=0.767;filt50=0.002;filt95=0.003;age50=7.50;age95=9.00;mode=RGB;dist=73;focal=533;focalerr=0.0
+pose X=  -1,6 Y=  -2,4 Z=  72,6 yaw=   2,9 pitch=  -2,1 roll=  -6,4
+freenect frames=28 poses=28 modo=RGB err=5,4 prof=ok | fps=28;poses=28;acc=28;noface=0;err=0;gate=0;range=0;spike=0;det50=3.90;det95=4.90;lbf50=1.99;lbf95=2.40;pnp50=0.52;pnp95=0.782;filt50=0.002;filt95=0.003;age50=7.50;age95=9.00;mode=RGB;dist=73;focal=533;focalerr=0.0
+pose X=  -1,6 Y=  -2,4 Z=  72,5 yaw=   3,5 pitch=  -2,0 roll=  -7,0
+freenect frames=27 poses=27 modo=RGB err=5,1 prof=ok | fps=27;poses=27;acc=27;noface=0;err=0;gate=0;range=0;spike=0;det50=3.93;det95=4.93;lbf50=2.00;lbf95=2.59;pnp50=0.52;pnp95=0.762;filt50=0.002;filt95=0.003;age50=7.50;age95=9.00;mode=RGB;dist=73;focal=533;focalerr=0.0
+pose X=  -1,5 Y=  -2,5 Z=  72,3 yaw=   3,0 pitch=  -2,5 roll=  -7,4
+freenect frames=28 poses=28 modo=RGB err=5,1 prof=ok | fps=28;poses=28;acc=28;noface=0;err=0;gate=0;range=0;spike=0;det50=3.95;det95=4.92;lbf50=2.01;lbf95=2.62;pnp50=0.52;pnp95=0.767;filt50=0.002;filt95=0.003;age50=7.50;age95=9.00;mode=RGB;dist=72;focal=533;focalerr=0.0
+pose X=  -1,6 Y=  -2,5 Z=  72,5 yaw=   3,2 pitch=  -3,1 roll=  -7,5
+freenect frames=29 poses=29 modo=RGB err=4,9 prof=ok | fps=29;poses=29;acc=29;noface=0;err=0;gate=0;range=0;spike=0;det50=3.98;det95=5.05;lbf50=2.03;lbf95=2.64;pnp50=0.52;pnp95=0.767;filt50=0.002;filt95=0.003;age50=8.00;age95=9.50;mode=RGB;dist=72;focal=533;focalerr=0.0
+pose X=  -1,6 Y=  -2,4 Z=  72,3 yaw=   3,1 pitch=  -2,9 roll=  -7,2
+freenect frames=29 poses=29 modo=RGB err=4,4 prof=ok | fps=29;poses=29;acc=29;noface=0;err=0;gate=0;range=0;spike=0;det50=4.02;det95=5.61;lbf50=2.05;lbf95=2.65;pnp50=0.52;pnp95=0.775;filt50=0.002;filt95=0.003;age50=8.00;age95=10.00;mode=RGB;dist=71;focal=533;focalerr=0.0
+pose X=  -2,9 Y=  -2,3 Z=  69,7 yaw=  -0,8 pitch=  -1,8 roll=   0,1
+freenect frames=29 poses=29 modo=RGB err=8,0 prof=ok | fps=29;poses=29;acc=29;noface=0;err=0;gate=0;range=0;spike=0;det50=4.08;det95=5.73;lbf50=2.08;lbf95=2.69;pnp50=0.54;pnp95=0.943;filt50=0.002;filt95=0.003;age50=8.00;age95=10.50;mode=RGB;dist=70;focal=533;focalerr=0.0
+pose X=  -3,2 Y=  -2,3 Z=  71,1 yaw=  -1,1 pitch=   1,4 roll=   1,1
+freenect frames=30 poses=29 modo=RGB err=6,9 prof=ok | fps=30;poses=29;acc=29;noface=0;err=1;gate=0;range=0;spike=0;det50=4.10;det95=5.73;lbf50=2.07;lbf95=2.71;pnp50=0.55;pnp95=0.997;filt50=0.002;filt95=0.003;age50=8.00;age95=10.50;mode=RGB;dist=71;focal=533;focalerr=0.0
+pose X=  -3,1 Y=  -2,1 Z=  71,6 yaw=  -1,2 pitch=   0,6 roll=   2,5
+freenect frames=29 poses=19 modo=RGB err=9,0 prof=ok | fps=29;poses=19;acc=19;noface=0;err=10;gate=0;range=0;spike=0;det50=4.10;det95=5.81;lbf50=2.08;lbf95=2.77;pnp50=0.56;pnp95=1.008;filt50=0.002;filt95=0.003;age50=8.00;age95=10.50;mode=RGB;dist=71;focal=533;focalerr=0.0
+pose X=  -3,1 Y=  -2,4 Z=  71,4 yaw=  -1,3 pitch=   1,8 roll=   2,7
+freenect frames=29 poses=23 modo=RGB err=8,1 prof=ok | fps=29;poses=23;acc=23;noface=0;err=6;gate=0;range=0;spike=0;det50=4.13;det95=5.90;lbf50=2.10;lbf95=2.78;pnp50=0.58;pnp95=1.026;filt50=0.002;filt95=0.003;age50=8.00;age95=10.50;mode=RGB;dist=70;focal=533;focalerr=0.0
+pose X=  -5,1 Y=  -2,9 Z=  69,4 yaw=   4,2 pitch=  -9,6 roll=   7,4
+freenect frames=29 poses=26 modo=RGB err=8,8 prof=ok | fps=29;poses=26;acc=26;noface=0;err=3;gate=0;range=0;spike=0;det50=4.25;det95=6.11;lbf50=2.12;lbf95=2.85;pnp50=0.61;pnp95=1.080;filt50=0.002;filt95=0.003;age50=8.50;age95=11.00;mode=RGB;dist=69;focal=533;focalerr=0.0
+pose X=  -5,4 Y=  -3,0 Z=  69,1 yaw=   2,2 pitch= -10,6 roll=   7,7
+freenect frames=29 poses=24 modo=RGB err=8,2 prof=ok | fps=29;poses=24;acc=24;noface=0;err=5;gate=0;range=0;spike=0;det50=4.29;det95=6.11;lbf50=2.17;lbf95=2.96;pnp50=0.64;pnp95=1.091;filt50=0.002;filt95=0.003;age50=8.50;age95=11.00;mode=RGB;dist=70;focal=533;focalerr=0.0
+pose X=  -5,2 Y=  -3,1 Z=  69,5 yaw=   2,7 pitch= -10,9 roll=   6,0
+freenect frames=28 poses=27 modo=RGB err=7,9 prof=ok | fps=28;poses=27;acc=27;noface=0;err=1;gate=0;range=0;spike=0;det50=4.37;det95=6.38;lbf50=2.17;lbf95=3.21;pnp50=0.69;pnp95=1.135;filt50=0.002;filt95=0.003;age50=8.50;age95=11.50;mode=RGB;dist=69;focal=533;focalerr=0.0
+pose X=  -5,2 Y=  -3,0 Z=  69,3 yaw=   2,4 pitch= -12,5 roll=   5,0
+freenect frames=27 poses=26 modo=RGB err=7,0 prof=ok | fps=27;poses=26;acc=26;noface=0;err=1;gate=0;range=0;spike=0;det50=4.38;det95=6.34;lbf50=2.17;lbf95=3.21;pnp50=0.73;pnp95=1.165;filt50=0.002;filt95=0.003;age50=8.50;age95=11.50;mode=RGB;dist=69;focal=533;focalerr=0.0
+pose X=  -5,3 Y=  -3,2 Z=  70,0 yaw=   2,0 pitch= -11,3 roll=   4,0
+freenect frames=29 poses=29 modo=RGB err=6,9 prof=ok | fps=29;poses=29;acc=29;noface=0;err=0;gate=0;range=0;spike=0;det50=4.47;det95=6.34;lbf50=2.18;lbf95=3.35;pnp50=0.75;pnp95=1.166;filt50=0.002;filt95=0.003;age50=8.50;age95=11.50;mode=RGB;dist=70;focal=533;focalerr=0.0
+pose X=  -5,3 Y=  -3,2 Z=  69,3 yaw=   1,5 pitch= -12,1 roll=   5,1
+freenect frames=27 poses=24 modo=RGB err=7,4 prof=ok | fps=27;poses=24;acc=24;noface=0;err=3;gate=0;range=0;spike=0;det50=4.44;det95=6.45;lbf50=2.17;lbf95=3.54;pnp50=0.77;pnp95=1.200;filt50=0.002;filt95=0.004;age50=8.50;age95=12.00;mode=RGB;dist=69;focal=533;focalerr=0.0
+pose X=  -5,2 Y=  -3,3 Z=  69,5 yaw=   1,5 pitch= -12,2 roll=   4,8
+freenect frames=29 poses=27 modo=RGB err=8,5 prof=ok | fps=29;poses=27;acc=27;noface=0;err=2;gate=0;range=0;spike=0;det50=4.56;det95=7.11;lbf50=2.19;lbf95=3.95;pnp50=0.80;pnp95=1.342;filt50=0.002;filt95=0.004;age50=9.00;age95=14.00;mode=RGB;dist=69;focal=533;focalerr=0.0
+pose X=  -5,3 Y=  -3,3 Z=  69,3 yaw=   1,2 pitch= -11,7 roll=   4,5
+freenect frames=29 poses=24 modo=RGB err=8,5 prof=ok | fps=29;poses=24;acc=24;noface=0;err=5;gate=0;range=0;spike=0;det50=4.51;det95=7.25;lbf50=2.23;lbf95=3.98;pnp50=0.80;pnp95=1.343;filt50=0.002;filt95=0.004;age50=9.00;age95=14.00;mode=RGB;dist=69;focal=533;focalerr=0.0
+pose X=  -5,2 Y=  -3,4 Z=  69,1 yaw=   1,2 pitch= -13,3 roll=   6,8
+freenect frames=30 poses=26 modo=RGB err=7,8 prof=ok | fps=30;poses=26;acc=26;noface=0;err=4;gate=0;range=0;spike=0;det50=4.45;det95=7.18;lbf50=2.28;lbf95=4.04;pnp50=0.84;pnp95=1.409;filt50=0.002;filt95=0.004;age50=9.00;age95=14.00;mode=RGB;dist=69;focal=533;focalerr=0.0
+pose X=  -5,2 Y=  -3,4 Z=  69,1 yaw=   1,8 pitch= -11,2 roll=   6,8
+freenect frames=31 poses=25 modo=RGB err=8,1 prof=ok | fps=31;poses=25;acc=25;noface=0;err=6;gate=0;range=0;spike=0;det50=4.48;det95=7.18;lbf50=2.35;lbf95=4.10;pnp50=0.85;pnp95=1.347;filt50=0.002;filt95=0.004;age50=9.00;age95=14.00;mode=RGB;dist=69;focal=533;focalerr=0.0
+pose X=  -4,9 Y=  -3,4 Z=  69,3 yaw=   1,9 pitch= -11,4 roll=   7,4
+freenect frames=28 poses=23 modo=RGB err=8,8 prof=ok | fps=28;poses=23;acc=23;noface=0;err=5;gate=0;range=0;spike=0;det50=4.50;det95=7.10;lbf50=2.38;lbf95=4.10;pnp50=0.87;pnp95=1.365;filt50=0.002;filt95=0.004;age50=9.00;age95=14.00;mode=RGB;dist=69;focal=533;focalerr=0.0
+pose X=  -5,1 Y=  -3,5 Z=  69,3 yaw=   1,5 pitch= -12,3 roll=   7,1
+freenect frames=28 poses=21 modo=RGB err=8,9 prof=ok | fps=28;poses=21;acc=21;noface=0;err=7;gate=0;range=0;spike=0;det50=4.52;det95=7.10;lbf50=2.41;lbf95=4.16;pnp50=0.87;pnp95=1.347;filt50=0.002;filt95=0.004;age50=9.00;age95=14.00;mode=RGB;dist=70;focal=533;focalerr=0.0
+pose X=  -4,9 Y=  -3,4 Z=  69,3 yaw=   2,1 pitch= -11,6 roll=   6,2
+freenect frames=29 poses=20 modo=RGB err=9,1 prof=ok | fps=29;poses=20;acc=20;noface=0;err=9;gate=0;range=0;spike=0;det50=4.55;det95=6.99;lbf50=2.39;lbf95=4.16;pnp50=0.87;pnp95=1.347;filt50=0.002;filt95=0.004;age50=9.00;age95=13.50;mode=RGB;dist=70;focal=533;focalerr=0.0
+freenect frames=28 poses=21 modo=RGB err=8,6 prof=ok | fps=28;poses=21;acc=21;noface=0;err=7;gate=0;range=0;spike=0;det50=4.62;det95=7.04;lbf50=2.41;lbf95=4.11;pnp50=0.87;pnp95=1.343;filt50=0.002;filt95=0.004;age50=9.00;age95=13.50;mode=RGB;dist=69;focal=533;focalerr=0.0
+pose X=  -5,0 Y=  -3,6 Z=  70,1 yaw=   1,9 pitch= -12,2 roll=   5,3
+freenect frames=27 poses=19 modo=RGB err=8,6 prof=ok | fps=27;poses=19;acc=19;noface=0;err=8;gate=0;range=0;spike=0;det50=4.52;det95=7.04;lbf50=2.38;lbf95=4.10;pnp50=0.87;pnp95=1.343;filt50=0.002;filt95=0.004;age50=9.00;age95=13.50;mode=RGB;dist=69;focal=533;focalerr=0.0
+pose X=  -4,9 Y=  -3,5 Z=  69,4 yaw=   1,4 pitch= -11,3 roll=   7,4
+freenect frames=29 poses=21 modo=RGB err=8,1 prof=ok | fps=29;poses=21;acc=21;noface=0;err=8;gate=0;range=0;spike=0;det50=4.48;det95=7.04;lbf50=2.39;lbf95=4.16;pnp50=0.88;pnp95=1.341;filt50=0.002;filt95=0.004;age50=9.00;age95=13.50;mode=RGB;dist=70;focal=533;focalerr=0.0
+pose X=  -5,1 Y=  -3,6 Z=  69,4 yaw=   1,4 pitch= -12,7 roll=   5,7
+freenect frames=27 poses=25 modo=RGB err=7,4 prof=ok | fps=27;poses=25;acc=25;noface=0;err=2;gate=0;range=0;spike=0;det50=4.41;det95=6.43;lbf50=2.37;lbf95=3.88;pnp50=0.84;pnp95=1.298;filt50=0.002;filt95=0.004;age50=9.00;age95=12.50;mode=RGB;dist=70;focal=533;focalerr=0.0
+pose X=  -5,0 Y=  -3,7 Z=  69,4 yaw=   2,0 pitch= -12,5 roll=   5,8
+freenect frames=29 poses=27 modo=RGB err=8,1 prof=ok | fps=29;poses=27;acc=27;noface=0;err=2;gate=0;range=0;spike=0;det50=4.44;det95=6.09;lbf50=2.36;lbf95=3.30;pnp50=0.83;pnp95=1.280;filt50=0.002;filt95=0.004;age50=9.00;age95=11.50;mode=RGB;dist=70;focal=533;focalerr=0.0
+pose X=  -4,7 Y=  -3,6 Z=  69,4 yaw=   1,7 pitch= -11,7 roll=   6,1
+freenect frames=26 poses=21 modo=RGB err=9,0 prof=ok | fps=26;poses=21;acc=21;noface=0;err=5;gate=0;range=0;spike=0;det50=4.42;det95=6.09;lbf50=2.36;lbf95=3.30;pnp50=0.84;pnp95=1.280;filt50=0.002;filt95=0.004;age50=9.00;age95=11.50;mode=RGB;dist=69;focal=533;focalerr=0.0
+pose X=  -4,8 Y=  -3,5 Z=  69,4 yaw=   8,7 pitch=  -7,7 roll=  11,0
+freenect frames=27 poses=24 modo=RGB err=7,2 prof=ok | fps=27;poses=24;acc=24;noface=0;err=3;gate=0;range=0;spike=0;det50=4.52;det95=6.09;lbf50=2.33;lbf95=3.38;pnp50=0.80;pnp95=1.205;filt50=0.002;filt95=0.004;age50=9.00;age95=11.50;mode=RGB;dist=70;focal=533;focalerr=0.0
+pose X=  -5,1 Y=  -3,4 Z=  69,4 yaw=   4,3 pitch= -11,2 roll=   8,3
+freenect frames=28 poses=24 modo=RGB err=4,7 prof=ok | fps=28;poses=24;acc=24;noface=0;err=4;gate=0;range=0;spike=0;det50=4.48;det95=6.00;lbf50=2.28;lbf95=3.30;pnp50=0.79;pnp95=1.172;filt50=0.002;filt95=0.004;age50=9.00;age95=11.00;mode=RGB;dist=70;focal=533;focalerr=0.0
+pose X=  -5,7 Y=  -3,0 Z=  69,5 yaw=   1,0 pitch=  -5,6 roll=   9,6
+freenect frames=28 poses=25 modo=RGB err=7,1 prof=ok | fps=28;poses=25;acc=25;noface=0;err=3;gate=0;range=0;spike=0;det50=4.47;det95=6.10;lbf50=2.27;lbf95=3.25;pnp50=0.81;pnp95=1.174;filt50=0.002;filt95=0.004;age50=9.00;age95=11.50;mode=RGB;dist=70;focal=533;focalerr=0.0
+pose X=  -5,4 Y=  -3,0 Z=  69,8 yaw=   8,3 pitch=   2,3 roll=  17,9
+freenect frames=28 poses=26 modo=RGB err=5,6 prof=ok | fps=28;poses=26;acc=26;noface=0;err=2;gate=0;range=0;spike=0;det50=4.38;det95=6.16;lbf50=2.24;lbf95=3.30;pnp50=0.79;pnp95=1.220;filt50=0.002;filt95=0.004;age50=8.50;age95=11.00;mode=RGB;dist=70;focal=533;focalerr=0.0
+pose X=  -5,6 Y=  -3,0 Z=  69,7 yaw=   4,5 pitch=   3,0 roll=  14,3
+freenect frames=29 poses=27 modo=RGB err=5,6 prof=ok | fps=29;poses=27;acc=27;noface=0;err=2;gate=0;range=0;spike=0;det50=4.29;det95=6.19;lbf50=2.25;lbf95=3.38;pnp50=0.79;pnp95=1.220;filt50=0.002;filt95=0.004;age50=8.50;age95=11.50;mode=RGB;dist=70;focal=533;focalerr=0.0
+pose X=  -5,3 Y=  -3,2 Z=  69,7 yaw=   6,1 pitch=   1,4 roll=  16,1
+freenect frames=30 poses=28 modo=RGB err=5,8 prof=ok | fps=30;poses=28;acc=28;noface=0;err=2;gate=0;range=0;spike=0;det50=4.23;det95=6.13;lbf50=2.22;lbf95=3.30;pnp50=0.79;pnp95=1.225;filt50=0.002;filt95=0.003;age50=8.50;age95=11.00;mode=RGB;dist=70;focal=533;focalerr=0.0
+pose X=  -5,6 Y=  -3,0 Z=  69,8 yaw=   3,6 pitch=  -0,3 roll=  11,7
+freenect frames=25 poses=23 modo=RGB err=6,1 prof=ok | fps=25;poses=23;acc=23;noface=0;err=2;gate=0;range=0;spike=0;det50=4.24;det95=6.26;lbf50=2.23;lbf95=3.37;pnp50=0.79;pnp95=1.225;filt50=0.002;filt95=0.004;age50=8.50;age95=11.50;mode=RGB;dist=70;focal=533;focalerr=0.0
+freenect frames=28 poses=25 modo=RGB err=7,0 prof=ok | fps=28;poses=25;acc=25;noface=0;err=3;gate=0;range=0;spike=0;det50=4.22;det95=6.66;lbf50=2.20;lbf95=3.30;pnp50=0.80;pnp95=1.261;filt50=0.002;filt95=0.004;age50=8.50;age95=11.50;mode=RGB;dist=70;focal=533;focalerr=0.0
+pose X=  -5,7 Y=  -2,9 Z=  69,8 yaw=   4,1 pitch=  -2,2 roll=  10,4
+freenect frames=28 poses=26 modo=RGB err=5,5 prof=ok | fps=28;poses=26;acc=26;noface=0;err=2;gate=0;range=0;spike=0;det50=4.20;det95=6.43;lbf50=2.18;lbf95=3.38;pnp50=0.81;pnp95=1.306;filt50=0.002;filt95=0.003;age50=8.50;age95=12.00;mode=RGB;dist=70;focal=533;focalerr=0.0
+pose X=  -5,7 Y=  -3,1 Z=  69,5 yaw=   2,7 pitch=   0,8 roll=  11,7
+freenect frames=28 poses=20 modo=RGB err=8,9 prof=ok | fps=28;poses=20;acc=20;noface=0;err=8;gate=0;range=0;spike=0;det50=4.13;det95=6.13;lbf50=2.19;lbf95=3.38;pnp50=0.83;pnp95=1.261;filt50=0.002;filt95=0.004;age50=8.50;age95=11.00;mode=RGB;dist=70;focal=533;focalerr=0.0
+pose X=  -3,6 Y=  -2,7 Z=  71,6 yaw=  -4,8 pitch=  -1,1 roll=   0,0
+freenect frames=28 poses=24 modo=RGB err=8,0 prof=ok | fps=28;poses=24;acc=24;noface=0;err=4;gate=0;range=0;spike=1;det50=4.13;det95=6.26;lbf50=2.18;lbf95=3.34;pnp50=0.81;pnp95=1.268;filt50=0.002;filt95=0.004;age50=8.50;age95=11.00;mode=RGB;dist=70;focal=533;focalerr=0.0
+pose X=  -6,8 Y=  -3,2 Z=  71,3 yaw=   6,2 pitch=   9,2 roll=  19,9
+freenect frames=29 poses=25 modo=RGB err=6,3 prof=ok | fps=29;poses=25;acc=25;noface=0;err=4;gate=0;range=0;spike=2;det50=4.12;det95=6.26;lbf50=2.17;lbf95=3.26;pnp50=0.81;pnp95=1.306;filt50=0.002;filt95=0.004;age50=8.50;age95=11.00;mode=RGB;dist=71;focal=533;focalerr=0.0
+pose X=  -7,6 Y=  -3,1 Z=  71,1 yaw=   4,3 pitch=  10,3 roll=  20,4
+freenect frames=29 poses=29 modo=RGB err=6,9 prof=ok | fps=29;poses=29;acc=29;noface=0;err=0;gate=0;range=0;spike=0;det50=4.10;det95=6.26;lbf50=2.15;lbf95=3.26;pnp50=0.78;pnp95=1.306;filt50=0.002;filt95=0.004;age50=8.50;age95=11.00;mode=RGB;dist=70;focal=533;focalerr=0.0
+pose X=  -6,9 Y=  -2,9 Z=  70,5 yaw=   7,0 pitch=   8,8 roll=  21,6
+freenect frames=28 poses=28 modo=RGB err=6,5 prof=ok | fps=28;poses=28;acc=28;noface=0;err=0;gate=0;range=0;spike=0;det50=4.06;det95=6.16;lbf50=2.13;lbf95=3.24;pnp50=0.74;pnp95=1.213;filt50=0.002;filt95=0.004;age50=8.00;age95=11.00;mode=RGB;dist=71;focal=533;focalerr=0.0
+pose X=  -7,7 Y=  -3,1 Z=  70,8 yaw=   4,7 pitch=   8,3 roll=  21,2
+freenect frames=26 poses=26 modo=RGB err=6,5 prof=ok | fps=26;poses=26;acc=26;noface=0;err=0;gate=0;range=0;spike=0;det50=4.07;det95=6.73;lbf50=2.15;lbf95=3.26;pnp50=0.74;pnp95=1.213;filt50=0.002;filt95=0.004;age50=8.01;age95=12.50;mode=RGB;dist=71;focal=533;focalerr=0.0
+pose X=  -7,7 Y=  -3,1 Z=  70,7 yaw=   4,9 pitch=   8,0 roll=  21,7
+freenect frames=28 poses=27 modo=RGB err=6,4 prof=ok | fps=28;poses=27;acc=27;noface=0;err=1;gate=0;range=0;spike=0;det50=4.14;det95=6.76;lbf50=2.17;lbf95=3.39;pnp50=0.73;pnp95=1.212;filt50=0.002;filt95=0.004;age50=8.50;age95=12.51;mode=RGB;dist=71;focal=533;focalerr=0.0
+pose X=  -7,3 Y=  -3,2 Z=  70,8 yaw=   6,3 pitch=   8,9 roll=  20,3
+freenect frames=28 poses=23 modo=RGB err=6,7 prof=ok | fps=28;poses=23;acc=23;noface=0;err=5;gate=0;range=0;spike=0;det50=4.21;det95=6.68;lbf50=2.18;lbf95=3.51;pnp50=0.72;pnp95=1.201;filt50=0.002;filt95=0.004;age50=8.50;age95=12.50;mode=RGB;dist=70;focal=533;focalerr=0.0
+pose X=  -5,0 Y=  -3,2 Z=  69,3 yaw=   0,0 pitch=  -7,9 roll=   2,7
+freenect frames=26 poses=23 modo=RGB err=6,7 prof=ok | fps=26;poses=23;acc=23;noface=0;err=3;gate=0;range=0;spike=1;det50=4.27;det95=7.06;lbf50=2.22;lbf95=4.06;pnp50=0.72;pnp95=1.213;filt50=0.002;filt95=0.004;age50=8.50;age95=13.50;mode=RGB;dist=70;focal=533;focalerr=0.0
+freenect frames=21 poses=16 modo=RGB err=5,6 prof=ok | fps=21;poses=16;acc=16;noface=0;err=5;gate=0;range=0;spike=1;det50=4.39;det95=7.54;lbf50=2.27;lbf95=4.49;pnp50=0.72;pnp95=1.345;filt50=0.002;filt95=0.005;age50=8.50;age95=15.00;mode=RGB;dist=71;focal=533;focalerr=0.0
+pose X=  -1,6 Y=  -1,1 Z=  71,0 yaw=  -7,6 pitch=  -1,5 roll=  -2,3
+freenect frames=25 poses=25 modo=RGB err=6,8 prof=ok | fps=25;poses=25;acc=25;noface=0;err=0;gate=0;range=0;spike=0;det50=4.59;det95=8.64;lbf50=2.36;lbf95=5.79;pnp50=0.71;pnp95=1.388;filt50=0.002;filt95=0.005;age50=9.00;age95=17.50;mode=RGB;dist=71;focal=533;focalerr=0.0
+pose X=  -1,6 Y=  -1,4 Z=  71,4 yaw=  -5,6 pitch=   3,2 roll=  -5,2
+freenect frames=22 poses=21 modo=RGB err=6,2 prof=ok | fps=22;poses=21;acc=21;noface=0;err=1;gate=0;range=0;spike=0;det50=4.74;det95=11.17;lbf50=2.46;lbf95=6.81;pnp50=0.71;pnp95=1.630;filt50=0.002;filt95=0.005;age50=9.01;age95=21.49;mode=RGB;dist=71;focal=533;focalerr=0.0
+pose X=  -3,0 Y=  -1,6 Z=  70,3 yaw=  -6,0 pitch=  -5,9 roll=   3,7
+freenect frames=23 poses=15 modo=RGB err=6,1 prof=ok | fps=23;poses=15;acc=15;noface=0;err=8;gate=0;range=0;spike=0;det50=4.97;det95=12.02;lbf50=2.58;lbf95=6.94;pnp50=0.73;pnp95=1.948;filt50=0.002;filt95=0.005;age50=10.00;age95=21.50;mode=RGB;dist=70;focal=533;focalerr=0.0
+pose X=  -3,4 Y=  -3,0 Z=  70,1 yaw=  -4,2 pitch=   1,6 roll=  -2,1
+freenect frames=28 poses=28 modo=RGB err=7,9 prof=ok | fps=28;poses=28;acc=28;noface=0;err=0;gate=0;range=0;spike=0;det50=5.03;det95=12.02;lbf50=2.62;lbf95=6.94;pnp50=0.75;pnp95=2.034;filt50=0.002;filt95=0.005;age50=10.00;age95=21.50;mode=RGB;dist=70;focal=533;focalerr=0.0
+freenect frames=22 poses=19 modo=RGB err=9,4 prof=ok | fps=22;poses=19;acc=19;noface=0;err=3;gate=0;range=0;spike=0;det50=5.44;det95=12.08;lbf50=3.04;lbf95=7.03;pnp50=0.77;pnp95=2.034;filt50=0.002;filt95=0.005;age50=11.00;age95=21.50;mode=RGB;dist=71;focal=533;focalerr=0.0
+pose X=  -2,5 Y=  -1,4 Z=  71,1 yaw=  -9,3 pitch=  -8,3 roll=   3,7
+freenect frames=22 poses=22 modo=RGB err=6,0 prof=ok | fps=22;poses=22;acc=22;noface=0;err=0;gate=0;range=0;spike=0;det50=5.91;det95=12.40;lbf50=3.50;lbf95=7.08;pnp50=0.78;pnp95=2.060;filt50=0.003;filt95=0.005;age50=12.50;age95=22.50;mode=RGB;dist=71;focal=533;focalerr=0.0
+pose X=  -3,1 Y=  -1,6 Z=  71,3 yaw=  -6,9 pitch=  -9,2 roll=   5,7
+freenect frames=24 poses=24 modo=RGB err=6,1 prof=ok | fps=24;poses=24;acc=24;noface=0;err=0;gate=0;range=0;spike=0;det50=6.04;det95=12.40;lbf50=3.62;lbf95=7.08;pnp50=0.81;pnp95=2.060;filt50=0.003;filt95=0.005;age50=12.50;age95=22.50;mode=RGB;dist=71;focal=533;focalerr=0.0
+pose X=  -3,3 Y=  -2,2 Z=  74,0 yaw=  -6,5 pitch=  -1,7 roll=  -0,3
+freenect frames=24 poses=22 modo=RGB err=6,9 prof=ok | fps=24;poses=22;acc=22;noface=0;err=2;gate=0;range=0;spike=0;det50=6.10;det95=12.02;lbf50=3.80;lbf95=7.08;pnp50=0.86;pnp95=2.163;filt50=0.003;filt95=0.005;age50=13.00;age95=22.50;mode=RGB;dist=71;focal=533;focalerr=0.0
+freenect frames=25 poses=25 modo=RGB err=6,0 prof=ok | fps=25;poses=25;acc=25;noface=0;err=0;gate=0;range=0;spike=0;det50=6.29;det95=12.02;lbf50=3.84;lbf95=7.08;pnp50=0.88;pnp95=2.244;filt50=0.003;filt95=0.006;age50=13.00;age95=22.50;mode=RGB;dist=71;focal=533;focalerr=0.0
+pose X=  -2,7 Y=  -1,6 Z=  71,4 yaw=  -7,1 pitch= -10,3 roll=   5,7
+freenect frames=27 poses=26 modo=RGB err=3,5 prof=ok | fps=27;poses=26;acc=26;noface=0;err=1;gate=0;range=0;spike=0;det50=6.52;det95=12.02;lbf50=3.92;lbf95=7.08;pnp50=0.89;pnp95=2.244;filt50=0.003;filt95=0.006;age50=13.50;age95=22.50;mode=RGB;dist=72;focal=533;focalerr=0.0
+pose X=  -1,6 Y=  -2,1 Z=  72,2 yaw=   9,2 pitch=  -5,9 roll=  -6,4
+freenect frames=27 poses=27 modo=RGB err=8,8 prof=ok | fps=27;poses=27;acc=27;noface=0;err=0;gate=0;range=0;spike=0;det50=6.61;det95=12.02;lbf50=4.03;lbf95=7.03;pnp50=0.88;pnp95=2.244;filt50=0.003;filt95=0.006;age50=13.50;age95=22.50;mode=RGB;dist=72;focal=533;focalerr=0.0
+pose X=  -0,1 Y=  -1,7 Z=  71,4 yaw=   1,9 pitch=  -6,7 roll= -10,6
+freenect frames=26 poses=23 modo=RGB err=5,5 prof=ok | fps=26;poses=23;acc=23;noface=0;err=3;gate=0;range=0;spike=0;det50=6.71;det95=11.82;lbf50=4.00;lbf95=7.03;pnp50=0.88;pnp95=2.084;filt50=0.003;filt95=0.006;age50=13.50;age95=22.50;mode=RGB;dist=71;focal=533;focalerr=0.0
+pose X=  -5,3 Y=  -2,2 Z=  69,5 yaw=   8,2 pitch=  -0,9 roll=  16,5
+freenect frames=27 poses=25 modo=RGB err=5,9 prof=ok | fps=27;poses=25;acc=25;noface=0;err=2;gate=0;range=0;spike=1;det50=6.69;det95=11.40;lbf50=3.92;lbf95=6.86;pnp50=0.88;pnp95=2.084;filt50=0.003;filt95=0.006;age50=13.50;age95=21.48;mode=RGB;dist=70;focal=533;focalerr=0.0
+pose X=  -2,9 Y=  -1,3 Z=  70,8 yaw=  -6,5 pitch=  -6,4 roll=   3,7
+freenect frames=20 poses=18 modo=RGB err=4,2 prof=ok | fps=20;poses=18;acc=18;noface=0;err=2;gate=0;range=0;spike=2;det50=6.57;det95=10.79;lbf50=3.90;lbf95=6.81;pnp50=0.88;pnp95=2.020;filt50=0.003;filt95=0.006;age50=13.50;age95=21.00;mode=RGB;dist=71;focal=533;focalerr=0.0
+freenect frames=18 poses=17 modo=RGB err=6,7 prof=ok | fps=18;poses=17;acc=17;noface=0;err=1;gate=0;range=0;spike=0;det50=6.55;det95=10.86;lbf50=3.86;lbf95=6.79;pnp50=0.86;pnp95=2.020;filt50=0.003;filt95=0.006;age50=13.50;age95=22.00;mode=RGB;dist=72;focal=533;focalerr=0.0
+pose X=  -1,5 Y=  -1,8 Z=  71,9 yaw=   3,5 pitch=  -4,0 roll=  -8,5
+freenect frames=22 poses=22 modo=RGB err=5,5 prof=ok | fps=22;poses=22;acc=22;noface=0;err=0;gate=0;range=0;spike=0;det50=6.72;det95=11.71;lbf50=4.00;lbf95=7.82;pnp50=0.87;pnp95=2.084;filt50=0.003;filt95=0.006;age50=13.50;age95=25.50;mode=RGB;dist=72;focal=533;focalerr=0.0
+pose X=  -0,2 Y=  -1,7 Z=  71,6 yaw=   1,8 pitch=  -5,6 roll=  -9,9
+freenect frames=22 poses=22 modo=RGB err=5,2 prof=ok | fps=22;poses=22;acc=22;noface=0;err=0;gate=0;range=0;spike=0;det50=6.78;det95=15.42;lbf50=4.02;lbf95=8.57;pnp50=0.86;pnp95=2.084;filt50=0.003;filt95=0.006;age50=14.00;age95=37.00;mode=RGB;dist=72;focal=533;focalerr=0.0
+freenect frames=23 poses=22 modo=RGB err=11,9 prof=ok | fps=23;poses=22;acc=22;noface=0;err=1;gate=0;range=0;spike=1;det50=6.77;det95=17.31;lbf50=4.00;lbf95=10.42;pnp50=0.84;pnp95=2.012;filt50=0.003;filt95=0.006;age50=13.99;age95=37.50;mode=RGB;dist=72;focal=533;focalerr=0.0
+pose X=  -0,2 Y=  -1,9 Z=  71,9 yaw=  12,3 pitch=  -4,9 roll=  -4,7
+freenect frames=27 poses=25 modo=RGB err=3,8 prof=ok | fps=27;poses=25;acc=25;noface=0;err=2;gate=0;range=0;spike=0;det50=6.75;det95=17.31;lbf50=3.90;lbf95=10.42;pnp50=0.84;pnp95=2.012;filt50=0.003;filt95=0.006;age50=13.50;age95=37.50;mode=RGB;dist=71;focal=533;focalerr=0.0
+pose X=   1,2 Y=  -1,1 Z=  71,1 yaw=  21,5 pitch=  -2,7 roll=  -0,3
+freenect frames=27 poses=27 modo=RGB err=3,1 prof=ok | fps=27;poses=27;acc=27;noface=0;err=0;gate=0;range=0;spike=0;det50=6.78;det95=17.31;lbf50=3.84;lbf95=10.42;pnp50=0.79;pnp95=1.911;filt50=0.003;filt95=0.006;age50=13.50;age95=37.50;mode=RGB;dist=71;focal=533;focalerr=0.0
+pose X=   0,8 Y=  -1,5 Z=  71,1 yaw=  18,4 pitch=  -7,9 roll=  -6,7
+freenect frames=27 poses=25 modo=RGB err=4,2 prof=ok | fps=27;poses=25;acc=25;noface=0;err=2;gate=0;range=0;spike=2;det50=6.69;det95=17.31;lbf50=3.83;lbf95=10.42;pnp50=0.73;pnp95=1.877;filt50=0.003;filt95=0.006;age50=13.50;age95=37.50;mode=RGB;dist=71;focal=533;focalerr=0.0
+pose X=   0,9 Y=  -1,2 Z=  71,4 yaw=  22,2 pitch=  -8,0 roll=  -6,0
+freenect frames=29 poses=29 modo=RGB err=4,6 prof=ok | fps=29;poses=29;acc=29;noface=0;err=0;gate=0;range=0;spike=0;det50=6.48;det95=17.31;lbf50=3.71;lbf95=10.42;pnp50=0.66;pnp95=1.772;filt50=0.003;filt95=0.006;age50=13.00;age95=37.50;mode=RGB;dist=71;focal=533;focalerr=0.0
+pose X=   0,9 Y=  -0,7 Z=  71,3 yaw=  22,3 pitch=  -6,1 roll=  -2,6
+freenect frames=28 poses=27 modo=RGB err=4,3 prof=ok | fps=28;poses=27;acc=27;noface=1;err=0;gate=0;range=0;spike=0;det50=6.24;det95=17.31;lbf50=3.64;lbf95=10.42;pnp50=0.62;pnp95=1.772;filt50=0.003;filt95=0.006;age50=12.99;age95=37.50;mode=RGB;dist=71;focal=533;focalerr=0.0
+pose X=   1,1 Y=  -0,8 Z=  71,3 yaw=  19,3 pitch=  -7,0 roll=  -6,3
+freenect frames=29 poses=29 modo=RGB err=2,9 prof=ok | fps=29;poses=29;acc=29;noface=0;err=0;gate=0;range=0;spike=0;det50=6.06;det95=17.31;lbf50=3.51;lbf95=10.42;pnp50=0.56;pnp95=1.738;filt50=0.003;filt95=0.005;age50=12.50;age95=37.50;mode=RGB;dist=71;focal=533;focalerr=0.0
+pose X=   1,0 Y=  -1,4 Z=  70,7 yaw=  22,8 pitch=  -2,6 roll=   1,3
+freenect frames=28 poses=27 modo=RGB err=4,3 prof=ok | fps=28;poses=27;acc=27;noface=0;err=1;gate=0;range=0;spike=0;det50=5.81;det95=17.31;lbf50=3.25;lbf95=10.42;pnp50=0.49;pnp95=1.542;filt50=0.003;filt95=0.005;age50=11.50;age95=37.50;mode=RGB;dist=71;focal=533;focalerr=0.0
+pose X=   0,9 Y=  -1,2 Z=  71,1 yaw=  22,8 pitch=  -6,1 roll=  -3,9
+freenect frames=30 poses=30 modo=RGB err=3,4 prof=ok | fps=30;poses=30;acc=30;noface=0;err=0;gate=0;range=0;spike=0;det50=5.53;det95=13.28;lbf50=3.05;lbf95=8.21;pnp50=0.46;pnp95=1.259;filt50=0.003;filt95=0.005;age50=11.00;age95=33.00;mode=RGB;dist=71;focal=533;focalerr=0.0
+pose X=   0,9 Y=  -1,2 Z=  71,4 yaw=  22,5 pitch=  -6,4 roll=  -3,7
+freenect frames=25 poses=25 modo=RGB err=3,7 prof=ok | fps=25;poses=25;acc=25;noface=0;err=0;gate=0;range=0;spike=0;det50=5.32;det95=11.65;lbf50=2.73;lbf95=6.77;pnp50=0.43;pnp95=0.976;filt50=0.003;filt95=0.005;age50=10.00;age95=25.50;mode=RGB;dist=71;focal=533;focalerr=0.0
+pose X=   1,2 Y=  -1,7 Z=  71,0 yaw=  19,0 pitch=  -6,8 roll=  -3,7
+freenect frames=28 poses=26 modo=RGB err=3,0 prof=ok | fps=28;poses=26;acc=26;noface=0;err=2;gate=0;range=0;spike=0;det50=5.05;det95=8.63;lbf50=2.50;lbf95=4.53;pnp50=0.39;pnp95=0.805;filt50=0.002;filt95=0.005;age50=9.50;age95=16.00;mode=RGB;dist=71;focal=533;focalerr=0.0
+freenect frames=28 poses=28 modo=RGB err=3,0 prof=ok | fps=28;poses=28;acc=28;noface=0;err=0;gate=0;range=0;spike=1;det50=4.87;det95=7.64;lbf50=2.35;lbf95=4.06;pnp50=0.37;pnp95=0.742;filt50=0.002;filt95=0.005;age50=9.00;age95=14.00;mode=RGB;dist=71;focal=533;focalerr=0.0
+pose X=   1,1 Y=  -1,3 Z=  71,3 yaw=  20,7 pitch=  -7,3 roll=  -5,4
+freenect frames=29 poses=29 modo=RGB err=4,7 prof=ok | fps=29;poses=29;acc=29;noface=0;err=0;gate=0;range=0;spike=1;det50=4.70;det95=7.37;lbf50=2.25;lbf95=3.84;pnp50=0.36;pnp95=0.646;filt50=0.002;filt95=0.005;age50=9.00;age95=13.50;mode=RGB;dist=71;focal=533;focalerr=0.0
+pose X=   1,5 Y=  -2,0 Z=  70,8 yaw=  16,0 pitch=  -7,4 roll=  -7,1
+freenect frames=29 poses=28 modo=RGB err=4,8 prof=ok | fps=29;poses=28;acc=28;noface=0;err=1;gate=0;range=0;spike=0;det50=4.62;det95=7.10;lbf50=2.23;lbf95=3.74;pnp50=0.36;pnp95=0.646;filt50=0.002;filt95=0.004;age50=8.50;age95=12.50;mode=RGB;dist=71;focal=533;focalerr=0.0
+pose X=   0,7 Y=  -1,4 Z=  71,4 yaw=  16,4 pitch=  -7,5 roll=  -7,8
+freenect frames=29 poses=28 modo=RGB err=7,1 prof=ok | fps=29;poses=28;acc=28;noface=0;err=1;gate=0;range=0;spike=1;det50=4.65;det95=7.10;lbf50=2.22;lbf95=3.58;pnp50=0.36;pnp95=0.771;filt50=0.002;filt95=0.004;age50=8.50;age95=12.00;mode=RGB;dist=70;focal=533;focalerr=0.0
+pose X=  -2,8 Y=  -1,6 Z=  69,4 yaw=   1,8 pitch=  -1,4 roll=   2,7
+freenect frames=28 poses=28 modo=RGB err=7,2 prof=ok | fps=28;poses=28;acc=28;noface=0;err=0;gate=0;range=0;spike=0;det50=4.64;det95=7.10;lbf50=2.21;lbf95=3.59;pnp50=0.38;pnp95=0.871;filt50=0.002;filt95=0.004;age50=8.50;age95=12.00;mode=RGB;dist=70;focal=533;focalerr=0.0
+pose X=  -2,9 Y=  -1,3 Z=  70,0 yaw=   2,1 pitch=  -0,4 roll=   1,6
+freenect frames=29 poses=27 modo=RGB err=6,5 prof=ok | fps=29;poses=27;acc=27;noface=0;err=2;gate=0;range=0;spike=0;det50=4.70;det95=7.10;lbf50=2.20;lbf95=3.66;pnp50=0.39;pnp95=0.878;filt50=0.002;filt95=0.004;age50=8.50;age95=12.00;mode=RGB;dist=70;focal=533;focalerr=0.0
+pose X=  -2,9 Y=  -1,6 Z=  70,0 yaw=   0,0 pitch=   1,3 roll=   2,1
+freenect frames=29 poses=29 modo=RGB err=6,5 prof=ok | fps=29;poses=29;acc=29;noface=0;err=0;gate=0;range=0;spike=0;det50=4.66;det95=7.10;lbf50=2.21;lbf95=3.56;pnp50=0.43;pnp95=0.878;filt50=0.002;filt95=0.004;age50=9.00;age95=12.00;mode=RGB;dist=70;focal=533;focalerr=0.0
+pose X=  -2,9 Y=  -1,7 Z=  70,1 yaw=  -0,2 pitch=   1,8 roll=   1,8
+freenect frames=29 poses=29 modo=RGB err=6,3 prof=ok | fps=29;poses=29;acc=29;noface=0;err=0;gate=0;range=0;spike=0;det50=4.64;det95=7.10;lbf50=2.20;lbf95=3.46;pnp50=0.48;pnp95=0.953;filt50=0.002;filt95=0.004;age50=8.50;age95=12.00;mode=RGB;dist=69;focal=533;focalerr=0.0
+pose X=  -5,0 Y=  -2,1 Z=  68,4 yaw=   2,8 pitch= -13,9 roll=   5,9
+freenect frames=30 poses=21 modo=RGB err=11,6 prof=ok | fps=30;poses=21;acc=21;noface=0;err=9;gate=0;range=0;spike=0;det50=4.58;det95=6.55;lbf50=2.19;lbf95=3.46;pnp50=0.56;pnp95=1.017;filt50=0.002;filt95=0.004;age50=8.50;age95=11.50;mode=RGB;dist=69;focal=533;focalerr=0.0
+pose X=  -5,9 Y=  -2,5 Z=  69,5 yaw=  10,2 pitch=   5,6 roll=  19,9
+freenect frames=30 poses=29 modo=RGB err=6,1 prof=ok | fps=30;poses=29;acc=29;noface=0;err=1;gate=0;range=0;spike=0;det50=4.55;det95=6.39;lbf50=2.21;lbf95=3.45;pnp50=0.57;pnp95=1.017;filt50=0.002;filt95=0.004;age50=8.50;age95=11.50;mode=RGB;dist=70;focal=533;focalerr=0.0
+pose X=  -8,9 Y=  -2,9 Z=  71,4 yaw=   7,1 pitch=   8,5 roll=  19,4
+freenect frames=30 poses=27 modo=RGB err=5,4 prof=ok | fps=30;poses=27;acc=27;noface=0;err=3;gate=0;range=0;spike=1;det50=4.49;det95=6.12;lbf50=2.20;lbf95=3.27;pnp50=0.58;pnp95=1.022;filt50=0.002;filt95=0.004;age50=8.50;age95=11.00;mode=RGB;dist=73;focal=533;focalerr=0.0
+pose X=  -8,9 Y=  -2,8 Z=  72,5 yaw= -14,0 pitch=  -2,6 roll=   6,8
+freenect frames=27 poses=27 modo=RGB err=6,7 prof=ok | fps=27;poses=27;acc=27;noface=0;err=0;gate=0;range=0;spike=0;det50=4.45;det95=5.97;lbf50=2.20;lbf95=3.27;pnp50=0.58;pnp95=1.022;filt50=0.002;filt95=0.003;age50=8.50;age95=11.00;mode=RGB;dist=72;focal=533;focalerr=0.0
+pose X=  -9,5 Y=  -1,6 Z=  73,2 yaw= -24,9 pitch=  -6,2 roll=   6,0
+freenect frames=27 poses=27 modo=RGB err=4,1 prof=ok | fps=27;poses=27;acc=27;noface=0;err=0;gate=0;range=0;spike=0;det50=4.47;det95=6.20;lbf50=2.19;lbf95=3.27;pnp50=0.58;pnp95=1.022;filt50=0.002;filt95=0.003;age50=8.50;age95=11.00;mode=RGB;dist=73;focal=533;focalerr=0.0
+pose X=  -9,0 Y=  -1,7 Z=  73,1 yaw= -20,6 pitch=  -7,5 roll=   8,7
+freenect frames=30 poses=30 modo=RGB err=8,5 prof=ok | fps=30;poses=30;acc=30;noface=0;err=0;gate=0;range=0;spike=2;det50=4.43;det95=5.88;lbf50=2.17;lbf95=3.25;pnp50=0.58;pnp95=1.006;filt50=0.002;filt95=0.004;age50=8.50;age95=10.50;mode=RGB;dist=71;focal=533;focalerr=0.0
+pose X=  -7,8 Y=  -2,7 Z=  69,7 yaw=   6,3 pitch=  -9,3 roll=  15,8
+freenect frames=28 poses=27 modo=RGB err=5,7 prof=ok | fps=28;poses=27;acc=27;noface=0;err=1;gate=0;range=0;spike=0;det50=4.37;det95=5.76;lbf50=2.16;lbf95=3.15;pnp50=0.59;pnp95=1.037;filt50=0.002;filt95=0.003;age50=8.50;age95=10.50;mode=RGB;dist=70;focal=533;focalerr=0.0
+pose X=  -2,2 Y=  -1,7 Z=  71,3 yaw=   2,2 pitch=  -8,6 roll=  -9,9
+freenect frames=28 poses=24 modo=RGB err=5,0 prof=ok | fps=28;poses=24;acc=24;noface=0;err=4;gate=0;range=0;spike=3;det50=4.34;det95=5.88;lbf50=2.16;lbf95=3.10;pnp50=0.58;pnp95=1.073;filt50=0.002;filt95=0.003;age50=8.50;age95=10.50;mode=RGB;dist=71;focal=533;focalerr=0.0
+freenect frames=28 poses=23 modo=RGB err=6,4 prof=ok | fps=28;poses=23;acc=23;noface=0;err=5;gate=0;range=0;spike=3;det50=4.32;det95=5.76;lbf50=2.16;lbf95=3.11;pnp50=0.57;pnp95=1.197;filt50=0.002;filt95=0.003;age50=8.50;age95=10.50;mode=RGB;dist=71;focal=533;focalerr=0.0
+pose X=  -7,7 Y=  -2,4 Z=  70,4 yaw=   5,4 pitch=   7,6 roll=  19,6
+freenect frames=27 poses=26 modo=RGB err=4,8 prof=ok | fps=27;poses=26;acc=26;noface=0;err=1;gate=0;range=0;spike=2;det50=4.35;det95=5.89;lbf50=2.18;lbf95=3.10;pnp50=0.56;pnp95=1.162;filt50=0.002;filt95=0.003;age50=8.50;age95=10.50;mode=RGB;dist=73;focal=533;focalerr=0.0
+pose X=  -9,2 Y=  -0,3 Z=  72,9 yaw= -12,4 pitch= -10,5 roll=  10,2
+freenect frames=29 poses=27 modo=RGB err=7,6 prof=ok | fps=29;poses=27;acc=27;noface=2;err=0;gate=0;range=0;spike=2;det50=4.37;det95=5.97;lbf50=2.18;lbf95=3.13;pnp50=0.54;pnp95=1.074;filt50=0.002;filt95=0.003;age50=8.50;age95=10.50;mode=RGB;dist=70;focal=533;focalerr=0.0
+pose X=  -8,9 Y=  -2,9 Z=  70,4 yaw=   7,0 pitch= -12,9 roll=  18,1
+freenect frames=28 poses=28 modo=RGB err=8,1 prof=ok | fps=28;poses=28;acc=28;noface=0;err=0;gate=0;range=0;spike=0;det50=4.37;det95=5.91;lbf50=2.17;lbf95=3.11;pnp50=0.54;pnp95=1.155;filt50=0.002;filt95=0.004;age50=8.50;age95=10.51;mode=RGB;dist=70;focal=533;focalerr=0.0
+pose X=  -9,3 Y=  -1,8 Z=  72,8 yaw= -25,6 pitch=  -7,8 roll=   8,1
+freenect frames=28 poses=28 modo=RGB err=3,6 prof=ok | fps=28;poses=28;acc=28;noface=0;err=0;gate=0;range=0;spike=2;det50=4.38;det95=6.02;lbf50=2.19;lbf95=3.07;pnp50=0.53;pnp95=1.155;filt50=0.002;filt95=0.004;age50=8.50;age95=10.51;mode=RGB;dist=73;focal=533;focalerr=0.0
+pose X=  -8,9 Y=  -2,3 Z=  72,6 yaw= -17,7 pitch=  -6,8 roll=   9,2
+freenect frames=29 poses=29 modo=RGB err=3,8 prof=ok | fps=29;poses=29;acc=29;noface=0;err=0;gate=0;range=0;spike=0;det50=4.44;det95=6.23;lbf50=2.21;lbf95=3.27;pnp50=0.53;pnp95=1.155;filt50=0.002;filt95=0.004;age50=8.50;age95=11.00;mode=RGB;dist=73;focal=533;focalerr=0.0
+pose X=  -9,2 Y=  -1,0 Z=  74,0 yaw=  -7,7 pitch= -10,3 roll=   8,3
+freenect frames=28 poses=27 modo=RGB err=4,0 prof=ok | fps=28;poses=27;acc=27;noface=0;err=1;gate=0;range=0;spike=4;det50=4.44;det95=6.32;lbf50=2.21;lbf95=3.30;pnp50=0.54;pnp95=1.203;filt50=0.002;filt95=0.004;age50=8.50;age95=11.00;mode=RGB;dist=74;focal=533;focalerr=0.0
+pose X=  -8,0 Y=  -3,2 Z=  70,0 yaw=  10,5 pitch= -13,1 roll=  19,1
+freenect frames=28 poses=27 modo=RGB err=8,3 prof=ok | fps=28;poses=27;acc=27;noface=0;err=1;gate=0;range=0;spike=2;det50=4.47;det95=6.40;lbf50=2.24;lbf95=3.35;pnp50=0.57;pnp95=1.295;filt50=0.002;filt95=0.004;age50=8.50;age95=11.00;mode=RGB;dist=70;focal=533;focalerr=0.0
+freenect frames=25 poses=24 modo=RGB err=6,7 prof=ok | fps=25;poses=24;acc=24;noface=0;err=1;gate=0;range=0;spike=1;det50=4.53;det95=6.67;lbf50=2.29;lbf95=4.25;pnp50=0.60;pnp95=1.399;filt50=0.002;filt95=0.005;age50=8.50;age95=13.50;mode=RGB;dist=69;focal=533;focalerr=0.0
+pose X=  -6,6 Y=  -2,6 Z=  68,3 yaw=   4,6 pitch=  -6,7 roll=  12,6
+freenect frames=23 poses=20 modo=RGB err=6,6 prof=ok | fps=23;poses=20;acc=20;noface=0;err=3;gate=0;range=0;spike=1;det50=4.69;det95=7.47;lbf50=2.36;lbf95=5.04;pnp50=0.60;pnp95=1.695;filt50=0.002;filt95=0.005;age50=9.00;age95=15.50;mode=RGB;dist=70;focal=533;focalerr=0.0
+pose X=  -3,9 Y=  -1,2 Z=  69,7 yaw=  -3,7 pitch=   4,3 roll=  -3,1
+freenect frames=25 poses=21 modo=RGB err=7,2 prof=ok | fps=25;poses=21;acc=21;noface=0;err=4;gate=0;range=0;spike=0;det50=4.80;det95=7.83;lbf50=2.44;lbf95=5.63;pnp50=0.63;pnp95=1.747;filt50=0.002;filt95=0.005;age50=9.00;age95=17.50;mode=RGB;dist=69;focal=533;focalerr=0.0
+pose X=  -3,9 Y=  -2,0 Z=  69,4 yaw=  -2,7 pitch=  -0,6 roll=  -0,9
+freenect frames=27 poses=23 modo=RGB err=6,0 prof=ok | fps=27;poses=23;acc=23;noface=0;err=4;gate=0;range=0;spike=0;det50=5.02;det95=7.99;lbf50=2.60;lbf95=5.65;pnp50=0.68;pnp95=1.879;filt50=0.002;filt95=0.005;age50=9.51;age95=17.50;mode=RGB;dist=70;focal=533;focalerr=0.0
+pose X=  -3,9 Y=  -2,0 Z=  69,7 yaw=  -0,4 pitch=  -1,3 roll=  -0,4
+freenect frames=27 poses=26 modo=RGB err=5,9 prof=ok | fps=27;poses=26;acc=26;noface=0;err=1;gate=0;range=0;spike=0;det50=5.13;det95=8.69;lbf50=2.73;lbf95=5.65;pnp50=0.76;pnp95=1.909;filt50=0.002;filt95=0.005;age50=10.00;age95=17.50;mode=RGB;dist=69;focal=533;focalerr=0.0
+pose X=  -5,2 Y=  -2,2 Z=  69,1 yaw=  -1,7 pitch=  -8,3 roll=   2,4
+freenect frames=27 poses=27 modo=RGB err=7,6 prof=ok | fps=27;poses=27;acc=27;noface=0;err=0;gate=0;range=0;spike=0;det50=5.32;det95=8.74;lbf50=2.91;lbf95=5.65;pnp50=0.83;pnp95=1.970;filt50=0.003;filt95=0.005;age50=11.00;age95=18.00;mode=RGB;dist=69;focal=533;focalerr=0.0
+freenect frames=24 poses=23 modo=RGB err=7,7 prof=ok | fps=24;poses=23;acc=23;noface=0;err=1;gate=0;range=0;spike=0;det50=5.67;det95=8.96;lbf50=3.32;lbf95=5.93;pnp50=0.87;pnp95=2.030;filt50=0.003;filt95=0.005;age50=11.50;age95=18.50;mode=RGB;dist=68;focal=533;focalerr=0.0
+pose X=  -5,5 Y=  -2,0 Z=  68,3 yaw=   2,2 pitch= -10,9 roll=   1,9
+freenect frames=25 poses=23 modo=RGB err=4,7 prof=ok | fps=25;poses=23;acc=23;noface=0;err=2;gate=0;range=0;spike=1;det50=5.87;det95=9.02;lbf50=3.49;lbf95=5.98;pnp50=0.95;pnp95=2.153;filt50=0.003;filt95=0.006;age50=12.50;age95=18.50;mode=RGB;dist=69;focal=533;focalerr=0.0
+pose X=  -6,4 Y=  -1,9 Z=  69,0 yaw=   3,2 pitch=  -3,6 roll=   8,1
+freenect frames=26 poses=23 modo=RGB err=6,5 prof=ok | fps=26;poses=23;acc=23;noface=0;err=3;gate=0;range=0;spike=0;det50=6.09;det95=9.02;lbf50=3.66;lbf95=5.98;pnp50=1.00;pnp95=2.323;filt50=0.003;filt95=0.006;age50=13.00;age95=18.50;mode=RGB;dist=69;focal=533;focalerr=0.0
+pose X=  -7,6 Y=  -1,9 Z=  69,5 yaw=   8,7 pitch=   3,0 roll=  17,2
+freenect frames=24 poses=24 modo=RGB err=5,8 prof=ok | fps=24;poses=24;acc=24;noface=0;err=0;gate=0;range=0;spike=0;det50=6.34;det95=9.17;lbf50=3.78;lbf95=5.99;pnp50=1.03;pnp95=2.323;filt50=0.003;filt95=0.006;age50=13.50;age95=19.00;mode=RGB;dist=70;focal=533;focalerr=0.0
+pose X=  -9,2 Y=  -1,5 Z=  71,0 yaw=   5,6 pitch=   6,4 roll=  16,2
+freenect frames=28 poses=28 modo=RGB err=5,6 prof=ok | fps=28;poses=28;acc=28;noface=0;err=0;gate=0;range=0;spike=1;det50=6.52;det95=9.02;lbf50=3.90;lbf95=5.99;pnp50=1.04;pnp95=2.369;filt50=0.003;filt95=0.006;age50=13.50;age95=19.00;mode=RGB;dist=71;focal=533;focalerr=0.0
+pose X=  -9,4 Y=   0,0 Z=  73,2 yaw= -11,9 pitch= -10,9 roll=  10,7
+freenect frames=27 poses=26 modo=RGB err=6,1 prof=ok | fps=27;poses=26;acc=26;noface=1;err=0;gate=0;range=0;spike=0;det50=6.69;det95=9.43;lbf50=3.94;lbf95=5.98;pnp50=1.03;pnp95=2.323;filt50=0.003;filt95=0.006;age50=14.00;age95=18.50;mode=RGB;dist=74;focal=533;focalerr=0.0
+pose X=  -9,3 Y=  -0,1 Z=  73,7 yaw=  -9,2 pitch=  -9,8 roll=   5,7
+freenect frames=24 poses=22 modo=RGB err=6,6 prof=ok | fps=24;poses=22;acc=22;noface=0;err=2;gate=0;range=0;spike=0;det50=6.68;det95=9.43;lbf50=3.95;lbf95=5.99;pnp50=1.01;pnp95=2.316;filt50=0.003;filt95=0.006;age50=14.00;age95=18.50;mode=RGB;dist=74;focal=533;focalerr=0.0
+freenect frames=24 poses=23 modo=RGB err=5,5 prof=ok | fps=24;poses=23;acc=23;noface=1;err=0;gate=0;range=0;spike=0;det50=6.62;det95=9.43;lbf50=3.89;lbf95=5.82;pnp50=0.99;pnp95=2.153;filt50=0.003;filt95=0.006;age50=13.50;age95=18.50;mode=RGB;dist=74;focal=533;focalerr=0.0
+pose X=  -9,4 Y=  -0,7 Z=  73,6 yaw= -13,5 pitch=  -6,3 roll=   2,7
+freenect frames=27 poses=25 modo=RGB err=11,2 prof=ok | fps=27;poses=25;acc=25;noface=0;err=2;gate=0;range=0;spike=2;det50=6.47;det95=9.01;lbf50=3.78;lbf95=5.62;pnp50=0.91;pnp95=2.083;filt50=0.003;filt95=0.006;age50=13.50;age95=17.50;mode=RGB;dist=68;focal=533;focalerr=0.0
+pose X=  -7,8 Y=  -0,8 Z=  68,2 yaw=  -4,6 pitch=  -5,1 roll=   0,1
+freenect frames=28 poses=24 modo=RGB err=8,2 prof=ok | fps=28;poses=24;acc=24;noface=0;err=4;gate=0;range=0;spike=2;det50=6.31;det95=8.84;lbf50=3.69;lbf95=5.62;pnp50=0.87;pnp95=2.083;filt50=0.003;filt95=0.006;age50=13.00;age95=17.50;mode=RGB;dist=64;focal=533;focalerr=0.0
+pose X= -17,2 Y=   5,6 Z=  66,1 yaw=  12,7 pitch= -12,0 roll=  -5,3
+freenect frames=28 poses=25 modo=RGB err=5,7 prof=ok | fps=28;poses=25;acc=25;noface=0;err=3;gate=0;range=0;spike=0;det50=6.20;det95=8.64;lbf50=3.65;lbf95=5.62;pnp50=0.84;pnp95=2.060;filt50=0.003;filt95=0.005;age50=12.99;age95=17.50;mode=RGB;dist=65;focal=533;focalerr=0.0
+pose X=  -4,8 Y=  -0,8 Z=  68,2 yaw=   2,5 pitch=  -2,5 roll=   0,1
+freenect frames=29 poses=25 modo=RGB err=8,2 prof=ok | fps=29;poses=25;acc=25;noface=0;err=4;gate=0;range=0;spike=2;det50=5.94;det95=8.49;lbf50=3.48;lbf95=5.41;pnp50=0.80;pnp95=1.903;filt50=0.003;filt95=0.005;age50=12.49;age95=17.00;mode=RGB;dist=69;focal=533;focalerr=0.0
+pose X=  -4,6 Y=  -0,8 Z=  69,4 yaw=   2,5 pitch=  -3,7 roll=  -2,6
+freenect frames=29 poses=28 modo=RGB err=5,7 prof=ok | fps=29;poses=28;acc=28;noface=0;err=1;gate=0;range=0;spike=0;det50=5.38;det95=8.49;lbf50=2.85;lbf95=5.41;pnp50=0.72;pnp95=1.757;filt50=0.003;filt95=0.005;age50=11.00;age95=17.00;mode=RGB;dist=69;focal=533;focalerr=0.0
+pose X=  -4,4 Y=  -1,2 Z=  69,3 yaw=   2,0 pitch=  -4,1 roll=   0,2
+freenect frames=29 poses=25 modo=RGB err=8,1 prof=ok | fps=29;poses=25;acc=25;noface=0;err=4;gate=0;range=0;spike=0;det50=4.84;det95=8.25;lbf50=2.39;lbf95=5.28;pnp50=0.69;pnp95=1.410;filt50=0.003;filt95=0.005;age50=9.00;age95=16.50;mode=RGB;dist=69;focal=533;focalerr=0.0
+pose X=  -4,3 Y=  -1,4 Z=  68,9 yaw=  -0,4 pitch=  -2,6 roll=   1,9
+freenect frames=29 poses=24 modo=RGB err=10,2 prof=ok | fps=29;poses=24;acc=24;noface=0;err=5;gate=0;range=0;spike=0;det50=4.55;det95=7.78;lbf50=2.22;lbf95=4.93;pnp50=0.67;pnp95=1.344;filt50=0.002;filt95=0.005;age50=8.50;age95=15.50;mode=RGB;dist=69;focal=533;focalerr=0.0
+pose X=  -3,5 Y=   0,1 Z=  70,5 yaw= -11,7 pitch=  -3,0 roll=   0,1
+freenect frames=30 poses=28 modo=RGB err=6,5 prof=inestable | fps=30;poses=28;acc=28;noface=0;err=2;gate=0;range=0;spike=1;det50=4.39;det95=7.72;lbf50=2.13;lbf95=4.65;pnp50=0.65;pnp95=1.237;filt50=0.002;filt95=0.005;age50=8.50;age95=15.00;mode=RGB;dist=79;focal=533;focalerr=0.0
+pose X=  -3,1 Y=  -0,4 Z=  70,1 yaw=  -2,4 pitch=  -0,4 roll=  -4,9
+freenect frames=27 poses=25 modo=RGB err=6,3 prof=ok | fps=27;poses=25;acc=25;noface=0;err=2;gate=0;range=0;spike=0;det50=4.34;det95=6.79;lbf50=2.08;lbf95=4.23;pnp50=0.64;pnp95=1.119;filt50=0.002;filt95=0.005;age50=8.50;age95=14.50;mode=RGB;dist=70;focal=533;focalerr=0.0
+freenect frames=26 poses=22 modo=RGB err=5,2 prof=ok | fps=26;poses=22;acc=22;noface=0;err=4;gate=0;range=0;spike=1;det50=4.22;det95=6.32;lbf50=2.03;lbf95=3.49;pnp50=0.60;pnp95=1.031;filt50=0.002;filt95=0.004;age50=8.00;age95=13.50;mode=RGB;dist=71;focal=533;focalerr=0.0
+pose X=  -3,4 Y=  -0,2 Z=  70,8 yaw= -10,4 pitch=  -2,0 roll=  -2,5
+freenect frames=30 poses=29 modo=RGB err=5,9 prof=ok | fps=30;poses=29;acc=29;noface=0;err=1;gate=0;range=0;spike=1;det50=4.33;det95=5.84;lbf50=2.01;lbf95=2.97;pnp50=0.62;pnp95=1.035;filt50=0.002;filt95=0.004;age50=8.00;age95=10.51;mode=RGB;dist=70;focal=533;focalerr=0.0
+pose X=  -2,4 Y=  -0,3 Z=  70,3 yaw=   5,4 pitch=  -4,3 roll=  -8,2
+freenect frames=28 poses=28 modo=RGB err=6,5 prof=ok | fps=28;poses=28;acc=28;noface=0;err=0;gate=0;range=0;spike=0;det50=4.27;det95=5.84;lbf50=2.02;lbf95=2.93;pnp50=0.62;pnp95=1.018;filt50=0.002;filt95=0.004;age50=8.00;age95=10.51;mode=RGB;dist=70;focal=533;focalerr=0.0
+pose X=  -1,8 Y=  -0,1 Z=  70,1 yaw=   1,1 pitch=  -3,6 roll=  -7,0
+freenect frames=30 poses=27 modo=RGB err=3,1 prof=ok | fps=30;poses=27;acc=27;noface=0;err=3;gate=0;range=0;spike=0;det50=4.29;det95=5.84;lbf50=2.02;lbf95=2.91;pnp50=0.62;pnp95=1.009;filt50=0.002;filt95=0.004;age50=8.00;age95=11.00;mode=RGB;dist=71;focal=533;focalerr=0.0
+pose X=  -1,9 Y=   0,0 Z=  70,7 yaw=  10,0 pitch=  -4,5 roll=  -6,7
+freenect frames=29 poses=28 modo=RGB err=6,7 prof=ok | fps=29;poses=28;acc=28;noface=0;err=1;gate=0;range=0;spike=0;det50=4.34;det95=6.20;lbf50=2.10;lbf95=3.10;pnp50=0.60;pnp95=0.982;filt50=0.002;filt95=0.004;age50=8.50;age95=11.50;mode=RGB;dist=71;focal=533;focalerr=0.0
+pose X=   0,0 Y=   0,2 Z=  70,8 yaw=  15,8 pitch=  -4,7 roll=  -6,2
+freenect frames=28 poses=20 modo=RGB err=3,9 prof=ok | fps=28;poses=20;acc=20;noface=8;err=0;gate=0;range=0;spike=0;det50=4.35;det95=6.50;lbf50=2.10;lbf95=3.10;pnp50=0.57;pnp95=0.982;filt50=0.002;filt95=0.004;age50=8.50;age95=11.50;mode=RGB;dist=71;focal=533;focalerr=0.0
+pose X=   0,4 Y=   0,1 Z=  70,8 yaw=  17,4 pitch=  -7,1 roll=  -7,4
+freenect frames=27 poses=26 modo=RGB err=4,3 prof=ok | fps=27;poses=26;acc=26;noface=0;err=1;gate=0;range=0;spike=0;det50=4.36;det95=6.97;lbf50=2.16;lbf95=3.10;pnp50=0.56;pnp95=0.982;filt50=0.002;filt95=0.004;age50=8.50;age95=12.00;mode=RGB;dist=71;focal=533;focalerr=0.0
+pose X=  -0,5 Y=   0,2 Z=  71,0 yaw=  21,8 pitch=  -6,7 roll=  -5,1
+freenect frames=30 poses=30 modo=RGB err=3,3 prof=ok | fps=30;poses=30;acc=30;noface=0;err=0;gate=0;range=0;spike=0;det50=4.37;det95=7.00;lbf50=2.19;lbf95=3.20;pnp50=0.52;pnp95=0.952;filt50=0.002;filt95=0.004;age50=8.50;age95=12.00;mode=RGB;dist=72;focal=533;focalerr=0.0
+pose X=  -0,5 Y=   0,4 Z=  71,0 yaw=  18,3 pitch=  -6,8 roll=  -6,3
+freenect frames=27 poses=27 modo=RGB err=4,3 prof=ok | fps=27;poses=27;acc=27;noface=0;err=0;gate=0;range=0;spike=2;det50=4.35;det95=7.00;lbf50=2.19;lbf95=3.20;pnp50=0.49;pnp95=0.901;filt50=0.002;filt95=0.004;age50=8.50;age95=12.00;mode=RGB;dist=71;focal=533;focalerr=0.0
+pose X=  -0,8 Y=   0,4 Z=  71,7 yaw=  17,6 pitch=  -6,5 roll=  -6,4
+freenect frames=30 poses=30 modo=RGB err=3,8 prof=ok | fps=30;poses=30;acc=30;noface=0;err=0;gate=0;range=0;spike=1;det50=4.34;det95=6.94;lbf50=2.19;lbf95=3.20;pnp50=0.48;pnp95=0.863;filt50=0.002;filt95=0.004;age50=8.50;age95=12.00;mode=RGB;dist=71;focal=533;focalerr=0.0
+pose X=  -0,9 Y=   0,2 Z=  71,3 yaw=  18,9 pitch=  -4,5 roll=  -4,7
+freenect frames=28 poses=26 modo=RGB err=5,2 prof=ok | fps=28;poses=26;acc=26;noface=0;err=2;gate=0;range=0;spike=0;det50=4.31;det95=6.50;lbf50=2.17;lbf95=3.16;pnp50=0.45;pnp95=0.811;filt50=0.002;filt95=0.004;age50=8.50;age95=11.50;mode=RGB;dist=71;focal=533;focalerr=0.0
+pose X=  -0,6 Y=   0,0 Z=  71,0 yaw=  20,7 pitch=  -6,7 roll=  -5,0
+freenect frames=28 poses=28 modo=RGB err=4,2 prof=ok | fps=28;poses=28;acc=28;noface=0;err=0;gate=0;range=0;spike=0;det50=4.26;det95=6.50;lbf50=2.17;lbf95=3.10;pnp50=0.42;pnp95=0.787;filt50=0.002;filt95=0.004;age50=8.00;age95=11.50;mode=RGB;dist=71;focal=533;focalerr=0.0
+pose X=  -0,3 Y=  -0,2 Z=  71,1 yaw=  19,2 pitch=  -5,6 roll=  -6,5
+freenect frames=30 poses=30 modo=RGB err=5,2 prof=ok | fps=30;poses=30;acc=30;noface=0;err=0;gate=0;range=0;spike=0;det50=4.23;det95=6.12;lbf50=2.14;lbf95=3.10;pnp50=0.40;pnp95=0.732;filt50=0.002;filt95=0.004;age50=8.00;age95=11.50;mode=RGB;dist=71;focal=533;focalerr=0.0
+pose X=  -0,4 Y=  -0,2 Z=  71,3 yaw=  19,0 pitch=  -5,6 roll=  -7,0
+freenect frames=30 poses=30 modo=RGB err=4,2 prof=ok | fps=30;poses=30;acc=30;noface=0;err=0;gate=0;range=0;spike=0;det50=4.21;det95=5.96;lbf50=2.14;lbf95=3.11;pnp50=0.38;pnp95=0.631;filt50=0.002;filt95=0.004;age50=8.00;age95=11.00;mode=RGB;dist=71;focal=533;focalerr=0.0
+pose X=  -0,3 Y=  -0,1 Z=  71,1 yaw=  15,6 pitch=  -5,7 roll=  -7,8
+freenect frames=28 poses=28 modo=RGB err=3,5 prof=ok | fps=28;poses=28;acc=28;noface=0;err=0;gate=0;range=0;spike=0;det50=4.23;det95=5.98;lbf50=2.11;lbf95=3.09;pnp50=0.37;pnp95=0.623;filt50=0.002;filt95=0.004;age50=8.00;age95=11.00;mode=RGB;dist=71;focal=533;focalerr=0.0
+pose X=  -1,9 Y=  -0,3 Z=  71,7 yaw=   6,5 pitch=  -3,8 roll=  -6,4
+freenect frames=29 poses=28 modo=RGB err=9,5 prof=ok | fps=29;poses=28;acc=28;noface=0;err=1;gate=0;range=0;spike=1;det50=4.18;det95=5.96;lbf50=2.10;lbf95=3.09;pnp50=0.37;pnp95=0.627;filt50=0.002;filt95=0.004;age50=8.00;age95=10.50;mode=RGB;dist=71;focal=533;focalerr=0.0
+pose X=  -4,1 Y=  -1,3 Z=  69,0 yaw=  -2,1 pitch=  -1,4 roll=  -0,8
+freenect frames=27 poses=25 modo=RGB err=7,7 prof=ok | fps=27;poses=25;acc=25;noface=0;err=2;gate=0;range=0;spike=1;det50=4.17;det95=5.69;lbf50=2.09;lbf95=3.10;pnp50=0.38;pnp95=0.787;filt50=0.002;filt95=0.003;age50=8.00;age95=10.50;mode=RGB;dist=69;focal=533;focalerr=0.0
+pose X=  -3,8 Y=  -1,5 Z=  69,0 yaw=   0,0 pitch=   1,7 roll=  -1,8
+freenect frames=29 poses=26 modo=RGB err=9,0 prof=ok | fps=29;poses=26;acc=26;noface=0;err=3;gate=0;range=0;spike=0;det50=4.23;det95=5.95;lbf50=2.09;lbf95=3.10;pnp50=0.40;pnp95=0.997;filt50=0.002;filt95=0.004;age50=8.00;age95=11.00;mode=RGB;dist=69;focal=533;focalerr=0.0
+pose X=  -3,7 Y=  -1,6 Z=  69,0 yaw=  -0,5 pitch=   0,1 roll=  -0,9
+freenect frames=29 poses=20 modo=RGB err=6,7 prof=ok | fps=29;poses=20;acc=20;noface=0;err=9;gate=0;range=0;spike=0;det50=4.19;det95=5.87;lbf50=2.07;lbf95=3.07;pnp50=0.43;pnp95=1.087;filt50=0.002;filt95=0.003;age50=8.00;age95=10.50;mode=RGB;dist=69;focal=533;focalerr=0.0
+freenect frames=28 poses=23 modo=RGB err=7,8 prof=ok | fps=28;poses=23;acc=23;noface=0;err=5;gate=0;range=0;spike=0;det50=4.19;det95=5.77;lbf50=2.07;lbf95=3.05;pnp50=0.50;pnp95=1.117;filt50=0.002;filt95=0.003;age50=8.00;age95=10.50;mode=RGB;dist=69;focal=533;focalerr=0.0
+pose X=  -3,8 Y=  -1,4 Z=  69,4 yaw=   0,5 pitch=   1,8 roll=   2,0
+freenect frames=29 poses=24 modo=RGB err=5,6 prof=ok | fps=29;poses=24;acc=24;noface=0;err=5;gate=0;range=0;spike=0;det50=4.16;det95=5.77;lbf50=2.03;lbf95=2.92;pnp50=0.56;pnp95=1.135;filt50=0.002;filt95=0.003;age50=8.00;age95=10.50;mode=RGB;dist=68;focal=533;focalerr=0.0
+pose X=  -5,9 Y=  -1,0 Z=  68,3 yaw=   6,9 pitch=   1,6 roll=  12,3
+freenect frames=30 poses=29 modo=RGB err=4,7 prof=ok | fps=30;poses=29;acc=29;noface=0;err=1;gate=0;range=0;spike=0;det50=4.13;det95=5.77;lbf50=2.00;lbf95=2.91;pnp50=0.57;pnp95=1.135;filt50=0.002;filt95=0.003;age50=8.00;age95=10.50;mode=RGB;dist=69;focal=533;focalerr=0.0
+pose X=  -7,0 Y=  -1,5 Z=  69,1 yaw=  10,6 pitch=   5,6 roll=  18,5
+freenect frames=30 poses=30 modo=RGB err=5,8 prof=ok | fps=30;poses=30;acc=30;noface=0;err=0;gate=0;range=0;spike=0;det50=4.08;det95=5.77;lbf50=1.99;lbf95=2.91;pnp50=0.58;pnp95=1.135;filt50=0.002;filt95=0.003;age50=8.00;age95=10.50;mode=RGB;dist=70;focal=533;focalerr=0.0
+pose X=  -8,9 Y=  -1,2 Z=  71,9 yaw=  -9,2 pitch=  -6,6 roll=  13,1
+freenect frames=27 poses=26 modo=RGB err=6,3 prof=ok | fps=27;poses=26;acc=26;noface=0;err=1;gate=0;range=0;spike=2;det50=4.04;det95=5.69;lbf50=1.95;lbf95=2.79;pnp50=0.58;pnp95=1.135;filt50=0.002;filt95=0.003;age50=8.00;age95=10.50;mode=RGB;dist=73;focal=533;focalerr=0.0
+pose X=  -9,9 Y=  -0,4 Z=  72,5 yaw=  -8,6 pitch= -10,9 roll=  12,7
+freenect frames=29 poses=26 modo=RGB err=9,7 prof=ok | fps=29;poses=26;acc=26;noface=1;err=2;gate=0;range=0;spike=3;det50=3.93;det95=5.63;lbf50=1.94;lbf95=2.77;pnp50=0.58;pnp95=1.135;filt50=0.002;filt95=0.003;age50=7.50;age95=10.50;mode=RGB;dist=70;focal=533;focalerr=0.0
+pose X=  -5,4 Y=  -0,7 Z=  69,4 yaw=  -4,3 pitch=  -5,5 roll=   2,0
+freenect frames=30 poses=27 modo=RGB err=6,0 prof=ok | fps=30;poses=27;acc=27;noface=0;err=3;gate=0;range=0;spike=1;det50=3.90;det95=5.63;lbf50=1.92;lbf95=2.73;pnp50=0.62;pnp95=1.161;filt50=0.002;filt95=0.003;age50=7.50;age95=10.50;mode=RGB;dist=69;focal=533;focalerr=0.0
+pose X=  -8,6 Y=  -0,2 Z=  71,0 yaw= -11,8 pitch=  -8,8 roll=   4,4
+freenect frames=27 poses=23 modo=RGB err=6,3 prof=ok | fps=27;poses=23;acc=23;noface=3;err=1;gate=0;range=0;spike=3;det50=3.86;det95=5.34;lbf50=1.91;lbf95=2.61;pnp50=0.58;pnp95=1.161;filt50=0.002;filt95=0.003;age50=7.50;age95=10.00;mode=RGB;dist=72;focal=533;focalerr=0.0
+pose X=  -8,8 Y=  -1,8 Z=  69,4 yaw=   8,3 pitch= -14,6 roll=  18,8
+freenect frames=28 poses=28 modo=RGB err=6,8 prof=ok | fps=28;poses=28;acc=28;noface=0;err=0;gate=0;range=0;spike=1;det50=3.81;det95=5.20;lbf50=1.89;lbf95=2.38;pnp50=0.55;pnp95=1.149;filt50=0.002;filt95=0.003;age50=7.50;age95=9.50;mode=RGB;dist=68;focal=533;focalerr=0.0
+pose X=  -3,7 Y=   0,0 Z=  68,0 yaw=  -5,4 pitch=   6,2 roll=  -4,0
+freenect frames=28 poses=24 modo=RGB err=7,7 prof=ok | fps=28;poses=24;acc=24;noface=0;err=4;gate=0;range=0;spike=0;det50=3.78;det95=4.68;lbf50=1.88;lbf95=2.29;pnp50=0.55;pnp95=1.125;filt50=0.002;filt95=0.003;age50=7.50;age95=8.50;mode=RGB;dist=68;focal=533;focalerr=0.0
+pose X=  -2,0 Y=  -0,7 Z=  70,5 yaw=  -1,8 pitch=  -4,2 roll=  -7,7
+freenect frames=29 poses=27 modo=RGB err=4,8 prof=ok | fps=29;poses=27;acc=27;noface=0;err=2;gate=0;range=0;spike=0;det50=3.76;det95=4.68;lbf50=1.86;lbf95=2.29;pnp50=0.54;pnp95=1.029;filt50=0.002;filt95=0.002;age50=7.50;age95=8.50;mode=RGB;dist=70;focal=533;focalerr=0.0
+pose X=  -7,9 Y=  -2,0 Z=  69,3 yaw=   8,8 pitch=   5,1 roll=  18,1
+freenect frames=28 poses=25 modo=RGB err=6,0 prof=ok | fps=28;poses=25;acc=25;noface=0;err=3;gate=0;range=0;spike=3;det50=3.76;det95=4.65;lbf50=1.86;lbf95=2.29;pnp50=0.53;pnp95=1.082;filt50=0.002;filt95=0.003;age50=7.50;age95=8.50;mode=RGB;dist=69;focal=533;focalerr=0.0
+freenect frames=27 poses=25 modo=RGB err=9,9 prof=ok | fps=27;poses=25;acc=25;noface=0;err=2;gate=0;range=0;spike=1;det50=3.79;det95=4.68;lbf50=1.87;lbf95=2.29;pnp50=0.51;pnp95=1.060;filt50=0.002;filt95=0.003;age50=7.50;age95=8.50;mode=RGB;dist=67;focal=533;focalerr=0.0
+pose X=  -6,2 Y=  -1,1 Z=  67,9 yaw=  -1,5 pitch= -11,1 roll=   0,2
+freenect frames=26 poses=25 modo=RGB err=7,5 prof=ok | fps=26;poses=25;acc=25;noface=0;err=1;gate=0;range=0;spike=0;det50=3.81;det95=4.75;lbf50=1.88;lbf95=2.30;pnp50=0.55;pnp95=1.112;filt50=0.002;filt95=0.003;age50=7.50;age95=8.50;mode=RGB;dist=68;focal=533;focalerr=0.0
+pose X=  -5,1 Y=   0,0 Z=  67,9 yaw=   2,7 pitch=  -1,2 roll=   0,2
+freenect frames=29 poses=27 modo=RGB err=6,5 prof=ok | fps=29;poses=27;acc=27;noface=0;err=2;gate=0;range=0;spike=0;det50=3.81;det95=4.80;lbf50=1.90;lbf95=2.29;pnp50=0.59;pnp95=1.113;filt50=0.002;filt95=0.002;age50=7.50;age95=8.50;mode=RGB;dist=67;focal=533;focalerr=0.0
+pose X=  -6,3 Y=  -0,4 Z=  66,7 yaw=  -2,1 pitch= -14,0 roll=   3,5
+freenect frames=29 poses=27 modo=RGB err=6,4 prof=ok | fps=29;poses=27;acc=27;noface=0;err=2;gate=0;range=0;spike=0;det50=3.82;det95=4.80;lbf50=1.89;lbf95=2.26;pnp50=0.64;pnp95=1.119;filt50=0.002;filt95=0.002;age50=7.50;age95=8.50;mode=RGB;dist=68;focal=533;focalerr=0.0
+pose X=  -8,0 Y=  -0,8 Z=  68,2 yaw=   8,8 pitch=   1,7 roll=  15,5
+freenect frames=29 poses=28 modo=RGB err=8,1 prof=ok | fps=29;poses=28;acc=28;noface=0;err=1;gate=0;range=0;spike=1;det50=3.82;det95=4.74;lbf50=1.90;lbf95=2.25;pnp50=0.61;pnp95=1.112;filt50=0.002;filt95=0.002;age50=7.50;age95=8.50;mode=RGB;dist=69;focal=533;focalerr=0.0
+pose X=  -9,4 Y=   0,2 Z=  70,7 yaw=  -9,3 pitch=  -9,9 roll=  12,5
+freenect frames=28 poses=28 modo=RGB err=5,1 prof=ok | fps=28;poses=28;acc=28;noface=0;err=0;gate=0;range=0;spike=1;det50=3.81;det95=4.71;lbf50=1.92;lbf95=2.25;pnp50=0.60;pnp95=1.082;filt50=0.002;filt95=0.002;age50=7.50;age95=8.50;mode=RGB;dist=73;focal=533;focalerr=0.0
+pose X= -11,1 Y=  -0,5 Z=  73,2 yaw=  -9,4 pitch=  -9,3 roll=   8,6
+freenect frames=30 poses=25 modo=RGB err=6,1 prof=ok | fps=30;poses=25;acc=25;noface=4;err=1;gate=0;range=0;spike=3;det50=3.79;det95=4.54;lbf50=1.91;lbf95=2.25;pnp50=0.61;pnp95=1.082;filt50=0.002;filt95=0.002;age50=7.50;age95=8.50;mode=RGB;dist=73;focal=533;focalerr=0.0
+pose X= -11,8 Y=  -0,3 Z=  73,6 yaw= -12,3 pitch= -13,3 roll=  13,1
+freenect frames=29 poses=21 modo=RGB err=3,8 prof=ok | fps=29;poses=21;acc=21;noface=8;err=0;gate=0;range=0;spike=6;det50=3.79;det95=4.54;lbf50=1.90;lbf95=2.24;pnp50=0.58;pnp95=1.043;filt50=0.002;filt95=0.002;age50=7.50;age95=8.50;mode=RGB;dist=74;focal=533;focalerr=0.0
+pose X= -11,8 Y=  -0,7 Z=  73,2 yaw= -16,8 pitch= -12,7 roll=  12,3
+freenect frames=28 poses=25 modo=RGB err=5,2 prof=ok | fps=28;poses=25;acc=25;noface=3;err=0;gate=0;range=0;spike=0;det50=3.81;det95=4.59;lbf50=1.92;lbf95=2.26;pnp50=0.54;pnp95=1.039;filt50=0.002;filt95=0.002;age50=7.50;age95=8.50;mode=RGB;dist=73;focal=533;focalerr=0.0
+pose X= -11,4 Y=  -1,5 Z=  70,1 yaw=  -1,3 pitch=  -8,0 roll=  15,1
+freenect frames=29 poses=29 modo=RGB err=7,8 prof=ok | fps=29;poses=29;acc=29;noface=0;err=0;gate=0;range=0;spike=0;det50=3.80;det95=4.61;lbf50=1.92;lbf95=2.28;pnp50=0.51;pnp95=1.021;filt50=0.002;filt95=0.002;age50=7.50;age95=8.50;mode=RGB;dist=70;focal=533;focalerr=0.0
+pose X=  -9,3 Y=  -1,2 Z=  67,5 yaw=   6,3 pitch= -10,0 roll=  16,2
+freenect frames=29 poses=24 modo=RGB err=11,6 prof=ok | fps=29;poses=24;acc=24;noface=0;err=5;gate=0;range=0;spike=0;det50=3.79;det95=4.62;lbf50=1.90;lbf95=2.26;pnp50=0.52;pnp95=0.991;filt50=0.002;filt95=0.002;age50=7.50;age95=8.50;mode=RGB;dist=68;focal=533;focalerr=0.0
+pose X=  -4,6 Y=  -0,1 Z=  67,5 yaw=  -4,2 pitch=   3,4 roll=  -3,4
+freenect frames=30 poses=29 modo=RGB err=9,4 prof=ok | fps=30;poses=29;acc=29;noface=0;err=1;gate=0;range=0;spike=0;det50=3.79;det95=4.61;lbf50=1.90;lbf95=2.29;pnp50=0.52;pnp95=0.970;filt50=0.002;filt95=0.002;age50=7.50;age95=8.50;mode=RGB;dist=68;focal=533;focalerr=0.0
+pose X=  -3,8 Y=  -0,7 Z=  68,3 yaw=   0,7 pitch=   0,8 roll=  -0,7
+freenect frames=30 poses=30 modo=RGB err=6,7 prof=ok | fps=30;poses=30;acc=30;noface=0;err=0;gate=0;range=0;spike=0;det50=3.79;det95=4.58;lbf50=1.89;lbf95=2.29;pnp50=0.53;pnp95=0.988;filt50=0.002;filt95=0.002;age50=7.50;age95=8.50;mode=RGB;dist=68;focal=533;focalerr=0.0
+pose X=  -6,0 Y=  -1,1 Z=  67,4 yaw=   8,7 pitch=  -7,4 roll=  10,9
+freenect frames=29 poses=27 modo=RGB err=6,7 prof=ok | fps=29;poses=27;acc=27;noface=0;err=2;gate=0;range=0;spike=0;det50=3.79;det95=4.61;lbf50=1.89;lbf95=2.28;pnp50=0.52;pnp95=1.009;filt50=0.002;filt95=0.003;age50=7.50;age95=9.00;mode=RGB;dist=67;focal=533;focalerr=0.0
+freenect frames=28 poses=25 modo=RGB err=5,6 prof=ok | fps=28;poses=25;acc=25;noface=0;err=3;gate=0;range=0;spike=0;det50=3.79;det95=4.60;lbf50=1.89;lbf95=2.28;pnp50=0.53;pnp95=1.009;filt50=0.002;filt95=0.003;age50=7.50;age95=9.00;mode=RGB;dist=68;focal=533;focalerr=0.0
+pose X=  -7,5 Y=  -1,3 Z=  68,4 yaw=  12,4 pitch=   6,6 roll=  19,7
+freenect frames=29 poses=29 modo=RGB err=5,1 prof=ok | fps=29;poses=29;acc=29;noface=0;err=0;gate=0;range=0;spike=0;det50=3.83;det95=4.69;lbf50=1.89;lbf95=2.29;pnp50=0.53;pnp95=1.006;filt50=0.002;filt95=0.003;age50=7.50;age95=9.00;mode=RGB;dist=68;focal=533;focalerr=0.0
+pose X=  -7,2 Y=  -1,1 Z=  68,0 yaw=  10,7 pitch=   2,9 roll=   9,5
+freenect frames=27 poses=26 modo=RGB err=7,5 prof=ok | fps=27;poses=26;acc=26;noface=0;err=1;gate=0;range=0;spike=0;det50=3.85;det95=4.73;lbf50=1.89;lbf95=2.29;pnp50=0.53;pnp95=1.006;filt50=0.002;filt95=0.003;age50=7.50;age95=9.00;mode=RGB;dist=69;focal=533;focalerr=0.0
+pose X=  -8,3 Y=  -2,3 Z=  69,5 yaw=   7,7 pitch=   8,9 roll=  20,8
+freenect frames=30 poses=30 modo=RGB err=6,7 prof=ok | fps=30;poses=30;acc=30;noface=0;err=0;gate=0;range=0;spike=0;det50=3.86;det95=4.79;lbf50=1.91;lbf95=2.29;pnp50=0.53;pnp95=0.980;filt50=0.002;filt95=0.003;age50=7.50;age95=9.00;mode=RGB;dist=69;focal=533;focalerr=0.0
+pose X=  -8,6 Y=  -0,5 Z=  70,5 yaw=  -5,6 pitch=   2,9 roll=  12,8
+freenect frames=29 poses=28 modo=RGB err=8,2 prof=ok | fps=29;poses=28;acc=28;noface=0;err=1;gate=0;range=0;spike=1;det50=3.85;det95=4.79;lbf50=1.92;lbf95=2.29;pnp50=0.55;pnp95=1.038;filt50=0.002;filt95=0.003;age50=7.50;age95=9.00;mode=RGB;dist=68;focal=533;focalerr=0.0
+pose X=  -6,5 Y=   0,4 Z=  67,9 yaw=   9,6 pitch=  -2,9 roll=  12,0
+freenect frames=29 poses=28 modo=RGB err=7,6 prof=ok | fps=29;poses=28;acc=28;noface=0;err=1;gate=0;range=0;spike=1;det50=3.87;det95=4.79;lbf50=1.93;lbf95=2.31;pnp50=0.60;pnp95=1.075;filt50=0.002;filt95=0.003;age50=7.50;age95=9.00;mode=RGB;dist=68;focal=533;focalerr=0.0
+pose X=  -6,1 Y=   0,6 Z=  67,2 yaw=  -0,6 pitch= -12,0 roll=  -2,1
+freenect frames=29 poses=27 modo=RGB err=8,1 prof=ok | fps=29;poses=27;acc=27;noface=0;err=2;gate=0;range=0;spike=0;det50=3.87;det95=4.81;lbf50=1.94;lbf95=2.35;pnp50=0.62;pnp95=1.077;filt50=0.002;filt95=0.003;age50=7.50;age95=9.00;mode=RGB;dist=68;focal=533;focalerr=0.0
+pose X=  -4,1 Y=  -0,2 Z=  68,3 yaw=  -1,6 pitch=  -0,5 roll=  -0,4
+freenect frames=28 poses=26 modo=RGB err=8,4 prof=ok | fps=28;poses=26;acc=26;noface=0;err=2;gate=0;range=0;spike=0;det50=3.89;det95=4.95;lbf50=1.95;lbf95=2.36;pnp50=0.65;pnp95=1.139;filt50=0.002;filt95=0.003;age50=7.50;age95=9.50;mode=RGB;dist=68;focal=533;focalerr=0.0
+pose X=  -4,2 Y=  -0,5 Z=  68,3 yaw=  -0,8 pitch=  -4,2 roll=  -0,5
+freenect frames=27 poses=23 modo=RGB err=10,3 prof=ok | fps=27;poses=23;acc=23;noface=0;err=4;gate=0;range=0;spike=0;det50=3.89;det95=4.81;lbf50=1.95;lbf95=2.31;pnp50=0.66;pnp95=1.139;filt50=0.002;filt95=0.003;age50=7.50;age95=9.50;mode=RGB;dist=68;focal=533;focalerr=0.0
+pose X=  -4,1 Y=  -0,6 Z=  68,3 yaw=  -1,6 pitch=  -2,9 roll=  -0,1
+freenect frames=27 poses=26 modo=RGB err=6,8 prof=ok | fps=27;poses=26;acc=26;noface=0;err=1;gate=0;range=0;spike=0;det50=3.90;det95=4.90;lbf50=1.95;lbf95=2.36;pnp50=0.66;pnp95=1.142;filt50=0.002;filt95=0.003;age50=7.50;age95=9.01;mode=RGB;dist=68;focal=533;focalerr=0.0
+pose X=  -4,2 Y=  -0,7 Z=  68,4 yaw=  -1,5 pitch=  -4,9 roll=   0,3
+freenect frames=28 poses=27 modo=RGB err=6,4 prof=ok | fps=28;poses=27;acc=27;noface=0;err=1;gate=0;range=0;spike=0;det50=3.90;det95=4.86;lbf50=1.95;lbf95=2.36;pnp50=0.69;pnp95=1.139;filt50=0.002;filt95=0.003;age50=7.50;age95=9.01;mode=RGB;dist=68;focal=533;focalerr=0.0
+pose X=  -4,8 Y=  -5,6 Z=  68,9 yaw=   0,1 pitch=  -8,2 roll=   2,3
+freenect frames=29 poses=28 modo=RGB err=6,6 prof=ok | fps=29;poses=28;acc=28;noface=0;err=1;gate=0;range=0;spike=0;det50=3.92;det95=4.90;lbf50=1.95;lbf95=2.36;pnp50=0.77;pnp95=1.224;filt50=0.002;filt95=0.003;age50=8.00;age95=9.50;mode=RGB;dist=69;focal=533;focalerr=0.0
+pose X=  -4,3 Y=  -4,3 Z=  68,9 yaw=   0,2 pitch=  -5,2 roll=   0,2
+freenect frames=29 poses=29 modo=RGB err=5,6 prof=ok | fps=29;poses=29;acc=29;noface=0;err=0;gate=0;range=0;spike=0;det50=3.90;det95=4.79;lbf50=1.95;lbf95=2.36;pnp50=0.80;pnp95=1.293;filt50=0.002;filt95=0.003;age50=8.00;age95=9.50;mode=RGB;dist=69;focal=533;focalerr=0.0
+pose X=  -4,3 Y=  -3,5 Z=  68,9 yaw=   0,5 pitch=  -1,1 roll=   0,1
+freenect frames=28 poses=28 modo=RGB err=5,6 prof=ok | fps=28;poses=28;acc=28;noface=0;err=0;gate=0;range=0;spike=0;det50=3.91;det95=4.77;lbf50=1.94;lbf95=2.37;pnp50=0.82;pnp95=1.293;filt50=0.002;filt95=0.003;age50=8.00;age95=9.50;mode=RGB;dist=69;focal=533;focalerr=0.0
+pose X=  -4,3 Y=  -3,4 Z=  68,9 yaw=   0,6 pitch=  -0,1 roll=   0,2
+freenect frames=28 poses=28 modo=RGB err=5,7 prof=ok | fps=28;poses=28;acc=28;noface=0;err=0;gate=0;range=0;spike=0;det50=3.91;det95=4.75;lbf50=1.93;lbf95=2.36;pnp50=0.82;pnp95=1.286;filt50=0.002;filt95=0.003;age50=8.00;age95=9.50;mode=RGB;dist=69;focal=533;focalerr=0.0
+pose X=  -4,2 Y=  -3,4 Z=  68,9 yaw=   0,9 pitch=   0,5 roll=   0,4
+freenect frames=28 poses=28 modo=RGB err=5,8 prof=ok | fps=28;poses=28;acc=28;noface=0;err=0;gate=0;range=0;spike=0;det50=3.93;det95=4.77;lbf50=1.93;lbf95=2.37;pnp50=0.81;pnp95=1.286;filt50=0.002;filt95=0.002;age50=8.00;age95=9.01;mode=RGB;dist=69;focal=533;focalerr=0.0
+pose X=  -4,3 Y=  -3,3 Z=  68,7 yaw=   0,6 pitch=   0,6 roll=   0,5
+freenect frames=30 poses=30 modo=RGB err=5,9 prof=ok | fps=30;poses=30;acc=30;noface=0;err=0;gate=0;range=0;spike=0;det50=3.91;det95=4.77;lbf50=1.90;lbf95=2.36;pnp50=0.79;pnp95=1.286;filt50=0.002;filt95=0.003;age50=7.50;age95=9.01;mode=RGB;dist=69;focal=533;focalerr=0.0
+pose X=  -4,3 Y=  -3,4 Z=  69,0 yaw=   0,6 pitch=   0,3 roll=   0,5
+freenect frames=29 poses=29 modo=RGB err=5,8 prof=ok | fps=29;poses=29;acc=29;noface=0;err=0;gate=0;range=0;spike=0;det50=3.90;det95=4.75;lbf50=1.90;lbf95=2.33;pnp50=0.77;pnp95=1.280;filt50=0.001;filt95=0.002;age50=7.50;age95=9.00;mode=RGB;dist=69;focal=533;focalerr=0.0
+freenect frames=29 poses=29 modo=RGB err=5,9 prof=ok | fps=29;poses=29;acc=29;noface=0;err=0;gate=0;range=0;spike=0;det50=3.88;det95=4.67;lbf50=1.90;lbf95=2.36;pnp50=0.73;pnp95=1.253;filt50=0.001;filt95=0.002;age50=7.50;age95=9.00;mode=RGB;dist=69;focal=533;focalerr=0.0
+pose X=  -4,3 Y=  -3,5 Z=  69,3 yaw=   1,0 pitch=  -0,4 roll=   0,4
+freenect frames=28 poses=24 modo=RGB err=7,1 prof=ok | fps=28;poses=24;acc=24;noface=0;err=4;gate=0;range=0;spike=0;det50=3.88;det95=4.73;lbf50=1.90;lbf95=2.36;pnp50=0.71;pnp95=1.253;filt50=0.001;filt95=0.002;age50=7.50;age95=9.00;mode=RGB;dist=69;focal=533;focalerr=0.0
+pose X=  -4,0 Y=   0,5 Z=  68,4 yaw=  -0,8 pitch=  -4,4 roll=  -1,8
+freenect frames=27 poses=25 modo=RGB err=6,9 prof=ok | fps=27;poses=25;acc=25;noface=0;err=2;gate=0;range=0;spike=0;det50=3.89;det95=4.70;lbf50=1.90;lbf95=2.36;pnp50=0.71;pnp95=1.246;filt50=0.001;filt95=0.002;age50=7.50;age95=9.00;mode=RGB;dist=68;focal=533;focalerr=0.0
+pose X=  -3,8 Y=  -0,1 Z=  68,6 yaw=  -0,5 pitch=  -7,3 roll=  -1,6
+freenect frames=28 poses=28 modo=RGB err=7,1 prof=ok | fps=28;poses=28;acc=28;noface=0;err=0;gate=0;range=0;spike=0;det50=3.86;det95=4.64;lbf50=1.89;lbf95=2.37;pnp50=0.70;pnp95=1.196;filt50=0.001;filt95=0.002;age50=7.50;age95=9.00;mode=RGB;dist=68;focal=533;focalerr=0.0
+pose X=  -3,8 Y=  -0,4 Z=  68,4 yaw=  -0,7 pitch=  -8,4 roll=  -2,0
+freenect frames=28 poses=26 modo=RGB err=6,2 prof=ok | fps=28;poses=26;acc=26;noface=0;err=2;gate=0;range=0;spike=0;det50=3.86;det95=4.69;lbf50=1.90;lbf95=2.40;pnp50=0.67;pnp95=1.079;filt50=0.001;filt95=0.003;age50=7.50;age95=9.00;mode=RGB;dist=69;focal=533;focalerr=0.0
+pose X=  -4,1 Y=   0,6 Z=  69,0 yaw=  -0,6 pitch=  -6,7 roll=  -1,7
+freenect frames=28 poses=25 modo=RGB err=5,5 prof=ok | fps=28;poses=25;acc=25;noface=0;err=3;gate=0;range=0;spike=0;det50=3.89;det95=4.64;lbf50=1.90;lbf95=2.40;pnp50=0.67;pnp95=1.086;filt50=0.001;filt95=0.002;age50=7.50;age95=9.00;mode=RGB;dist=69;focal=533;focalerr=0.0
+pose X=  -4,2 Y=   2,1 Z=  68,7 yaw=   0,2 pitch=  -6,7 roll=  -1,1
+freenect frames=28 poses=28 modo=RGB err=5,9 prof=ok | fps=28;poses=28;acc=28;noface=0;err=0;gate=0;range=0;spike=0;det50=3.88;det95=4.68;lbf50=1.92;lbf95=2.40;pnp50=0.68;pnp95=1.088;filt50=0.001;filt95=0.002;age50=7.50;age95=9.00;mode=RGB;dist=69;focal=533;focalerr=0.0
+pose X=  -4,3 Y=   2,1 Z=  69,1 yaw=   1,7 pitch=  -3,2 roll=   0,7
+freenect frames=27 poses=26 modo=RGB err=6,8 prof=ok | fps=27;poses=26;acc=26;noface=0;err=1;gate=0;range=0;spike=0;det50=3.90;det95=4.72;lbf50=1.92;lbf95=2.45;pnp50=0.68;pnp95=1.097;filt50=0.002;filt95=0.002;age50=7.50;age95=9.00;mode=RGB;dist=69;focal=533;focalerr=0.0
+pose X=  -4,4 Y=   2,0 Z=  69,0 yaw=   1,7 pitch=  -2,5 roll=   1,0
+freenect frames=28 poses=27 modo=RGB err=6,0 prof=ok | fps=28;poses=27;acc=27;noface=0;err=1;gate=0;range=0;spike=0;det50=3.89;det95=4.68;lbf50=1.90;lbf95=2.45;pnp50=0.68;pnp95=1.103;filt50=0.002;filt95=0.002;age50=7.50;age95=9.00;mode=RGB;dist=69;focal=533;focalerr=0.0
+pose X=  -4,4 Y=   2,1 Z=  71,2 yaw=   2,2 pitch=  -2,0 roll=   0,6
+freenect frames=30 poses=30 modo=RGB err=7,3 prof=inestable | fps=30;poses=30;acc=30;noface=0;err=0;gate=0;range=0;spike=0;det50=3.90;det95=4.69;lbf50=1.91;lbf95=2.46;pnp50=0.70;pnp95=1.115;filt50=0.002;filt95=0.002;age50=7.50;age95=9.00;mode=RGB;dist=70;focal=533;focalerr=0.0
+pose X=  -4,1 Y=   2,0 Z=  69,0 yaw=   0,5 pitch=  -5,5 roll=  -2,6
+freenect frames=28 poses=28 modo=RGB err=6,6 prof=inestable | fps=28;poses=28;acc=28;noface=0;err=0;gate=0;range=0;spike=0;det50=3.90;det95=4.69;lbf50=1.90;lbf95=2.45;pnp50=0.71;pnp95=1.134;filt50=0.002;filt95=0.002;age50=7.50;age95=9.00;mode=RGB;dist=75;focal=533;focalerr=0.0
+pose X=  -4,0 Y=   2,5 Z=  68,4 yaw=  -2,4 pitch=  -4,3 roll=  -0,1
+freenect frames=27 poses=26 modo=RGB err=4,2 prof=ok | fps=27;poses=26;acc=26;noface=0;err=1;gate=0;range=0;spike=0;det50=3.89;det95=4.68;lbf50=1.90;lbf95=2.46;pnp50=0.77;pnp95=1.179;filt50=0.002;filt95=0.002;age50=7.50;age95=9.00;mode=RGB;dist=70;focal=533;focalerr=0.0
+pose X=  -4,1 Y=   2,2 Z=  68,9 yaw=  -2,9 pitch=  -7,1 roll=   0,2
+freenect frames=27 poses=25 modo=RGB err=4,6 prof=ok | fps=27;poses=25;acc=25;noface=0;err=2;gate=0;range=0;spike=0;det50=3.87;det95=4.68;lbf50=1.90;lbf95=2.37;pnp50=0.78;pnp95=1.215;filt50=0.002;filt95=0.002;age50=7.50;age95=9.00;mode=RGB;dist=69;focal=533;focalerr=0.0
+pose X=  -4,2 Y=   2,1 Z=  68,9 yaw=  -1,4 pitch=  -3,7 roll=   0,7
+freenect frames=27 poses=26 modo=RGB err=5,1 prof=ok | fps=27;poses=26;acc=26;noface=0;err=1;gate=0;range=0;spike=0;det50=3.86;det95=4.66;lbf50=1.88;lbf95=2.28;pnp50=0.81;pnp95=1.230;filt50=0.002;filt95=0.002;age50=7.50;age95=9.00;mode=RGB;dist=69;focal=533;focalerr=0.0
+freenect frames=28 poses=26 modo=RGB err=5,5 prof=ok | fps=28;poses=26;acc=26;noface=0;err=2;gate=0;range=0;spike=0;det50=3.86;det95=4.68;lbf50=1.90;lbf95=2.28;pnp50=0.82;pnp95=1.230;filt50=0.002;filt95=0.002;age50=7.50;age95=9.00;mode=RGB;dist=69;focal=533;focalerr=0.0
+pose X=  -4,5 Y=  -1,9 Z=  69,4 yaw=   3,7 pitch=  -2,5 roll=  -0,4
+freenect frames=29 poses=28 modo=RGB err=7,3 prof=ok | fps=29;poses=28;acc=28;noface=0;err=1;gate=0;range=0;spike=0;det50=3.84;det95=4.66;lbf50=1.91;lbf95=2.28;pnp50=0.82;pnp95=1.230;filt50=0.002;filt95=0.002;age50=7.50;age95=9.00;mode=RGB;dist=69;focal=533;focalerr=0.0
+pose X=  -4,3 Y=  -1,2 Z=  69,5 yaw=   0,2 pitch=   1,8 roll=  -2,5
+freenect frames=29 poses=22 modo=RGB err=7,7 prof=ok | fps=29;poses=22;acc=22;noface=0;err=7;gate=0;range=0;spike=0;det50=3.81;det95=4.66;lbf50=1.90;lbf95=2.22;pnp50=0.81;pnp95=1.230;filt50=0.002;filt95=0.002;age50=7.50;age95=9.00;mode=RGB;dist=69;focal=533;focalerr=0.0
+pose X=  -4,3 Y=  -1,4 Z=  69,4 yaw=   0,0 pitch=   1,9 roll=  -2,8
+freenect frames=28 poses=25 modo=RGB err=7,0 prof=ok | fps=28;poses=25;acc=25;noface=0;err=3;gate=0;range=0;spike=0;det50=3.77;det95=4.63;lbf50=1.90;lbf95=2.26;pnp50=0.82;pnp95=1.230;filt50=0.002;filt95=0.002;age50=7.50;age95=9.00;mode=RGB;dist=69;focal=533;focalerr=0.0
+pose X=  -4,3 Y=  -1,2 Z=  69,4 yaw=   0,7 pitch=  -0,2 roll=   0,4
+freenect frames=28 poses=25 modo=RGB err=8,0 prof=ok | fps=28;poses=25;acc=25;noface=0;err=3;gate=0;range=0;spike=0;det50=3.76;det95=4.61;lbf50=1.90;lbf95=2.26;pnp50=0.82;pnp95=1.230;filt50=0.002;filt95=0.002;age50=7.50;age95=9.00;mode=RGB;dist=70;focal=533;focalerr=0.0
+pose X=  -3,0 Y=  -1,8 Z=  68,7 yaw=   1,1 pitch=   1,5 roll=   8,7
+freenect frames=28 poses=25 modo=RGB err=4,2 prof=ok | fps=28;poses=25;acc=25;noface=0;err=3;gate=0;range=0;spike=4;det50=3.76;det95=4.61;lbf50=1.90;lbf95=2.27;pnp50=0.82;pnp95=1.230;filt50=0.002;filt95=0.002;age50=7.50;age95=9.00;mode=RGB;dist=69;focal=533;focalerr=0.0
+pose X=  -0,1 Y=  -3,0 Z=  69,0 yaw=   4,3 pitch=   0,3 roll=   9,8
+freenect frames=27 poses=22 modo=RGB err=10,8 prof=ok | fps=27;poses=22;acc=22;noface=0;err=5;gate=0;range=0;spike=3;det50=3.76;det95=4.61;lbf50=1.91;lbf95=2.28;pnp50=0.84;pnp95=1.230;filt50=0.002;filt95=0.002;age50=7.50;age95=9.00;mode=RGB;dist=69;focal=533;focalerr=0.0
+pose X=  -0,3 Y=  -2,4 Z=  69,0 yaw=   6,8 pitch=   3,0 roll=  18,0
+freenect frames=28 poses=25 modo=RGB err=4,4 prof=ok | fps=28;poses=25;acc=25;noface=0;err=3;gate=0;range=0;spike=8;det50=3.76;det95=4.61;lbf50=1.91;lbf95=2.27;pnp50=0.83;pnp95=1.230;filt50=0.002;filt95=0.002;age50=7.50;age95=9.00;mode=RGB;dist=69;focal=533;focalerr=0.0
+freenect frames=28 poses=21 modo=RGB err=3,7 prof=ok | fps=28;poses=21;acc=21;noface=0;err=7;gate=0;range=0;spike=2;det50=3.76;det95=4.61;lbf50=1.91;lbf95=2.26;pnp50=0.82;pnp95=1.198;filt50=0.002;filt95=0.002;age50=7.50;age95=9.00;mode=RGB;dist=69;focal=533;focalerr=0.0
+pose X=   0,1 Y=  -2,6 Z=  69,0 yaw=   1,0 pitch=  -7,2 roll=  14,7
+freenect frames=27 poses=22 modo=RGB err=2,2 prof=ok | fps=27;poses=22;acc=22;noface=0;err=5;gate=0;range=0;spike=2;det50=3.76;det95=4.61;lbf50=1.91;lbf95=2.28;pnp50=0.81;pnp95=1.166;filt50=0.002;filt95=0.002;age50=7.50;age95=9.00;mode=RGB;dist=69;focal=533;focalerr=0.0
+pose X=   0,4 Y=  -3,1 Z=  68,7 yaw=   0,2 pitch=  -5,9 roll=   7,5
+freenect frames=30 poses=29 modo=RGB err=4,0 prof=ok | fps=30;poses=29;acc=29;noface=0;err=1;gate=0;range=0;spike=3;det50=3.76;det95=4.60;lbf50=1.91;lbf95=2.29;pnp50=0.79;pnp95=1.151;filt50=0.002;filt95=0.002;age50=7.50;age95=9.00;mode=RGB;dist=69;focal=533;focalerr=0.0
+pose X=   0,3 Y=  -2,8 Z=  68,9 yaw=   2,6 pitch=  -8,8 roll=  11,4
+freenect frames=28 poses=25 modo=RGB err=9,4 prof=ok | fps=28;poses=25;acc=25;noface=0;err=3;gate=0;range=0;spike=3;det50=3.75;det95=4.56;lbf50=1.91;lbf95=2.32;pnp50=0.81;pnp95=1.198;filt50=0.002;filt95=0.002;age50=7.50;age95=9.00;mode=RGB;dist=69;focal=533;focalerr=0.0
+pose X=   0,5 Y=  -2,8 Z=  68,9 yaw=  -2,5 pitch=  -7,0 roll=  12,5
+freenect frames=30 poses=30 modo=RGB err=7,0 prof=ok | fps=30;poses=30;acc=30;noface=0;err=0;gate=0;range=0;spike=2;det50=3.76;det95=4.60;lbf50=1.91;lbf95=2.33;pnp50=0.82;pnp95=1.263;filt50=0.002;filt95=0.002;age50=7.50;age95=9.00;mode=RGB;dist=70;focal=533;focalerr=0.0
+pose X=  -4,8 Y=  -1,4 Z=  69,8 yaw=   3,7 pitch=   0,5 roll=  -2,1
+freenect frames=28 poses=22 modo=RGB err=5,7 prof=ok | fps=28;poses=22;acc=22;noface=0;err=6;gate=0;range=0;spike=1;det50=3.76;det95=4.64;lbf50=1.91;lbf95=2.34;pnp50=0.81;pnp95=1.248;filt50=0.002;filt95=0.002;age50=7.50;age95=9.00;mode=RGB;dist=70;focal=533;focalerr=0.0
+pose X=  -4,2 Y=  -1,6 Z=  69,4 yaw=   3,3 pitch=  -1,7 roll=   0,9
+freenect frames=29 poses=29 modo=RGB err=4,9 prof=ok | fps=29;poses=29;acc=29;noface=0;err=0;gate=0;range=0;spike=0;det50=3.75;det95=4.64;lbf50=1.90;lbf95=2.34;pnp50=0.79;pnp95=1.248;filt50=0.002;filt95=0.003;age50=7.50;age95=9.00;mode=RGB;dist=70;focal=533;focalerr=0.0
+pose X=  -4,2 Y=  -1,9 Z=  69,5 yaw=   2,0 pitch=  -2,6 roll=   0,1
+freenect frames=30 poses=30 modo=RGB err=6,0 prof=ok | fps=30;poses=30;acc=30;noface=0;err=0;gate=0;range=0;spike=0;det50=3.75;det95=4.66;lbf50=1.90;lbf95=2.35;pnp50=0.75;pnp95=1.206;filt50=0.002;filt95=0.002;age50=7.50;age95=9.00;mode=RGB;dist=70;focal=533;focalerr=0.0
+pose X=  -4,4 Y=  -1,8 Z=  70,4 yaw=   2,4 pitch=  -0,8 roll=  -0,2
+freenect frames=29 poses=27 modo=RGB err=10,0 prof=inestable | fps=29;poses=27;acc=27;noface=0;err=2;gate=0;range=0;spike=1;det50=3.72;det95=4.64;lbf50=1.90;lbf95=2.32;pnp50=0.72;pnp95=1.198;filt50=0.002;filt95=0.002;age50=7.50;age95=9.00;mode=RGB;dist=72;focal=533;focalerr=0.0
+freenect frames=28 poses=3 modo=RGB err=5,9 prof=inestable | fps=28;poses=3;acc=3;noface=25;err=0;gate=0;range=0;spike=0;det50=3.72;det95=4.61;lbf50=1.89;lbf95=2.28;pnp50=0.68;pnp95=1.175;filt50=0.002;filt95=0.002;age50=7.50;age95=8.50;mode=RGB;dist=93;focal=533;focalerr=0.0
+freenect frames=28 poses=0 modo=RGB err=2,0 prof=inestable | fps=28;poses=0;acc=0;noface=25;err=0;gate=3;range=0;spike=0;det50=3.73;det95=4.60;lbf50=1.85;lbf95=2.32;pnp50=0.62;pnp95=1.175;filt50=0.002;filt95=0.002;age50=7.50;age95=8.50;mode=RGB;dist=93;focal=533;focalerr=0.0
+freenect frames=26 poses=0 modo=RGB err=5,9 prof=inestable | fps=26;poses=0;acc=0;noface=21;err=0;gate=5;range=0;spike=0;det50=3.71;det95=4.59;lbf50=1.83;lbf95=2.23;pnp50=0.57;pnp95=1.170;filt50=0.002;filt95=0.002;age50=7.50;age95=8.50;mode=RGB;dist=93;focal=533;focalerr=0.0
+pose X=  -8,8 Y=  -2,2 Z=  70,1 yaw= -10,1 pitch=  -9,5 roll=   4,0
+freenect frames=27 poses=25 modo=RGB err=5,3 prof=inestable | fps=27;poses=25;acc=25;noface=1;err=1;gate=0;range=0;spike=2;det50=3.71;det95=4.61;lbf50=1.83;lbf95=2.33;pnp50=0.54;pnp95=1.122;filt50=0.002;filt95=0.003;age50=7.50;age95=8.51;mode=RGB;dist=99;focal=533;focalerr=0.0
+pose X= -12,4 Y=  -2,1 Z=  91,5 yaw=  -6,9 pitch=  -5,7 roll=  -3,7
+freenect frames=27 poses=15 modo=RGB err=3,5 prof=inestable | fps=27;poses=15;acc=15;noface=11;err=1;gate=0;range=0;spike=0;det50=3.74;det95=4.68;lbf50=1.84;lbf95=2.34;pnp50=0.52;pnp95=1.096;filt50=0.002;filt95=0.003;age50=7.50;age95=9.00;mode=RGB;dist=87;focal=533;focalerr=0.0
+pose X= -12,6 Y=  -2,2 Z=  88,2 yaw=  -4,9 pitch=   1,5 roll=  -0,5
+freenect frames=26 poses=6 modo=RGB err=3,6 prof=inestable | fps=26;poses=6;acc=6;noface=19;err=1;gate=0;range=0;spike=1;det50=3.74;det95=4.75;lbf50=1.82;lbf95=2.26;pnp50=0.48;pnp95=0.997;filt50=0.002;filt95=0.003;age50=7.50;age95=9.00;mode=RGB;dist=103;focal=533;focalerr=0.0
+freenect frames=28 poses=0 modo=RGB err=3,2 prof=inestable | fps=28;poses=0;acc=0;noface=21;err=0;gate=7;range=0;spike=0;det50=3.76;det95=4.81;lbf50=1.78;lbf95=2.25;pnp50=0.44;pnp95=0.967;filt50=0.002;filt95=0.003;age50=7.00;age95=9.00;mode=RGB;dist=103;focal=533;focalerr=0.0
+pose X= -13,1 Y=  -2,1 Z=  90,8 yaw=  -9,4 pitch=  -2,8 roll=  -1,9
+freenect frames=28 poses=10 modo=RGB err=4,4 prof=inestable | fps=28;poses=10;acc=10;noface=17;err=0;gate=1;range=0;spike=1;det50=3.78;det95=4.81;lbf50=1.71;lbf95=2.26;pnp50=0.39;pnp95=0.916;filt50=0.002;filt95=0.003;age50=7.00;age95=9.00;mode=RGB;dist=95;focal=533;focalerr=0.0
+pose X= -12,5 Y=  -1,4 Z=  97,8 yaw= -13,6 pitch= -10,5 roll=   0,6
+freenect frames=26 poses=2 modo=RGB err=11,0 prof=inestable | fps=26;poses=2;acc=2;noface=19;err=2;gate=3;range=0;spike=0;det50=3.79;det95=4.81;lbf50=0.00;lbf95=2.26;pnp50=0.00;pnp95=0.916;filt50=0.002;filt95=0.003;age50=7.00;age95=8.51;mode=RGB;dist=98;focal=533;focalerr=0.0
+freenect frames=28 poses=1 modo=RGB err=10,1 prof=inestable | fps=28;poses=1;acc=1;noface=15;err=4;gate=8;range=0;spike=1;det50=3.79;det95=4.92;lbf50=0.00;lbf95=2.25;pnp50=0.00;pnp95=0.904;filt50=0.002;filt95=0.003;age50=7.00;age95=8.50;mode=RGB;dist=88;focal=533;focalerr=0.0
+pose X= -12,1 Y=  -2,9 Z=  92,5 yaw= -16,1 pitch=   5,3 roll= -18,6
+freenect frames=27 poses=24 modo=RGB err=5,5 prof=inestable | fps=27;poses=24;acc=24;noface=0;err=3;gate=0;range=0;spike=3;det50=3.83;det95=4.92;lbf50=0.00;lbf95=2.35;pnp50=0.00;pnp95=0.904;filt50=0.002;filt95=0.003;age50=7.00;age95=8.50;mode=RGB;dist=91;focal=533;focalerr=0.0
+pose X= -12,3 Y=  -3,6 Z=  91,3 yaw= -15,0 pitch=   9,5 roll= -23,3
+freenect frames=26 poses=25 modo=RGB err=5,9 prof=inestable | fps=26;poses=25;acc=25;noface=0;err=1;gate=0;range=0;spike=1;det50=3.83;det95=4.92;lbf50=0.00;lbf95=2.38;pnp50=0.00;pnp95=0.904;filt50=0.002;filt95=0.003;age50=7.00;age95=8.50;mode=RGB;dist=93;focal=533;focalerr=0.0
+pose X= -12,4 Y=  -3,4 Z= 101,2 yaw= -19,1 pitch=   9,6 roll= -23,4
+freenect frames=28 poses=28 modo=RGB err=8,2 prof=inestable | fps=28;poses=28;acc=28;noface=0;err=0;gate=0;range=0;spike=1;det50=3.87;det95=4.92;lbf50=1.79;lbf95=2.38;pnp50=0.40;pnp95=0.904;filt50=0.002;filt95=0.003;age50=7.00;age95=8.50;mode=RGB;dist=94;focal=533;focalerr=0.0
+freenect frames=28 poses=21 modo=RGB err=4,2 prof=inestable | fps=28;poses=21;acc=21;noface=7;err=0;gate=0;range=0;spike=2;det50=3.90;det95=4.93;lbf50=1.80;lbf95=2.38;pnp50=0.41;pnp95=0.917;filt50=0.002;filt95=0.003;age50=7.00;age95=8.50;mode=RGB;dist=96;focal=533;focalerr=0.0
+pose X= -12,5 Y=  -2,1 Z=  90,0 yaw=  -3,8 pitch=  -9,2 roll=   1,5
+freenect frames=28 poses=20 modo=RGB err=8,4 prof=ok | fps=28;poses=20;acc=20;noface=8;err=0;gate=0;range=0;spike=2;det50=3.90;det95=4.92;lbf50=1.79;lbf95=2.35;pnp50=0.41;pnp95=0.918;filt50=0.002;filt95=0.003;age50=7.00;age95=8.50;mode=RGB;dist=70;focal=533;focalerr=0.0
+pose X=  -4,7 Y=  -3,1 Z=  70,0 yaw=  -0,2 pitch=   5,0 roll=  -3,9
+freenect frames=28 poses=24 modo=RGB err=8,9 prof=ok | fps=28;poses=24;acc=24;noface=0;err=4;gate=0;range=0;spike=0;det50=3.88;det95=4.86;lbf50=1.79;lbf95=2.32;pnp50=0.43;pnp95=0.895;filt50=0.002;filt95=0.003;age50=7.00;age95=8.51;mode=RGB;dist=66;focal=533;focalerr=0.0
+pose X=  -4,2 Y=  -1,8 Z=  59,0 yaw=  -0,5 pitch=   6,1 roll=  -4,8
+freenect frames=28 poses=0 modo=RGB err=11,3 prof=ok | fps=28;poses=0;acc=0;noface=0;err=26;gate=2;range=0;spike=0;det50=3.88;det95=4.82;lbf50=1.79;lbf95=2.32;pnp50=0.46;pnp95=0.882;filt50=0.002;filt95=0.003;age50=7.00;age95=8.50;mode=RGB;dist=66;focal=533;focalerr=0.0
+freenect frames=31 poses=13 modo=RGB err=7,4 prof=ok | fps=31;poses=13;acc=13;noface=0;err=12;gate=6;range=0;spike=0;det50=3.89;det95=4.80;lbf50=1.80;lbf95=2.29;pnp50=0.48;pnp95=0.857;filt50=0.002;filt95=0.003;age50=7.00;age95=8.50;mode=RGB;dist=62;focal=533;focalerr=0.0
+pose X=  -4,2 Y=  -2,9 Z=  62,5 yaw=   0,8 pitch=  -0,5 roll=   0,2
+freenect frames=28 poses=28 modo=RGB err=7,6 prof=ok | fps=28;poses=28;acc=28;noface=0;err=0;gate=0;range=0;spike=0;det50=3.93;det95=4.82;lbf50=1.80;lbf95=2.28;pnp50=0.50;pnp95=0.840;filt50=0.002;filt95=0.003;age50=7.00;age95=8.50;mode=RGB;dist=61;focal=533;focalerr=0.0
+pose X=  -4,2 Y=  -1,9 Z=  60,7 yaw=   1,6 pitch=  -0,6 roll=  -0,1
+freenect frames=28 poses=28 modo=RGB err=7,3 prof=ok | fps=28;poses=28;acc=28;noface=0;err=0;gate=0;range=0;spike=0;det50=3.97;det95=4.83;lbf50=1.80;lbf95=2.28;pnp50=0.51;pnp95=0.840;filt50=0.002;filt95=0.003;age50=7.00;age95=8.50;mode=RGB;dist=60;focal=533;focalerr=0.0
+pose X=  -4,0 Y=  -1,3 Z=  58,9 yaw=   1,8 pitch=  -1,1 roll=   0,0
+freenect frames=29 poses=29 modo=RGB err=8,3 prof=ok | fps=29;poses=29;acc=29;noface=0;err=0;gate=0;range=0;spike=0;det50=3.99;det95=4.79;lbf50=1.81;lbf95=2.28;pnp50=0.51;pnp95=0.840;filt50=0.002;filt95=0.003;age50=7.50;age95=8.50;mode=RGB;dist=57;focal=533;focalerr=0.0
+pose X=  -4,0 Y=  -0,2 Z=  56,2 yaw=   0,6 pitch=  -1,3 roll=  -0,1
+freenect frames=28 poses=26 modo=RGB err=8,9 prof=ok | fps=28;poses=26;acc=26;noface=0;err=2;gate=0;range=0;spike=0;det50=4.02;det95=4.82;lbf50=1.80;lbf95=2.23;pnp50=0.51;pnp95=0.865;filt50=0.002;filt95=0.003;age50=7.50;age95=9.00;mode=RGB;dist=56;focal=533;focalerr=0.0
+pose X=  -3,7 Y=  -0,2 Z=  56,1 yaw=   0,1 pitch=  -1,5 roll=   0,0
+freenect frames=27 poses=20 modo=RGB err=9,4 prof=ok | fps=27;poses=20;acc=20;noface=0;err=7;gate=0;range=0;spike=0;det50=4.04;det95=4.83;lbf50=1.82;lbf95=2.29;pnp50=0.53;pnp95=0.882;filt50=0.002;filt95=0.002;age50=7.50;age95=9.00;mode=RGB;dist=56;focal=533;focalerr=0.0
+pose X=  -3,6 Y=  -0,2 Z=  56,3 yaw=   0,1 pitch=  -2,1 roll=   0,0
+freenect frames=30 poses=27 modo=RGB err=8,1 prof=ok | fps=30;poses=27;acc=27;noface=0;err=3;gate=0;range=0;spike=0;det50=4.02;det95=4.80;lbf50=1.84;lbf95=2.29;pnp50=0.55;pnp95=0.882;filt50=0.001;filt95=0.002;age50=7.50;age95=9.00;mode=RGB;dist=56;focal=533;focalerr=0.0
+pose X=  -3,6 Y=  -0,3 Z=  56,3 yaw=  -0,3 pitch=  -1,8 roll=  -0,1
+freenect frames=29 poses=29 modo=RGB err=7,2 prof=ok | fps=29;poses=29;acc=29;noface=0;err=0;gate=0;range=0;spike=0;det50=4.00;det95=4.79;lbf50=1.86;lbf95=2.29;pnp50=0.56;pnp95=0.883;filt50=0.002;filt95=0.002;age50=7.50;age95=9.00;mode=RGB;dist=57;focal=533;focalerr=0.0
+pose X=  -4,7 Y=  -5,7 Z=  73,9 yaw=   0,8 pitch=   2,0 roll=   0,4
+freenect frames=29 poses=29 modo=RGB err=7,3 prof=ok | fps=29;poses=29;acc=29;noface=0;err=0;gate=0;range=0;spike=0;det50=4.03;det95=4.82;lbf50=1.90;lbf95=2.33;pnp50=0.56;pnp95=0.883;filt50=0.002;filt95=0.002;age50=7.50;age95=9.00;mode=RGB;dist=73;focal=533;focalerr=0.0
+pose X=  -4,2 Y=  -3,3 Z=  71,6 yaw=   2,6 pitch=   1,5 roll=   2,9
+freenect frames=27 poses=25 modo=RGB err=4,5 prof=ok | fps=27;poses=25;acc=25;noface=0;err=2;gate=0;range=0;spike=0;det50=4.00;det95=4.81;lbf50=1.91;lbf95=2.33;pnp50=0.55;pnp95=0.865;filt50=0.002;filt95=0.002;age50=7.50;age95=9.00;mode=RGB;dist=71;focal=533;focalerr=0.0
+pose X=  -4,1 Y=  -3,3 Z=  71,9 yaw=   3,2 pitch=   1,2 roll=   3,5
+freenect frames=30 poses=30 modo=RGB err=5,6 prof=ok | fps=30;poses=30;acc=30;noface=0;err=0;gate=0;range=0;spike=0;det50=3.98;det95=4.78;lbf50=1.92;lbf95=2.32;pnp50=0.55;pnp95=0.868;filt50=0.002;filt95=0.002;age50=7.50;age95=9.00;mode=RGB;dist=72;focal=533;focalerr=0.0
+pose X=  -4,0 Y=  -3,6 Z=  71,4 yaw=   4,1 pitch=  -1,9 roll=   0,5
+freenect frames=27 poses=27 modo=RGB err=5,4 prof=ok | fps=27;poses=27;acc=27;noface=0;err=0;gate=0;range=0;spike=0;det50=3.96;det95=4.77;lbf50=1.94;lbf95=2.33;pnp50=0.55;pnp95=0.888;filt50=0.002;filt95=0.002;age50=7.50;age95=9.00;mode=RGB;dist=71;focal=533;focalerr=0.0
+pose X=  -4,1 Y=  -3,8 Z=  71,4 yaw=   2,2 pitch=  -0,9 roll=   1,8
+freenect frames=28 poses=27 modo=RGB err=5,7 prof=ok | fps=28;poses=27;acc=27;noface=0;err=1;gate=0;range=0;spike=0;det50=3.90;det95=4.76;lbf50=1.95;lbf95=2.36;pnp50=0.56;pnp95=0.908;filt50=0.002;filt95=0.002;age50=7.50;age95=9.00;mode=RGB;dist=72;focal=533;focalerr=0.0
+pose X=  -4,2 Y=  -4,2 Z=  71,6 yaw=   2,1 pitch=   1,2 roll=   1,3
+freenect frames=29 poses=29 modo=RGB err=6,7 prof=ok | fps=29;poses=29;acc=29;noface=0;err=0;gate=0;range=0;spike=0;det50=3.90;det95=4.76;lbf50=1.96;lbf95=2.42;pnp50=0.56;pnp95=0.908;filt50=0.002;filt95=0.003;age50=7.50;age95=9.00;mode=RGB;dist=72;focal=533;focalerr=0.0
+freenect frames=29 poses=29 modo=RGB err=6,0 prof=ok | fps=29;poses=29;acc=29;noface=0;err=0;gate=0;range=0;spike=0;det50=3.88;det95=4.76;lbf50=1.97;lbf95=2.44;pnp50=0.58;pnp95=0.927;filt50=0.002;filt95=0.003;age50=7.50;age95=9.00;mode=RGB;dist=72;focal=533;focalerr=0.0
+pose X=  -4,1 Y=  -4,1 Z=  71,6 yaw=   1,5 pitch=  -0,3 roll=   1,6
+freenect frames=29 poses=29 modo=RGB err=7,0 prof=ok | fps=29;poses=29;acc=29;noface=0;err=0;gate=0;range=0;spike=0;det50=3.84;det95=4.74;lbf50=1.94;lbf95=2.39;pnp50=0.57;pnp95=0.931;filt50=0.002;filt95=0.002;age50=7.50;age95=9.00;mode=RGB;dist=71;focal=533;focalerr=0.0
+pose X=  -4,1 Y=  -4,2 Z=  71,6 yaw=   1,9 pitch=   1,0 roll=   2,1
+freenect frames=29 poses=29 modo=RGB err=7,4 prof=ok | fps=29;poses=29;acc=29;noface=0;err=0;gate=0;range=0;spike=0;det50=3.82;det95=4.67;lbf50=1.93;lbf95=2.40;pnp50=0.57;pnp95=0.931;filt50=0.002;filt95=0.003;age50=7.50;age95=9.00;mode=RGB;dist=72;focal=533;focalerr=0.0
+pose X=  -4,2 Y=  -4,3 Z=  71,7 yaw=   1,9 pitch=   2,5 roll=   2,1
+freenect frames=29 poses=29 modo=RGB err=6,2 prof=ok | fps=29;poses=29;acc=29;noface=0;err=0;gate=0;range=0;spike=0;det50=3.84;det95=4.74;lbf50=1.93;lbf95=2.39;pnp50=0.57;pnp95=0.908;filt50=0.002;filt95=0.003;age50=7.50;age95=9.00;mode=RGB;dist=71;focal=533;focalerr=0.0
+pose X=  -4,1 Y=  -4,1 Z=  71,3 yaw=   1,3 pitch=  -1,4 roll=   0,5
+freenect frames=28 poses=27 modo=RGB err=6,6 prof=ok | fps=28;poses=27;acc=27;noface=0;err=1;gate=0;range=0;spike=0;det50=3.83;det95=4.75;lbf50=1.92;lbf95=2.36;pnp50=0.57;pnp95=0.908;filt50=0.002;filt95=0.003;age50=7.50;age95=8.51;mode=RGB;dist=72;focal=533;focalerr=0.0
+pose X=  -4,1 Y=  -4,4 Z=  71,7 yaw=   0,5 pitch=   0,5 roll=   1,4
+freenect frames=29 poses=29 modo=RGB err=5,9 prof=ok | fps=29;poses=29;acc=29;noface=0;err=0;gate=0;range=0;spike=0;det50=3.88;det95=4.74;lbf50=1.90;lbf95=2.30;pnp50=0.57;pnp95=0.904;filt50=0.002;filt95=0.003;age50=7.50;age95=8.50;mode=RGB;dist=72;focal=533;focalerr=0.0
+pose X=  -4,2 Y=  -4,4 Z=  71,4 yaw=   1,1 pitch=   0,5 roll=   1,2
+freenect frames=26 poses=26 modo=RGB err=6,9 prof=ok | fps=26;poses=26;acc=26;noface=0;err=0;gate=0;range=0;spike=0;det50=3.90;det95=4.79;lbf50=1.89;lbf95=2.30;pnp50=0.58;pnp95=0.908;filt50=0.002;filt95=0.003;age50=7.50;age95=8.51;mode=RGB;dist=72;focal=533;focalerr=0.0
+pose X=  -4,1 Y=  -4,4 Z=  71,6 yaw=   0,2 pitch=  -0,2 roll=   1,0
+freenect frames=27 poses=27 modo=RGB err=7,0 prof=ok | fps=27;poses=27;acc=27;noface=0;err=0;gate=0;range=0;spike=0;det50=3.90;det95=4.84;lbf50=1.89;lbf95=2.33;pnp50=0.59;pnp95=0.919;filt50=0.002;filt95=0.003;age50=7.50;age95=8.51;mode=RGB;dist=71;focal=533;focalerr=0.0
+pose X=  -4,1 Y=  -4,3 Z=  71,7 yaw=   1,3 pitch=   1,5 roll=   1,2
+freenect frames=28 poses=28 modo=RGB err=4,7 prof=ok | fps=28;poses=28;acc=28;noface=0;err=0;gate=0;range=0;spike=0;det50=3.93;det95=4.84;lbf50=1.90;lbf95=2.30;pnp50=0.60;pnp95=0.919;filt50=0.002;filt95=0.003;age50=7.50;age95=9.00;mode=RGB;dist=72;focal=533;focalerr=0.0
+pose X=  -4,1 Y=  -4,3 Z=  71,7 yaw=   1,5 pitch=   0,6 roll=   1,4
+freenect frames=30 poses=30 modo=RGB err=6,4 prof=ok | fps=30;poses=30;acc=30;noface=0;err=0;gate=0;range=0;spike=0;det50=3.95;det95=4.84;lbf50=1.89;lbf95=2.30;pnp50=0.60;pnp95=0.932;filt50=0.002;filt95=0.003;age50=7.50;age95=9.00;mode=RGB;dist=72;focal=533;focalerr=0.0
+Replay: fin de la grabacion (9741 frames de video, 9161 de profundidad).
+Freenect: cerrado.
