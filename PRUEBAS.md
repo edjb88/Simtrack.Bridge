@@ -1159,3 +1159,119 @@ tambien junto al ejecutable, alineado con lo documentado (junto a la app o en
 **Pendiente tras esto.** Grabar la luz mala con el guion nuevo (reset total
 automatico al pulsar el boton) y volver a evaluar el criterio §23 sobre esa
 sesion.
+
+## 26. Bloqueos de captura 32-35: tilt real, IR sin profundidad, replay RGB/IR y verificacion de grabacion (auditoria, 15-12-2026)
+
+Cuatro bloqueos de la auditoria que impedian grabar la luz mala con fiabilidad.
+Rama `mejoras/bloqueos-captura-32-35`. Criterio escrito antes de medir en cada
+uno; una variable por eje.
+
+### 26.1 Bloqueo 32 - la lectura de tilt estaba mal (P/Invoke roto)
+
+**Sintoma.** `FreenectHost.GetTilt()` declaraba `int freenect_get_tilt_degs(IntPtr dev)`,
+pasando el puntero del *dispositivo* donde la API espera el puntero del *estado
+de tilt*, y leyendo un `int` donde la funcion devuelve un `double`. El valor
+leido empiricamente era 0, y como 0 cae dentro del rango valido `[-27, 27]`, se
+aceptaba como si fuera real.
+
+**Forense de la sesion de luz buena (§24).** La cabecera del `.skrec` de luz
+buena lleva `tilt = 0`; `kinect_angle.txt` guardaba `-5` (escrito el 14/12) pero
+no se uso; `kinect.log` registra `Motor: angulo real 0 grados`. Es decir: la
+lectura rota devolvio 0, se acepto, y ese 0 se uso a la vez para la compensacion
+en vivo y para la cabecera del `.skrec`. **Consecuencia:** en vivo y en replay se
+compensaron los dos con tilt 0, asi que son internamente consistentes; si el
+angulo real del motor en esa sesion no era 0, ambas llevan el mismo desplazamiento
+constante no compensado, que queda en buena parte absorbido por la linea base de
+reciente. No se regraba luz buena (los frames crudos no se tocan, §22); se documenta.
+
+**Arreglo.** Cadena correcta de libfreenect: `freenect_update_tilt_state(dev)` ->
+`freenect_get_tilt_state(dev)` (devuelve `IntPtr` del estado) ->
+`freenect_get_tilt_degs(state)` (devuelve `double`). Se verifico que el
+`freenect.dll` vendorizado exporta las tres funciones (busqueda ASCII en las tres
+copias: `Simtrack.Kinect\bin`, `deps\lib`, `vendor`). `GetTilt()` ahora devuelve
+`double.NaN` cuando no hay dispositivo o no hay estado, en vez de 0. Todos los
+consumidores tratan el NaN:
+
+- Arranque: solo usa el angulo leido si `!IsNaN` y esta en `[-27, 27]`; si la
+  lectura no es fiable, cae al ultimo angulo guardado y lo registra.
+- Grabacion: cabecera con el tilt leido; si es NaN, cabecera con 0 y aviso en log.
+- `ApplyAngleDelta`: la base pasa a ser el angulo actual del motor, y solo se
+  sobrescribe con la lectura si no es NaN. Antes un NaN convertia la base en
+  `int.MinValue` y mandaba el motor a -27.
+
+**Neutralizacion sin regrabar.** La luz buena sigue valiendo: en vivo y replay
+usaron el mismo tilt (0), la reproduccion es fiel a la captura. El arreglo garantiza
+que las *proximas* grabaciones lleven el angulo real del motor y que el replay lo
+devuelva, de modo que la compensacion de pose en replay coincida con la de la sesion
+en vivo. No hay offset nuevo que corregir en la luz buena; solo deja de propagarse un
+0 falso.
+
+### 26.2 Bloqueo 33 - IR sin profundidad tumbaba el proceso
+
+**Sintoma.** En `KinectHost.cs` (~1436) la rama IR desreferenciaba `depth[i]` sin
+comprobar que `depth` no fuera null. Con `--no-depth` a oscuras (IR automatico) o
+con un replay sin profundidad, el bucle lanzaba referencia null y mataba el proceso.
+
+**Arreglo.** La conversion de profundidad se envuelve en
+`depthAvailable = depth != null && depth.Length >= 640*480`. Si no hay profundidad
+no se calcula caja de cabeza; la pose cae a `TryEstimateGrayPlain` (degradada, no
+silenciosa) y se registra en log como mucho cada 10 s: `IR sin profundidad: sin caja
+de cabeza, pose degradada (TryEstimateGrayPlain)`. El flujo `depthOk ?
+TryEstimateGrayRoi : TryEstimateGrayPlain` existente no cambia. `CentralDepthMm` ya
+era null-seguro (devuelve 0 si `depth == null`), no requirio cambio.
+
+**Verificacion.** La rama sin profundidad se alcanza con `--no-depth` + replay IR o
+a oscuras; el proceso no debe caer y la pose debe quedar marcada como degradada por
+el log, no en silencio. (Prueba de no-regresion en la sesion de luz mala.)
+
+### 26.3 Bloqueo 34 - FakeNect no sobrevivia al conmutar RGB->IR
+
+**Sintoma.** La cabecera `.skrec` guarda un solo tamano (640x480), pero los frames IR
+del modo `IR_10_BIT` de libfreenect son 640x**488** (624.640 bytes), no 640x480. El
+replayer comparaba todo frame IR contra `width*height*3`/`*2` de la cabecera, asi que
+al conmutar a IR declaraba la sesion danada y terminaba.
+
+**Arreglo.** El replayer infiere el alto IR del primer evento IR
+(`_irHeight = length / (width*2)`), lo valida contra los IR siguientes y usa ese alto
+para la longitud esperada. La propiedad `VideoHeight` devuelve el alto del frame
+*actual* (IR -> `_irHeight`, RGB -> alto de cabecera), que es lo que el bucle del host
+usa para convertir el frame. La rama RGB y la de profundidad siguen con el alto de
+cabecera.
+
+**Verificacion (test roundtrip, `Simtrack.Tests`).** Grabacion sintetica con
+conmutacion RGB->IR->RGB->IR y profundidad antes de cada frame; se reproduce y se
+comprueba: tamano exacto de fichero, tilt de cabecera conservado (-5,5), conmutacion
+sin truncar (2 RGB + 2 IR entregados), contenido bit-exacto, alto por frame correcto
+(488 en IR, 480 en RGB), EOF limpio. Ademas un `.skrec` antiguo solo RGB+profundidad
+(sigue reproduciendo sin cambios), confirmando compatibilidad con los ya grabados.
+
+### 26.4 Bloqueo 35 - la captura guiada podia anunciar «COMPLETADA» sin .skrec
+
+**Sintoma.** `ReferenceCaptureWindow` anunciaba «GRABACION COMPLETADA» al terminar el
+guion aunque el `.skrec` no existiera o estuviera vacio, porque `Finish()` leia el
+tamano pero no lo validaba.
+
+**Arreglo.** Doble verificacion:
+
+- **Durante la grabacion** (`CheckRecordingGrowth`, cada 2 s): si el `.skrec` no
+  aparece 45 s despues del inicio, o deja de crecer 10 s seguidos, se aborta con
+  mensaje en pantalla («sesion invalidada»). Si no se puede comprobar (excepcion de
+  disco), no interrumpe.
+- **Al terminar** (`Finish()`): si el fichero no existe o pesa 0, la fase pasa a
+  `Failed` y se muestra «GRABACION FALLIDA» en rojo con la ruta y el aviso de que la
+  sesion NO vale; no se anuncia completada. Si existe pero pesa menos de ~500 MB
+  (una sesion completa son ~10-15 GB), se anade una advertencia de archivo sospechosamente
+  pequeno pero si se completa.
+
+**Criterio.** La ventana solo puede anunciar «COMPLETADA» habiendo un `.skrec` que
+existe, pesa >0 y crecio durante la grabacion; en cualquier otro caso lo dice en
+pantalla y no completa.
+
+### 26.5 Estado tras esto
+
+Build de la solucion en Release: 0 errores (quedan 2 avisos preexistentes de
+nullability en `IrMarkerDetector.cs`, ajenos a estos cambios). Suite de tests: todos
+OK, incluidos los nuevos del roundtrip `.skrec`. Pendiente: grabar la luz mala con el
+guion nuevo y evaluar el criterio §23; despues Via B (hibrido 2D/PnP) sobre luz buena
+y luz mala. El yaw seguira sin resolverse hasta la prueba del espejo en Assetto Corsa
+con yaw maximo sostenido anotado en PRUEBAS.

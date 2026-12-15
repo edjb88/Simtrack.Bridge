@@ -82,10 +82,19 @@ namespace Simtrack.Kinect
 
         [DllImport("freenect.dll", CallingConvention = CallingConvention.Cdecl)]
         private static extern int freenect_set_tilt_degs(IntPtr dev, double angle);
-    [DllImport("freenect.dll", CallingConvention = CallingConvention.Cdecl)]
-    private static extern int freenect_get_tilt_degs(IntPtr dev);
-    [DllImport("freenect.dll", CallingConvention = CallingConvention.Cdecl)]
-    private static extern int freenect_update_tilt_state(IntPtr dev);
+
+        // Refresca el estado cacheado del motor (hay que llamarlo antes de leer).
+        [DllImport("freenect.dll", CallingConvention = CallingConvention.Cdecl)]
+        private static extern int freenect_update_tilt_state(IntPtr dev);
+
+        // Devuelve puntero a freenect_raw_tilt_state (IntPtr.Zero si falla).
+        [DllImport("freenect.dll", CallingConvention = CallingConvention.Cdecl)]
+        private static extern IntPtr freenect_get_tilt_state(IntPtr dev);
+
+        // Firma real: recibe el ESTADO del tilt (no el dispositivo) y devuelve
+        // double con los grados (antes se declaraba mal: int + puntero dev).
+        [DllImport("freenect.dll", CallingConvention = CallingConvention.Cdecl)]
+        private static extern double freenect_get_tilt_degs(IntPtr tiltState);
 
         private static IntPtr _ctx;
         private static IntPtr _dev;
@@ -375,10 +384,16 @@ namespace Simtrack.Kinect
         public double GetTilt()
         {
             if (_dev == IntPtr.Zero)
-                return 0.0;
+                return double.NaN;
 
             freenect_update_tilt_state(_dev);
-            return freenect_get_tilt_degs(_dev);
+
+            IntPtr state = freenect_get_tilt_state(_dev);
+
+            if (state == IntPtr.Zero)
+                return double.NaN;
+
+            return freenect_get_tilt_degs(state);
         }
 
         public void SetTilt(double degrees)

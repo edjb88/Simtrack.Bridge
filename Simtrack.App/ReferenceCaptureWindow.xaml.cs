@@ -40,6 +40,9 @@ public partial class ReferenceCaptureWindow : Window
         /// <summary>Grabación completada.</summary>
         Done,
 
+        /// <summary>Guion terminado pero el .skrec no existe o está vacío.</summary>
+        Failed,
+
         /// <summary>Grabación interrumpida.</summary>
         Aborted
     }
@@ -100,6 +103,13 @@ public partial class ReferenceCaptureWindow : Window
     private bool _prepareStarted;
     private double _leftSign = -1;
     private double _rightSign = 1;
+
+    // Verificación de que el .skrec existe y crece durante la grabación
+    // (auditoría, bloqueo 35): sin esto la ventana podía anunciar
+    // «COMPLETADA» sin que hubiera grabación alguna.
+    private long _recBytesLast = -1;
+    private double _recGrowElapsed;
+    private double _recStallSeconds;
 
     // Magnitud (en grados de la señal 2D) del giro máximo alcanzado en cada
     // lado, medida en los pasos YawExtreme de ESTA sesión. Los pasos intermedios
@@ -368,6 +378,8 @@ public partial class ReferenceCaptureWindow : Window
             return;
         }
 
+        CheckRecordingGrowth(delta);
+
         Step step = _steps[_index];
         PoseSample pose = _bridge.CurrentPose;
         double yawDeg = pose.Yaw * 180.0 / Math.PI;
@@ -407,6 +419,59 @@ public partial class ReferenceCaptureWindow : Window
 
         if (_elapsed >= step.Seconds)
             CompleteStep();
+    }
+
+    /// <summary>
+    /// Verifica que el .skrec existe y crece mientras se graba (auditoría,
+    /// bloqueo 35). Si no aparece 45 s después del inicio o deja de crecer
+    /// 10 s seguidos, la sesión queda invalidada y se aborta: mejor decirlo
+    /// en pantalla que anunciar un «COMPLETADA» sin grabación.
+    /// </summary>
+    private void CheckRecordingGrowth(double delta)
+    {
+        if (_recordPath == null) return;
+
+        _recGrowElapsed += delta;
+        if (_recGrowElapsed < 2.0) return;
+        _recGrowElapsed = 0;
+
+        double sinceStart = (DateTime.UtcNow - _recStart).TotalSeconds;
+        long size;
+
+        try
+        {
+            size = File.Exists(_recordPath) ? new FileInfo(_recordPath).Length : -1;
+        }
+        catch
+        {
+            return; // si no se puede comprobar, no se interrumpe la grabación
+        }
+
+        if (size < 0)
+        {
+            if (sinceStart > 45)
+                Abort("El .skrec no aparece 45 s después de iniciar la grabación. El puente no está escribiendo; sesión invalidada.");
+            return;
+        }
+
+        if (_recBytesLast < 0)
+        {
+            _recBytesLast = size;
+            return;
+        }
+
+        if (size > _recBytesLast)
+        {
+            _recBytesLast = size;
+            _recStallSeconds = 0;
+        }
+        else
+        {
+            _recStallSeconds += 2.0;
+
+            if (_recStallSeconds >= 10)
+                Abort("El .skrec dejó de crecer hace 10 s: la grabación se ha detenido. Sesión invalidada.");
+        }
     }
 
     /// <summary>
@@ -543,14 +608,59 @@ public partial class ReferenceCaptureWindow : Window
 
     private void Finish()
     {
-        _phase = Phase.Done;
         _timer.Stop();
 
         string path = _recordPath ?? "";
         _bridge.EndReferenceRecording(); // finaliza el .skrec y restaura el puente normal
 
         long sizeBytes = 0;
-        try { if (File.Exists(path)) sizeBytes = new FileInfo(path).Length; } catch { }
+        bool fileOk = false;
+
+        try
+        {
+            if (File.Exists(path))
+            {
+                sizeBytes = new FileInfo(path).Length;
+                fileOk = sizeBytes > 0;
+            }
+        }
+        catch { }
+
+        // Auditoria, bloqueo 35: sin .skrec (o vacio) no hay sesion que
+        // declarar buena. Se dice en pantalla y NO se completa.
+        if (!fileOk)
+        {
+            _phase = Phase.Failed;
+
+            for (int i = 0; i < _dots.Count; i++)
+                _dots[i].Fill = Alert;
+            StepProgress.Value = 1;
+            StepCounterText.Text = "Fallo de grabación";
+            RecText.Text = "■ GRABACIÓN FALLIDA";
+            RecText.Foreground = Alert;
+            AbortButton.Visibility = Visibility.Collapsed;
+            OpenFolderButton.Visibility = Visibility.Visible;
+            CloseButton.Visibility = Visibility.Visible;
+
+            InstructionText.Text = "GRABACIÓN FALLIDA";
+            DetailText.Text = "El guion terminó, pero el .skrec no existe o está vacío:\r\n" + path +
+                "\r\n\r\nLa sesión NO vale como referencia. Revisa el log del puente y reintenta.";
+            CountdownText.Text = "!";
+            CountdownText.Foreground = Alert;
+            TargetText.Text = "";
+            HintText.Text = "No envíes este archivo: no hay grabación que evaluar.";
+
+            ResultMessage = "Grabación fallida: el .skrec no existe o está vacío (" + path + ")";
+            Tone(420, 350);
+            return;
+        }
+
+        _phase = Phase.Done;
+
+        // Una sesión completa del guion son ~10 GB; por debajo de 500 MB algo
+        // falló antes, aunque el archivo exista.
+        if (sizeBytes < 500L * 1024 * 1024)
+            _warnings.Add("Archivo sospechosamente pequeño (" + (sizeBytes / (1024.0 * 1024.0)).ToString("F0") + " MB) para un guion completo.");
 
         double minutes = (DateTime.UtcNow - _recStart).TotalSeconds / 60.0;
 
@@ -584,7 +694,7 @@ public partial class ReferenceCaptureWindow : Window
 
     private void Abort(string message)
     {
-        if (_phase == Phase.Aborted || _phase == Phase.Done) return;
+        if (_phase == Phase.Aborted || _phase == Phase.Done || _phase == Phase.Failed) return;
 
         _phase = Phase.Aborted;
         _timer.Stop();
