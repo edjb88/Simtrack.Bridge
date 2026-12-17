@@ -105,6 +105,10 @@ namespace Simtrack.Kinect
         private static IntPtr _dev;
         private static Thread _thread;
         private static volatile bool _running;
+        // Pausa de eventos durante Reopen(): el ctx se libera y se re-crea; el
+        // hilo de eventos no debe llamar process_events con un puntero colgado
+        // (medido: 0xC0000005 tras una reapertura fallida, PRUEBAS §36).
+        private static volatile bool _eventsPaused;
         private static int _disposed;
 
         private static readonly object Gate = new object();
@@ -155,6 +159,49 @@ namespace Simtrack.Kinect
         public int VideoHeight { get { return _videoHeight; } }
         public long VideoFrames { get { return Interlocked.Read(ref _videoFrames); } }
         public long DepthFrames { get { return Interlocked.Read(ref _depthFrames); } }
+
+        /// <summary>
+        /// Cierra y reabre el dispositivo desde cero (init + open + configuracion).
+        /// Recuperacion tras desconectar el USB: libfreenect no resucita solo un
+        /// dispositivo retirado, y sin reabrir la captura queda estancada para
+        /// siempre (medido en PRUEBAS §36: tras reconectar el cable, no llegaron
+        /// frames nuevos aunque el proceso seguia vivo).
+        /// </summary>
+        /// <returns>true si el dispositivo se reabrio.</returns>
+        public bool Reopen()
+        {
+            _eventsPaused = true;
+            Thread.Sleep(25); // deja terminar la llamada process_events en vuelo
+
+            try
+            {
+                if (_dev != IntPtr.Zero)
+                {
+                    freenect_stop_video(_dev);
+                    if (DepthEnabled) freenect_stop_depth(_dev);
+                    freenect_close_device(_dev);
+                    _dev = IntPtr.Zero;
+                }
+
+                if (_ctx != IntPtr.Zero)
+                {
+                    freenect_shutdown(_ctx);
+                    _ctx = IntPtr.Zero;
+                }
+
+                Open();
+                return true;
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine("Reopen fallo: " + ex.Message);
+                return false;
+            }
+            finally
+            {
+                _eventsPaused = false;
+            }
+        }
 
         public void Open()
         {
@@ -210,8 +257,14 @@ namespace Simtrack.Kinect
             ApplyVideoMode(VideoRgb, true);
 
             _running = true;
-            _thread = new Thread(Loop) { IsBackground = true, Name = "freenect-events" };
-            _thread.Start();
+
+            // Un solo hilo de eventos: Reopen() llama a Open() de nuevo y no
+            // debe lanzar un segundo hilo sobre el ctx viejo.
+            if (_thread == null || !_thread.IsAlive)
+            {
+                _thread = new Thread(Loop) { IsBackground = true, Name = "freenect-events" };
+                _thread.Start();
+            }
         }
 
         private void ApplyVideoMode(int format, bool first)
@@ -265,10 +318,93 @@ namespace Simtrack.Kinect
             ApplyVideoMode(infrarrojos ? VideoIr10 : VideoRgb, false);
         }
 
+        /// <summary>
+        /// Conmuta brevemente el video a RGB, lee un frame nuevo y vuelve a IR.
+        /// Sonda de vuelta a RGB: en habitaciones con luz LED el IR ambiente no
+        /// varia con la luz visible (medido: ibr=24-25 con luces encendidas y
+        /// apagadas), asi que el unico senal de «hay luz otra vez» es el sensor
+        /// RGB el mismo (PRUEBAS §36).
+        /// </summary>
+        /// <param name="brightness">Brillo medio del frame sondeado (-1 si no hubo).</param>
+        /// <returns>false si no llego frame nuevo en 700 ms.</returns>
+        public bool ProbeRgbFrame(out double brightness)
+        {
+            brightness = -1;
+
+            if (_dev == IntPtr.Zero || !IsIr)
+                return false;
+
+            long before = Volatile.Read(ref _videoFrames);
+
+            try
+            {
+                ApplyVideoMode(VideoRgb, false);
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine("Sonda RGB fallo al conmutar: " + ex.Message);
+                return false;
+            }
+
+            var started = DateTime.UtcNow;
+
+            while ((DateTime.UtcNow - started).TotalMilliseconds < 700
+                && Volatile.Read(ref _videoFrames) == before)
+                Thread.Sleep(10);
+
+            if (Volatile.Read(ref _videoFrames) != before)
+            {
+                // La exposicion de la camara tardaa unos frames en adaptarse:
+                // el primer frame tras conmutar puede venir a negro (medido:
+                // sonda br=1 en habitacion iluminada). Se espera a un frame
+                // mas reciente antes de leer.
+                Thread.Sleep(250);
+
+                lock (Gate)
+                {
+                    int slot = Volatile.Read(ref _videoPublished);
+
+                    if (slot >= 0 && _video[slot] != null)
+                    {
+                        byte[] b = _video[slot];
+                        long sum = 0;
+                        int n = 0;
+
+                        for (var i = 0; i < b.Length; i += 3 * 97)
+                        {
+                            sum += (b[i] + b[i + 1] + b[i + 2]) / 3;
+                            n++;
+                        }
+
+                        brightness = n > 0 ? sum / (double)n : -1;
+                    }
+                }
+            }
+
+            try
+            {
+                ApplyVideoMode(VideoIr10, false);
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine("Sonda RGB fallo al volver a IR: " + ex.Message);
+            }
+
+            return brightness >= 0;
+        }
+
         private static void Loop()
         {
             while (_running)
             {
+                // En Reopen() el ctx puede estar libre o a cero: se pausa hasta
+                // que termine la reapertura.
+                if (_eventsPaused || _ctx == IntPtr.Zero)
+                {
+                    Thread.Sleep(5);
+                    continue;
+                }
+
                 int rc = freenect_process_events(_ctx);
 
                 if (rc < 0)

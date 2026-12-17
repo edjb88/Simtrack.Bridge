@@ -72,6 +72,23 @@ namespace Simtrack.Kinect
         // tras 5 s sin frames nuevos, en vez de sonar en silencio para siempre.
         private static DateTime _stallSince = DateTime.MinValue;
         private static DateTime _stallWarnedAt = DateTime.MinValue;
+        // Recuperacion tras desconexión USB (PRUEBAS §36): reapertura del
+        // dispositivo con ritmo limitado mientras la captura esta estancada.
+        private static DateTime _reopenAt = DateTime.MinValue;
+        private static int _reopenTries;
+        // Ultimo brillo medio muestreado (diagnostico de la conmutacion
+        // RGB<->IR; PRUEBAS §36): permite ver con datos si la lente tapada
+        // baja del umbral o la ganancia de la camara lo impide.
+        private static double _lastBrightness;
+        // Ultimo brillo medio del frame IR (solo en modo IR; diagnostico del
+        // umbral de vuelta a RGB, PRUEBAS §36).
+        private static double _lastIrBrightness;
+        // Sonda periodica RGB en modo IR (PRUEBAS §36): en habitaciones LED el
+        // IR ambiente no senala la luz visible, asi que la vuelta a RGB se
+        // decide con dos sondas consecutivas con luz.
+        private static DateTime _irProbeAt = DateTime.MinValue;
+        private static int _probeOk;
+        private static double _lastProbeBr = -1;
 
         /// <summary>Volcado de z por tamano de cara vs profundidad (calibracion).</summary>
         private static System.IO.StreamWriter _depthDump;
@@ -1359,13 +1376,31 @@ namespace Simtrack.Kinect
 
                     if (_stallSince == DateTime.MinValue)
                         _stallSince = stallNow;
-                    else if ((stallNow - _stallSince).TotalMilliseconds > 5000
-                        && (stallNow - _stallWarnedAt).TotalMilliseconds > 10000)
+                    else
                     {
-                        _stallWarnedAt = stallNow;
-                        Console.WriteLine("Captura estancada: sin frames nuevos desde hace " +
-                            (int)(stallNow - _stallSince).TotalMilliseconds + " ms (antiguedad maxima " +
-                            FreenectHost.MaxAgeMs + " ms; revisar USB/sensor).");
+                        double stallMs = (stallNow - _stallSince).TotalMilliseconds;
+
+                        // libfreenect no resucita un dispositivo retirado: sin
+                        // reabrir, la captura queda estancada para siempre. Se
+                        // reintenta cada 5 s mientras dure el estancamiento; al
+                        // llegar frames, el contador se reinicia.
+                        if (stallMs > 3000 && (stallNow - _reopenAt).TotalMilliseconds > 5000)
+                        {
+                            _reopenAt = stallNow;
+                            _reopenTries++;
+                            Console.WriteLine("Captura estancada " + (int)stallMs +
+                                " ms: reabriendo el dispositivo (intento " + _reopenTries + ").");
+                            FreenectHost fh = freenect as FreenectHost;
+                            if (fh != null) fh.Reopen();
+                        }
+
+                        if (stallMs > 5000 && (stallNow - _stallWarnedAt).TotalMilliseconds > 10000)
+                        {
+                            _stallWarnedAt = stallNow;
+                            Console.WriteLine("Captura estancada: sin frames nuevos desde hace " +
+                                (int)stallMs + " ms (antiguedad maxima " +
+                                FreenectHost.MaxAgeMs + " ms; revisar USB/sensor).");
+                        }
                     }
 
                     System.Threading.Thread.Sleep(3);
@@ -1373,6 +1408,7 @@ namespace Simtrack.Kinect
                 }
 
                 _stallSince = DateTime.MinValue;
+                _reopenTries = 0;
 
                 // Diferencia de antiguedad entre el frame de video y el de
                 // profundidad: si son de instantes distintos no se mezclan.
@@ -1428,6 +1464,7 @@ namespace Simtrack.Kinect
                     }
 
                     double brightness = samples > 0 ? sum / (double)samples : 0;
+                    _lastBrightness = brightness;
 
                     if (brightness < 18)
                     {
@@ -1616,6 +1653,7 @@ namespace Simtrack.Kinect
                         isum += gray[i];
 
                     double irBrightness = isum / (double)((width * height) / 97 + 1);
+                    _lastIrBrightness = irBrightness;
 
                     if (!_forceIrVideo && irBrightness > 70)
                     {
@@ -1632,6 +1670,39 @@ namespace Simtrack.Kinect
                     else
                     {
                         brightSince = DateTime.MinValue;
+                    }
+
+                    // Sonda RGB cada 20 s: el umbral ir>70 no llega en
+                    // habitaciones LED (ibr=24-25 medido con luces encendidas
+                    // y apagadas). Dos sondas consecutivas con luz devuelven a
+                    // RGB; una oscura reinicia la cuenta.
+                    if (!_forceIrVideo && (DateTime.UtcNow - _irProbeAt).TotalSeconds > 20)
+                    {
+                        _irProbeAt = DateTime.UtcNow;
+                        double probeBr;
+                        FreenectHost fhProbe = freenect as FreenectHost;
+
+                        if (fhProbe != null && fhProbe.ProbeRgbFrame(out probeBr))
+                        {
+                            _lastProbeBr = probeBr;
+
+                            if (probeBr > 18)
+                                _probeOk++;
+                            else
+                                _probeOk = 0;
+
+                            Console.WriteLine("Fusion: sonda RGB br=" + probeBr.ToString("F0") +
+                                " (" + _probeOk + "/2).");
+
+                            if (_probeOk >= 2)
+                            {
+                                _probeOk = 0;
+                                freenect.SetIrMode(false);
+                                brightSince = DateTime.MinValue;
+                                Console.WriteLine("Fusion: dos sondas con luz, vuelvo a RGB.");
+                                continue;
+                            }
+                        }
                     }
                 }
 
@@ -2012,7 +2083,7 @@ namespace Simtrack.Kinect
                     _lastProfText = prof;
 
                     string telemetry = string.Format(System.Globalization.CultureInfo.InvariantCulture,
-                        "fps={0};poses={1};acc={2};noface={3};err={4};gate={5};range={6};spike={7};det50={8:F2};det95={9:F2};lbf50={10:F2};lbf95={11:F2};pnp50={12:F2};pnp95={13:F3};filt50={14:F3};filt95={15:F3};age50={16:F2};age95={17:F2};mode={18};dist={19:F0};focal={20:F0};focalerr={21:F1};roi={22:F0};est={23};dval={24:F2}",
+                        "fps={0};poses={1};acc={2};noface={3};err={4};gate={5};range={6};spike={7};det50={8:F2};det95={9:F2};lbf50={10:F2};lbf95={11:F2};pnp50={12:F2};pnp95={13:F3};filt50={14:F3};filt95={15:F3};age50={16:F2};age95={17:F2};mode={18};dist={19:F0};focal={20:F0};focalerr={21:F1};roi={22:F0};est={23};dval={24:F2};br={25:F0};ibr={26:F0}",
                         frames, poses, poses, rejNoFace, rejErr, rejGate, rejRange, rejSpike,
                         Percentile(_statDetectMs, 0.5), Percentile(_statDetectMs, 0.95),
                         Percentile(_statLbfMs, 0.5), Percentile(_statLbfMs, 0.95),
@@ -2024,7 +2095,9 @@ namespace Simtrack.Kinect
                             ? 100.0 * pose.Roi.RoiFrames / (pose.Roi.RoiFrames + pose.Roi.GlobalFrames)
                             : 0.0,
                         pose.Roi == null ? "-" : RoiStateChar(pose.Roi.State),
-                        lastDepthValid);
+                        lastDepthValid,
+                        _lastBrightness,
+                        _lastIrBrightness);
 
                     Console.WriteLine(string.Format("freenect frames={0} poses={1} modo={2} err={3:F1} prof={4} | {5}",
                         frames, poses, isIr ? "IR" : "RGB", lastErr, prof, telemetry));
@@ -2265,7 +2338,3 @@ namespace Simtrack.Kinect
         }
     }
 }
-
-
-
-
