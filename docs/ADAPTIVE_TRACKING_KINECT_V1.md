@@ -1,6 +1,12 @@
 # Propuesta: seguimiento adaptativo de cabeza para Kinect v1
 
-**Estado:** propuesta de diseño; no implementada ni validada todavía.  
+**Estado:** fase 1 implementada en el host detrás de `--roi` (opt-in;
+RoiTracker + deteccion por recorte letterbox con respaldo global, tests
+unitarios, telemetria `roi=`, A/B por replay `.skrec` en PRUEBAS §29). El A/B
+muestra mejor retencion y CPU/fps iguales, pero yaw/roll difieren ~3-4° de
+mediana frente a la ruta global, asi que sigue apagada por defecto.
+Pendiente: fase 2 (salto de frecuencia), resolver esa diferencia y validar en
+vivo con sensor.  
 **Fecha:** 2026-12-17  
 **Ámbito:** `Simtrack.Kinect` / host libfreenect.  
 **Objetivo:** mejorar a la vez la precisión en la zona habitual de uso y la libertad de movimiento dentro de todo el campo de visión físico del Kinect v1.

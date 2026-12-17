@@ -39,6 +39,14 @@ namespace Simtrack.Kinect
         public double HintX = double.NaN;
         public double HintY = double.NaN;
 
+        /// <summary>
+        /// Rastreador de ROI (fase 1 de docs/ADAPTIVE_TRACKING_KINECT_V1.md).
+        /// Si no es null y esta habilitado, YuNet se ejecuta sobre una ventana
+        /// predictiva del frame con respaldo global; la pose siempre se calcula
+        /// en coordenadas globales. El host lo activa con --roi.
+        /// </summary>
+        public RoiTracker Roi;
+
         /// <summary>Error de reproyeccion (px) de la ultima pose calculada.</summary>
         public double LastReprojectionError = 999;
 
@@ -61,6 +69,12 @@ namespace Simtrack.Kinect
 
         /// <summary>Si no es null, se vuelca cada frame con las dos descomposiciones.</summary>
         public static System.IO.StreamWriter Dump;
+
+        /// <summary>
+        /// Si no es null, vuelca una linea por frame con la ROI usada, la caja
+        /// global seleccionada y el error de reproyeccion (debug de --roi).
+        /// </summary>
+        public static System.IO.StreamWriter RoiDebug;
 
         private readonly double[] _lastRvec = new double[3];
         private readonly double[] _lastTvec = new double[3];
@@ -162,15 +176,116 @@ namespace Simtrack.Kinect
             using (var faces = new Mat())
             {
                 System.Runtime.InteropServices.Marshal.Copy(bgr, 0, img.Data, _width * _height * 3);
-                Cv2.Resize(img, small, new Size(YunetWidth, YunetHeight), 0, 0, InterpolationFlags.Linear);
-                _yunet.Detect(small, faces);
-                LastDetectMs = sw.Elapsed.TotalMilliseconds;
 
-                if (faces.Rows < 1 || faces.Cols < 15)
-                    return false;
+                // Fase 1 de la propuesta adaptativa (docs/ADAPTIVE_TRACKING_KINECT_V1.md):
+                // con ROI fiable, YuNet se ejecuta sobre el recorte
+                // (redimensionado a 416x312) y las cajas se mapean de vuelta a
+                // coordenadas GLOBALES del frame. La pose y los landmarks viven
+                // siempre en el sistema de coordenadas de la imagen completa;
+                // la ROI solo decide donde buscar. Si la busqueda en ROI no
+                // encuentra nada, se busca en el frame completo (ruta historica)
+                // y se anota el fallo.
+                float[] boxes = null;   // bx,by,bw,bh por cara, en globales
+                int boxCount = 0;
+                bool roiAttempted = false;
+                int rx, ry, rw, rh;
+                int drx = -1, dry = -1, drw = -1, drh = -1;   // para RoiDebug
 
-                byte[] raw = new byte[faces.Rows * faces.Cols * 4];
-                System.Runtime.InteropServices.Marshal.Copy(faces.Data, raw, 0, raw.Length);
+                if (Roi != null && Roi.Enabled && Roi.TryPredict(out rx, out ry, out rw, out rh))
+                {
+                    roiAttempted = true;
+                    drx = rx; dry = ry; drw = rw; drh = rh;
+                    Roi.RoiFrames++;
+
+                    // Letterbox: el recorte se escala con el MISMO factor que el
+                    // frame completo (416/640) y se centra en un lienzo
+                    // 416x312, para que la cara conserve el tamano en pixeles
+                    // que YuNet espera (medido en el A/B de PRUEBAS 29: con el
+                    // recorte estirado a 416x312 la cara aparecia ~1,7x mas
+                    // grande y el detector devolvia cajas holgadas). Sin
+                    // deformacion y sin salirse de la escala de entrenamiento.
+                    double roiScale = YunetWidth / (double)_width;
+                    int cw = (int)Math.Round(rw * roiScale);
+                    int ch = (int)Math.Round(rh * roiScale);
+                    if (cw < 8 || ch < 8) cw = ch = 8;
+                    int ox = (YunetWidth - cw) / 2;
+                    int oy = (YunetHeight - ch) / 2;
+
+                    using (var crop = new Mat(img, new Rect(rx, ry, rw, rh)))
+                    using (var cropSmall = new Mat())
+                    using (var canvas = new Mat(YunetHeight, YunetWidth, MatType.CV_8UC3, new Scalar(0, 0, 0)))
+                    {
+                        Cv2.Resize(crop, cropSmall, new Size(cw, ch), 0, 0, InterpolationFlags.Linear);
+
+                        using (var slot = new Mat(canvas, new Rect(ox, oy, cw, ch)))
+                            cropSmall.CopyTo(slot);
+
+                        _yunet.Detect(canvas, faces);
+                        LastDetectMs = sw.Elapsed.TotalMilliseconds;
+
+                        if (faces.Rows >= 1 && faces.Cols >= 15)
+                        {
+                            boxCount = faces.Rows;
+                            boxes = new float[boxCount * 4];
+
+                            byte[] rawCrop = new byte[faces.Rows * faces.Cols * 4];
+                            System.Runtime.InteropServices.Marshal.Copy(faces.Data, rawCrop, 0, rawCrop.Length);
+
+                            // De vuelta a coordenadas globales: deshacer el
+                            // letterbox (resta del offset y division por la
+                            // escala) y sumar el origen del recorte.
+                            for (var r = 0; r < boxCount; r++)
+                            {
+                                double fx = (BitConverter.ToSingle(rawCrop, (r * faces.Cols + 0) * 4) - ox) / roiScale + rx;
+                                double fy = (BitConverter.ToSingle(rawCrop, (r * faces.Cols + 1) * 4) - oy) / roiScale + ry;
+                                double fw = BitConverter.ToSingle(rawCrop, (r * faces.Cols + 2) * 4) / roiScale;
+                                double fh = BitConverter.ToSingle(rawCrop, (r * faces.Cols + 3) * 4) / roiScale;
+
+                                boxes[r * 4 + 0] = (float)fx;
+                                boxes[r * 4 + 1] = (float)fy;
+                                boxes[r * 4 + 2] = (float)fw;
+                                boxes[r * 4 + 3] = (float)fh;
+                            }
+                        }
+                    }
+                }
+
+                if (boxes == null)
+                {
+                    // Busqueda global (frame completo): ruta historica.
+                    if (Roi != null && Roi.Enabled)
+                    {
+                        Roi.GlobalFrames++;
+                        if (roiAttempted) Roi.RoiMisses++;
+                    }
+
+                    Cv2.Resize(img, small, new Size(YunetWidth, YunetHeight), 0, 0, InterpolationFlags.Linear);
+                    _yunet.Detect(small, faces);
+                    LastDetectMs = sw.Elapsed.TotalMilliseconds;
+
+                    if (faces.Rows < 1 || faces.Cols < 15)
+                    {
+                        if (Roi != null && Roi.Enabled) Roi.NotifyMiss();
+                        return false;
+                    }
+
+                    byte[] raw = new byte[faces.Rows * faces.Cols * 4];
+                    System.Runtime.InteropServices.Marshal.Copy(faces.Data, raw, 0, raw.Length);
+
+                    boxCount = faces.Rows;
+                    boxes = new float[boxCount * 4];
+
+                    double gScaleX = _width / (double)YunetWidth;
+                    double gScaleY = _height / (double)YunetHeight;
+
+                    for (var r = 0; r < boxCount; r++)
+                    {
+                        boxes[r * 4 + 0] = (float)(BitConverter.ToSingle(raw, (r * faces.Cols + 0) * 4) * gScaleX);
+                        boxes[r * 4 + 1] = (float)(BitConverter.ToSingle(raw, (r * faces.Cols + 1) * 4) * gScaleY);
+                        boxes[r * 4 + 2] = (float)(BitConverter.ToSingle(raw, (r * faces.Cols + 2) * 4) * gScaleX);
+                        boxes[r * 4 + 3] = (float)(BitConverter.ToSingle(raw, (r * faces.Cols + 3) * 4) * gScaleY);
+                    }
+                }
 
                 int best = -1;
                 double bestArea = 0;
@@ -182,16 +297,14 @@ namespace Simtrack.Kinect
                 // producia saltos de 50 grados.
                 bool hasHint = !double.IsNaN(HintX) && !double.IsNaN(HintY);
 
-                for (var r = 0; r < faces.Rows; r++)
+                for (var r = 0; r < boxCount; r++)
                 {
-                    double w = BitConverter.ToSingle(raw, (r * faces.Cols + 2) * 4);
-                    double h = BitConverter.ToSingle(raw, (r * faces.Cols + 3) * 4);
-                    double area = w * h;
+                    double area = boxes[r * 4 + 2] * boxes[r * 4 + 3];
 
                     if (hasHint)
                     {
-                        double cx = (BitConverter.ToSingle(raw, (r * faces.Cols + 0) * 4) + w / 2.0) * (_width / (double)YunetWidth);
-                        double cy = (BitConverter.ToSingle(raw, (r * faces.Cols + 1) * 4) + h / 2.0) * (_height / (double)YunetHeight);
+                        double cx = boxes[r * 4 + 0] + boxes[r * 4 + 2] / 2.0;
+                        double cy = boxes[r * 4 + 1] + boxes[r * 4 + 3] / 2.0;
                         double distance = Math.Sqrt((cx - HintX) * (cx - HintX) + (cy - HintY) * (cy - HintY));
 
                         if (distance < bestDistance)
@@ -214,29 +327,28 @@ namespace Simtrack.Kinect
                     best = -1;
                     bestArea = 0;
 
-                    for (var r = 0; r < faces.Rows; r++)
+                    for (var r = 0; r < boxCount; r++)
                     {
-                        double w = BitConverter.ToSingle(raw, (r * faces.Cols + 2) * 4);
-                        double h = BitConverter.ToSingle(raw, (r * faces.Cols + 3) * 4);
+                        double area = boxes[r * 4 + 2] * boxes[r * 4 + 3];
 
-                        if (w * h > bestArea)
+                        if (area > bestArea)
                         {
-                            bestArea = w * h;
+                            bestArea = area;
                             best = r;
                         }
                     }
                 }
 
                 if (best < 0)
+                {
+                    if (Roi != null && Roi.Enabled) Roi.NotifyMiss();
                     return false;
+                }
 
-                double scaleX = _width / (double)YunetWidth;
-                double scaleY = _height / (double)YunetHeight;
-
-                int bx = (int)(BitConverter.ToSingle(raw, (best * faces.Cols + 0) * 4) * scaleX);
-                int by = (int)(BitConverter.ToSingle(raw, (best * faces.Cols + 1) * 4) * scaleY);
-                int bw = (int)(BitConverter.ToSingle(raw, (best * faces.Cols + 2) * 4) * scaleX);
-                int bh = (int)(BitConverter.ToSingle(raw, (best * faces.Cols + 3) * 4) * scaleY);
+                int bx = (int)boxes[best * 4 + 0];
+                int by = (int)boxes[best * 4 + 1];
+                int bw = (int)boxes[best * 4 + 2];
+                int bh = (int)boxes[best * 4 + 3];
 
                 bx = Math.Max(0, bx);
                 by = Math.Max(0, by);
@@ -244,7 +356,13 @@ namespace Simtrack.Kinect
                 bh = Math.Min(_height - by, bh);
 
                 if (bw < 40 || bh < 40)
+                {
+                    if (Roi != null && Roi.Enabled) Roi.NotifyMiss();
                     return false;
+                }
+
+                if (Roi != null && Roi.Enabled)
+                    Roi.Update(bx, by, bw, bh);
 
                 using (var gray = new Mat())
                 using (var grayEq = new Mat())
@@ -346,6 +464,15 @@ namespace Simtrack.Kinect
                     // modelo al proyectarlos con la pose calculada.
                     double[,] rotation = RodriguesToMatrix(rvec);
                     LastReprojectionError = ReprojectionError(rotation, tvec, imagePoints);
+
+                    if (RoiDebug != null)
+                    {
+                        RoiDebug.WriteLine(string.Format(
+                            System.Globalization.CultureInfo.InvariantCulture,
+                            "{0};{1};{2};{3};{4};{5};{6};{7};{8:F2}",
+                            drx, dry, drw, drh, bx, by, bw, bh, LastReprojectionError));
+                        RoiDebug.Flush();
+                    }
 
                     // Consistencia temporal: si la nueva solucion salta mas de 10
                     // grados y la anterior todavia explica los puntos con menos de

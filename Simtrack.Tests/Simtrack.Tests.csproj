@@ -12,6 +12,7 @@
     <Compile Include="..\Simtrack.Kinect\IrMarkerDetector.cs" Link="IrMarkerDetector.cs" />
     <Compile Include="..\Simtrack.Kinect\AxisConfidence.cs" Link="AxisConfidence.cs" />
     <Compile Include="..\Simtrack.Kinect\SessionRecording.cs" Link="SessionRecording.cs" />
+    <Compile Include="..\Simtrack.Kinect\RoiTracker.cs" Link="RoiTracker.cs" />
   </ItemGroup>
 
   <ItemGroup>

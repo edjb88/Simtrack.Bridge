@@ -128,6 +128,8 @@ namespace Simtrack.Kinect
         private static System.IO.StreamWriter _markerLog;
         private static readonly IrMarker[] _markerBuffer = new IrMarker[8];
         private static bool _useWeightedPnp;
+        private static bool _roiEnabled;
+        private static double _roiMargin = 0.15;
         private static bool _computeAltPnp;
         private static bool _quatRotFilter = true;
         private static bool _autoFocal;
@@ -331,6 +333,33 @@ namespace Simtrack.Kinect
 
                     if (arg == "--ir-video")
                         _forceIrVideo = true;
+
+                    // Fase 1 de docs/ADAPTIVE_TRACKING_KINECT_V1.md: YuNet sobre
+                    // una ventana predictiva (ROI) con respaldo global.
+                    if (arg == "--roi")
+                        _roiEnabled = true;
+
+                    if (arg.StartsWith("--roi-margin="))
+                    {
+                        double m;
+                        if (double.TryParse(arg.Substring("--roi-margin=".Length),
+                                System.Globalization.NumberStyles.Float,
+                                System.Globalization.CultureInfo.InvariantCulture, out m) && m >= 0)
+                            _roiMargin = m;
+                    }
+
+                    if (arg.StartsWith("--roi-debug="))
+                    {
+                        try
+                        {
+                            RgbHeadPose.RoiDebug = new System.IO.StreamWriter(
+                                arg.Substring("--roi-debug=".Length), false, System.Text.Encoding.UTF8);
+                            RgbHeadPose.RoiDebug.AutoFlush = true;
+                        }
+                        catch
+                        {
+                        }
+                    }
 
                     if (arg == "--preview")
                         _previewEnabled = true;
@@ -1070,6 +1099,12 @@ namespace Simtrack.Kinect
             var pose = new RgbHeadPose(cascade, facemark, 640, 480);
             pose.SetFocal(_focalPx);
             pose.ComputeAltPnp = _computeAltPnp;
+
+            if (_roiEnabled)
+            {
+                pose.Roi = new RoiTracker { BaseMarginFraction = _roiMargin };
+                Console.WriteLine("ROI: activa (--roi); YuNet sobre ventana predictiva con respaldo global.");
+            }
             Console.WriteLine("Focal: " + _focalPx.ToString("F1", System.Globalization.CultureInfo.InvariantCulture) + " px"
                 + (_autoFocal
                     ? " (auto, +-" + _focalSpreadPx.ToString("F1", System.Globalization.CultureInfo.InvariantCulture)
@@ -1912,14 +1947,17 @@ namespace Simtrack.Kinect
                     _lastProfText = prof;
 
                     string telemetry = string.Format(System.Globalization.CultureInfo.InvariantCulture,
-                        "fps={0};poses={1};acc={2};noface={3};err={4};gate={5};range={6};spike={7};det50={8:F2};det95={9:F2};lbf50={10:F2};lbf95={11:F2};pnp50={12:F2};pnp95={13:F3};filt50={14:F3};filt95={15:F3};age50={16:F2};age95={17:F2};mode={18};dist={19:F0};focal={20:F0};focalerr={21:F1}",
+                        "fps={0};poses={1};acc={2};noface={3};err={4};gate={5};range={6};spike={7};det50={8:F2};det95={9:F2};lbf50={10:F2};lbf95={11:F2};pnp50={12:F2};pnp95={13:F3};filt50={14:F3};filt95={15:F3};age50={16:F2};age95={17:F2};mode={18};dist={19:F0};focal={20:F0};focalerr={21:F1};roi={22:F0}",
                         frames, poses, poses, rejNoFace, rejErr, rejGate, rejRange, rejSpike,
                         Percentile(_statDetectMs, 0.5), Percentile(_statDetectMs, 0.95),
                         Percentile(_statLbfMs, 0.5), Percentile(_statLbfMs, 0.95),
                         Percentile(_statPnpMs, 0.5), Percentile(_statPnpMs, 0.95),
                         Percentile(_statFilterMs, 0.5), Percentile(_statFilterMs, 0.95),
                         Percentile(_statAgeMs, 0.5), Percentile(_statAgeMs, 0.95),
-                        isIr ? "IR" : "RGB", _lastDistanceCm, _focalPx, _focalSpreadPx);
+                        isIr ? "IR" : "RGB", _lastDistanceCm, _focalPx, _focalSpreadPx,
+                        pose.Roi != null && (pose.Roi.RoiFrames + pose.Roi.GlobalFrames) > 0
+                            ? 100.0 * pose.Roi.RoiFrames / (pose.Roi.RoiFrames + pose.Roi.GlobalFrames)
+                            : 0.0);
 
                     Console.WriteLine(string.Format("freenect frames={0} poses={1} modo={2} err={3:F1} prof={4} | {5}",
                         frames, poses, isIr ? "IR" : "RGB", lastErr, prof, telemetry));

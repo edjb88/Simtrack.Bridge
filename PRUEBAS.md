@@ -1346,3 +1346,120 @@ las herramientas offline quedan como arnes de validacion.
   Amethyst no usa directamente). Hasta entonces, la conversion de ejes y la
   latencia del plugin no estan medidas; si algun eje sale invertido en el
   juego, se corrige con los ajustes de inversion de ejes de Simtrack.Bridge.
+
+## 29. ROI con seguimiento para YuNet: fase 1 detras de `--roi` (2026-12-17)
+
+Implementacion de la fase 1 de `docs/ADAPTIVE_TRACKING_KINECT_V1.md`
+(pendiente 10 de CAMBIOS): `RoiTracker` (logica pura, con tests) + ruta de
+deteccion por recorte en `RgbHeadPose.TryEstimateYuNet`, desactivada por
+defecto y activada con `--roi` en el host.
+
+- Diseno: la ROI es una ventana de busqueda en coordenadas GLOBALES del frame
+  (640x480). El rastreador suaviza centro y tamano de la caja (EMA), estima la
+  velocidad por EMA y predice la caja del frame siguiente con margen que crece
+  con la velocidad y con los frames perdidos; el ROI se recorta al frame y, si
+  queda casi tan grande como el frame (>90 %), no se usa. La pose y los
+  landmarks se calculan SIEMPRE en coordenadas globales: la ROI solo decide
+  donde buscar, no transforma la salida.
+- Respaldo global: si la busqueda en ROI no encuentra cara, o el estado esta
+  rancio (>3 frames sin actualizacion) o perdido (>4 frames), se ejecuta la
+  ruta historica de frame completo; tras MaxMissed el estado se invalida.
+- Telemetria: campo `roi=` (porcentaje de frames con busqueda en ROI) ademas
+  de los contadores RoiFrames/GlobalFrames/RoiMisses/Updates del rastreador.
+- Tests: 10 casos nuevos en Simtrack.Tests (prediccion, cobertura de la caja
+  anterior, recorte al frame, rancio, perdidos, deshabilitado, caja invalida,
+  contador); suite completa 134/134 OK.
+
+### Metodo de medicion (A/B por replay, sin sensor disponible)
+
+El sensor Kinect v1 no estaba disponible en el momento de la medicion
+(`freenect_open_device` fallo con -12), asi que la comparacion se hizo con el
+protocolo de la propuesta: la misma sesion `.skrec` grabada
+(`referencia_luzbuena_2026-12-15_120320.skrec`, RGB + profundidad, 640x480,
+9741 frames de video) reproducida con el mismo binario: una vez sin `--roi`
+(base) y otra con `--roi`. La reproduccion va al ritmo real de la grabacion
+(~30 fps, ~5,5 min por pasada). Se comparan: telemetria agregada (fps,
+noface, det50/95, `roi=`), error de reproyeccion por frame (via
+`--roi-debug`) y poses crudas/filtradas del rawlog.
+
+### Hallazgos del desarrollo (importan para el diseno final)
+
+Con `--roi-debug` (CSV: ROI usada, caja global seleccionada y error de
+reproyeccion por frame) se midieron tres disenios sucesivos sobre la misma
+sesion (20-25 s por pasada):
+
+1. **Recorte estirado a 416x312** (primer intento): la cara se deformaba
+   (el recorte 197x227 no tiene la relacion 4:3 de YuNet) y el detector
+   devolvia cajas holgadas (193 px de alto para una cara de 133). Error
+   mediano 10,7 px; 40 % de los frames por encima del gate de 9 px; casi
+   ninguna pose publicada.
+2. **Recorte a 4:3** (padding del lado menor): la deformacion desaparecía,
+   pero la cara quedaba ~1,7x mas grande en la imagen que en el frame
+   completo y YuNet segueda dando cajas holgadas: error mediano 8,8 px,
+   9-40 % sobre 9 px segun el pasillo.
+3. **Letterbox a la escala del frame completo** (diseno final): el recorte se
+   escala con el mismo factor 416/640 que el frame completo y se centra en
+   un lienzo 416x312, de modo que la cara conserva el mismo tamano en pixeles
+   (~67 px) que ve YuNet en la ruta global. Con margen base 0,35: error
+   mediano 7,4 px y 9,4 % sobre 9 px.
+
+Sensibilidad al margen base del ROI (mismo diseno 3, 20 s por pasada):
+
+| `--roi-margin` | n | err mediano | err p95 | err max | >9 px |
+| --- | --- | --- | --- | --- | --- |
+| 0,15 (ajustado) | 538 | 6,68 | 8,30 | 9,12 | 0,6 % |
+| 0,35 | 554 | 7,36 | 9,20 | 10,18 | 9,4 % |
+| 1,0 (holgado) | 558 | 7,26 | 8,99 | 10,15 | 4,7 % |
+| ruta global (base) | 701 | 5,84 | 8,17 | 9,72 | 1,0 % |
+
+Margin 0,15 queda como defecto: es el que mas se acerca a la ruta global y
+el unico que no empeora el gate de 9 px (0,6 % frente al 1,0 % de la base).
+Los margenes mayores meten mas fondo negro en el letterbox y YuNet responde
+con cajas mas holgadas. El margen de velocidad/perdidos (2,5 px por px/frame
+y 12 px por frame perdido) sigue cubriendo el movimiento rapido.
+
+### Resultado del A/B completo
+
+Pasada completa de cada rama sobre la misma sesion (342 s de reproduccion,
+9741 frames), con medicion de CPU del proceso:
+
+| metrica | base (sin `--roi`) | `--roi` |
+| --- | --- | --- |
+| CPU (media) | 162 % | 164 % |
+| fps (media) | 29,31 | 29,25 |
+| frames con `roi=` medio | 0 % | 98,8 % |
+| rechazos noface (total) | 221 | 160 |
+| rechazos por err >9 px (total) | 538 | 479 |
+| rechazos por gate (total) | 37 | 12 |
+| det50 / det95 (ms) | 3,34 / 4,25 | 3,20 / 4,43 |
+| poses publicadas (rawlog) | 8945 | 9090 |
+
+Lectura: la ruta ROI se usa en el 98,8 % de los frames, mantiene fps y CPU
+(YuNet sigue llamandose una vez por frame a 416x312; el ahorro de CPU real
+llegara en fase 2 con salto de frecuencia) y **mejora la retencion**: menos
+noface (-28 %), menos rechazos por error (-11 %) y menos por gate (-68 %).
+
+Equivalencia de pose (poses alineadas por marca de tiempo, 8843 pares;
+ventana estable 120-240 s entre parentesis), |diff| en grados:
+
+| eje | mediana | p95 | max |
+| --- | --- | --- | --- |
+| pitch | 0,16 (0,17) | 0,55 (0,59) | 0,95 |
+| yaw | 2,51 (3,63) | 13,25 (15,62) | 40,90 (29,23) |
+| roll | 4,00 (4,00) | 14,00 (13,00) | 61,00 (45,00) |
+
+Pitch equivale; **yaw y roll difieren ~3-4 grados de mediana** incluso en
+ventana estable: el recorte en letterbox cambia la deteccion de YuNet (caja
+ligeramente distinta -> landmarks y PnP distintos) y el historial de
+aceptacion (hint) tampoco es identico. No es un error de mapeo (pitch y el
+centro de la caja coinciden), es la huella propia de otro input para YuNet.
+
+### Decision
+
+`--roi` queda **opt-in** (defecto apagado): la ruta global sigue siendo la
+referencia de precision. La fase 1 deja la base puesta (rastreador con tests,
+ruta de recorte con respaldo global, telemetria `roi=`, depuracion
+`--roi-debug`, knob `--roi-margin=`) y documenta lo que falta para activarla:
+fase 2 (salto de frecuencia de YuNet para el ahorro de CPU real), resolver la
+diferencia de yaw/roll frente a la ruta global y validar en vivo con sensor
+(esta medicion es por replay porque el Kinect v1 no estaba disponible).

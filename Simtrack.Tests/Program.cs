@@ -710,4 +710,56 @@ double Deg(double rad) => rad * 180.0 / Math.PI;
 }
 
 Console.WriteLine(failures == 0 ? "\nTodos los tests OK." : $"\n{failures} test(s) fallando.");
+// --- ROI tracker (fase 1 de docs/ADAPTIVE_TRACKING_KINECT_V1.md) ---
+{
+    var roi = new RoiTracker();
+    Check("roi: sin estado -> global", !roi.TryPredict(out _, out _, out _, out _));
+
+    roi.Update(300, 200, 100, 120);
+    bool ok = roi.TryPredict(out int x, out int y, out int w, out int h);
+    Check("roi: con cara -> predice", ok);
+    Check("roi: la caja cabe en el ROI", x <= 300 && y <= 200 && x + w >= 400 && y + h >= 320);
+    Check("roi: dentro del frame", x >= 0 && y >= 0 && x + w <= RoiTracker.FrameWidth && y + h <= RoiTracker.FrameHeight);
+    Check("roi: la ventana es 4:3 (sin deformar YuNet)", Math.Abs(w * 3.0 - h * 4.0) <= 4);
+    Check("roi: contador de actualizaciones", roi.Updates == 1);
+
+    // Velocidad: el ROI propuesto cubre la ultima caja y su centro se ha
+    // desplazado en el sentido del movimiento.
+    var roiV = new RoiTracker();
+    roiV.Update(300, 200, 100, 120);
+    for (int i = 1; i <= 5; i++) roiV.Update(300 + 10 * i, 200, 100, 120);
+    Check("roi: cubre la caja y predice el desplazamiento",
+        roiV.TryPredict(out int x2, out int y2, out int w2, out int h2)
+        && x2 <= 350 && x2 + w2 >= 450 && y2 <= 200 && y2 + h2 >= 320
+        && x2 + w2 / 2.0 > 360);
+
+    // Recorte al frame con la cara en la esquina.
+    var roiE = new RoiTracker();
+    roiE.Update(560, 400, 80, 80);
+    Check("roi: recortada al frame", roiE.TryPredict(out int xb, out int yb, out int wb, out int hb)
+        && xb >= 0 && yb >= 0 && xb + wb <= RoiTracker.FrameWidth && yb + hb <= RoiTracker.FrameHeight);
+
+    // Rancio: sin actualizaciones -> global.
+    var roiS = new RoiTracker();
+    roiS.Update(300, 200, 100, 120);
+    for (int i = 0; i <= roiS.MaxStaleFrames + 1; i++) roiS.TryPredict(out _, out _, out _, out _);
+    Check("roi: rancio -> global", !roiS.TryPredict(out _, out _, out _, out _));
+
+    // Perdidos: tras MaxMissed invalida el estado.
+    var roiM = new RoiTracker();
+    roiM.Update(300, 200, 100, 120);
+    for (int i = 0; i <= roiM.MaxMissed; i++) roiM.NotifyMiss();
+    Check("roi: tras perdidos -> global", !roiM.TryPredict(out _, out _, out _, out _));
+
+    // Deshabilitado.
+    var roiD = new RoiTracker { Enabled = false };
+    roiD.Update(300, 200, 100, 120);
+    Check("roi: deshabilitado -> global", !roiD.TryPredict(out _, out _, out _, out _));
+
+    // Caja invalida no crea estado.
+    var roiZ = new RoiTracker();
+    roiZ.Update(0, 0, 0, 0);
+    Check("roi: caja invalida no crea estado", !roiZ.TryPredict(out _, out _, out _, out _));
+}
+
 return failures == 0 ? 0 : 1;

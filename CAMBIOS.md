@@ -74,7 +74,15 @@ Pendiente (no se ha medido ni cambiado el tracking):
 - 5.2: hotkeys asignables a volante/stick y medir los presets (exportar/importar
   de perfiles ya esta hecho, PR #23).
 - 9: banco con verdad de referencia para pitch/roll PnP (ver PRUEBAS §16).
-- 10: ROI con seguimiento para YuNet (la preview ya no se compone sin cliente).
+- 10: ROI con seguimiento para YuNet — **fase 1 hecha** (`--roi`, opt-in):
+  ventana predictiva letterbox a la escala del frame (centro+velocidad EMA,
+  recorte al frame, respaldo global ante fallo/rancio/perdidos), coordenadas
+  siempre globales; tests unitarios, telemetria `roi=`, depuracion
+  `--roi-debug` y A/B por replay `.skrec` (PRUEBAS §29): retencion mejor
+  (noface -28 %, gate -68 %), CPU/fps iguales, pero yaw/roll difieren ~3-4°
+  de mediana frente a la ruta global, por lo que **sigue apagada por defecto**.
+  Pendiente: fase 2 (salto de frecuencia de YuNet), resolver esa diferencia y
+  validar en vivo con sensor (PR #40).
 - 11: gate de reproyeccion automatico en la salida (hoy gate err>9 en el host y
   `MinQuality` en la app) con medicion antes/despues.
 - Firma del instalador (SmartScreen) si se consigue certificado.
@@ -199,8 +207,8 @@ simracing con Kinect v1 -> FreeTrack/TrackIR). Son complementarios.
 
 ## Exploratorio (B) no abordado
 
-- ROI con seguimiento entre detecciones (el sensor RGB va a 30 fps; la app ya
-  extrapola con la prediccion).
+- ROI con seguimiento entre detecciones: **fase 1 implementada** (`--roi`,
+  punto 10 de la lista; PRUEBAS §29); la app ya extrapola con la prediccion.
 - Detector facial para infrarrojos y pose por profundidad (ICP/Procrustes).
 - Replay offline de recordings, banco de metricas con datos etiquetados,
   modelos ONNX de pose, graficos de ejes por perfil, plantillas de issues/PR.
