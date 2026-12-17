@@ -1,12 +1,16 @@
 # Propuesta: seguimiento adaptativo de cabeza para Kinect v1
 
-**Estado:** fase 1 implementada en el host detrás de `--roi` (opt-in;
-RoiTracker + deteccion por recorte letterbox con respaldo global, tests
-unitarios, telemetria `roi=`, A/B por replay `.skrec` en PRUEBAS §29). El A/B
-muestra mejor retencion y CPU/fps iguales, pero yaw/roll difieren ~3-4° de
-mediana frente a la ruta global, asi que sigue apagada por defecto.
-Pendiente: fase 2 (salto de frecuencia), resolver esa diferencia y validar en
-vivo con sensor.  
+**Estado:** fases 1 y 2 implementadas en el host detrás de `--roi` (opt-in):
+RoiTracker con predictores intercambiables (`--predictor=ema|alphabeta|kalman`),
+máquina de estados con reacquisitions progresivas, detección por recorte
+letterbox con respaldo global, telemetría `roi=`/`est=`, depuración
+`--roi-debug`, 151 comprobaciones unitarias y A/B por replay `.skrec`
+(PRUEBAS §29-§30). Kalman es el predictor por defecto de la ruta ROI (mejor
+error de predicción y retención en dos pasadas de replay).
+El A/B muestra mejor retención y CPU/fps iguales, pero yaw/roll difieren ~3-4°
+de mediana frente a la ruta global, así que sigue apagada por defecto.
+Pendiente: resolver esa diferencia, validación en vivo con sensor y la palanca
+de CPU real (la ruta de captura, no YuNet — PRUEBAS §30).  
 **Fecha:** 2026-12-17  
 **Ámbito:** `Simtrack.Kinect` / host libfreenect.  
 **Objetivo:** mejorar a la vez la precisión en la zona habitual de uso y la libertad de movimiento dentro de todo el campo de visión físico del Kinect v1.

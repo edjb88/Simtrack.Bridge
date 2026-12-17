@@ -14,12 +14,15 @@ using Simtrack.Kinect;
 // y salen con código != 0 si algo falla (lo usa la CI).
 
 int failures = 0;
+int passes = 0;
 
 void Check(string name, bool condition, string detail = "")
 {
     Console.WriteLine($"{(condition ? "OK  " : "FALLO")} {name}{(detail.Length > 0 ? "  (" + detail + ")" : "")}");
     if (!condition)
         failures++;
+    else
+        passes++;
 }
 
 void Near(string name, double actual, double expected, double tolerance = 0.001)
@@ -709,7 +712,6 @@ double Deg(double rad) => rad * 180.0 / Math.PI;
     try { Directory.Delete(dir, true); } catch { }
 }
 
-Console.WriteLine(failures == 0 ? "\nTodos los tests OK." : $"\n{failures} test(s) fallando.");
 // --- ROI tracker (fase 1 de docs/ADAPTIVE_TRACKING_KINECT_V1.md) ---
 {
     var roi = new RoiTracker();
@@ -761,5 +763,112 @@ Console.WriteLine(failures == 0 ? "\nTodos los tests OK." : $"\n{failures} test(
     roiZ.Update(0, 0, 0, 0);
     Check("roi: caja invalida no crea estado", !roiZ.TryPredict(out _, out _, out _, out _));
 }
+
+// --- ROI tracker fase 2: estados, predictores y reacquisition ---
+{
+    // Maquina de estados.
+    var st = new RoiTracker();
+    Check("roi2: estado inicial Searching", st.State == RoiState.Searching);
+    st.Update(300, 200, 100, 120);
+    Check("roi2: una deteccion -> Acquiring", st.State == RoiState.Acquiring && st.CleanHits == 1);
+    st.Update(301, 200, 100, 120);
+    st.Update(302, 200, 100, 120);
+    Check("roi2: tres detecciones limpias -> Tracking", st.State == RoiState.Tracking);
+    st.NotifyMiss();
+    Check("roi2: una perdida -> Uncertain", st.State == RoiState.Uncertain);
+    for (int i = 0; i < st.MaxMissed; i++) st.NotifyMiss();
+    Check("roi2: perdidas suficientes -> Lost", st.State == RoiState.Lost);
+    Check("roi2: Lost -> busqueda global", !st.TryPredict(out _, out _, out _, out _));
+
+    // Reacquisition progresiva: el estado no salta a la deteccion aislada.
+    var rc = new RoiTracker();
+    rc.Update(300, 200, 100, 120);
+    for (int i = 0; i <= rc.MaxMissed; i++) rc.NotifyMiss();
+    rc.Update(400, 300, 100, 120);
+    Check("roi2: deteccion tras Lost -> Acquiring", rc.State == RoiState.Acquiring);
+    int rx3, ry3, rw3, rh3;
+    Check("roi2: TryPredict tras reacquisition", rc.TryPredict(out rx3, out ry3, out rw3, out rh3));
+    double ccx = rx3 + rw3 / 2.0;
+    double ccy = ry3 + rh3 / 2.0;
+    // Centro viejo (350,260), deteccion nueva (450,360): con RecenterGain 0,5
+    // el estado debe quedar a mitad de camino (~400,310), no en la deteccion.
+    Check("roi2: recentrado progresivo (no salta)", Math.Abs(ccx - 400) < 25 && Math.Abs(ccy - 310) < 25);
+    rc.Update(400, 300, 100, 120);
+    rc.Update(400, 300, 100, 120);
+    Check("roi2: detecciones repetidas -> Tracking", rc.State == RoiState.Tracking);
+
+    // Alpha-beta vs EMA. En rampa limpia ambos son insesgados (la velocidad
+    // de la EMA compensa su retardo de posicion); la diferencia aparece con
+    // ruido de medicion: la EMA lo mete en la velocidad y ensancha la cola
+    // del error de prediccion (simulado y medido en PRUEBAS 30).
+    var ema = new RoiTracker { Predictor = RoiPredictor.Ema };
+    var ab = new RoiTracker { Predictor = RoiPredictor.AlphaBeta };
+    double trueCx = 200 + 4 * 25 + 50;
+    for (int i = 0; i < 25; i++)
+    {
+        double bx = 200 + 4 * i;
+        ema.Update(bx, 200, 100, 120);
+        ab.Update(bx, 200, 100, 120);
+    }
+    ema.TryPredict(out int ex, out _, out int ew, out _);
+    ab.TryPredict(out int ax, out _, out int aw, out _);
+    Check("roi2: ambos insesgados en rampa limpia",
+        Math.Abs(ax + aw / 2.0 - trueCx) < 2.0 && Math.Abs(ex + ew / 2.0 - trueCx) < 2.0);
+
+    // Rampa con ruido determinista: alpha-beta debe mejorar la cola (p95) del
+    // error de prediccion frente a la EMA. Rastreadores frescos (el estado de
+    // la rampa anterior contaminaria el transitorio).
+    var ema2 = new RoiTracker { Predictor = RoiPredictor.Ema };
+    var ab2 = new RoiTracker { Predictor = RoiPredictor.AlphaBeta };
+    double[] eE = new double[59];
+    double[] eA = new double[59];
+    for (int i = 0; i < 60; i++)
+    {
+        double jitter = (((i * 7919) % 5) - 2) * 0.5;
+        double bx = 200 + 4 * i + jitter;
+        ema2.Update(bx, 200, 100, 120);
+        ab2.Update(bx, 200, 100, 120);
+
+        if (i < 59)
+        {
+            double njit = ((((i + 1) * 7919) % 5) - 2) * 0.5;
+            double nextCx = 200 + 4 * (i + 1) + njit + 50;
+            ema2.TryPredict(out int ex2, out _, out int ew2, out _);
+            ab2.TryPredict(out int ax2, out _, out int aw2, out _);
+            eE[i] = Math.Abs(ex2 + ew2 / 2.0 - nextCx);
+            eA[i] = Math.Abs(ax2 + aw2 / 2.0 - nextCx);
+        }
+    }
+    Array.Sort(eE);
+    Array.Sort(eA);
+    double emaP95 = eE[(int)(0.95 * 59)];
+    double abP95 = eA[(int)(0.95 * 59)];
+    Check("roi2: alpha-beta mejora la cola del error con ruido", abP95 < emaP95);
+
+    // Kalman constante-velocidad: finito y siguiendo el movimiento.
+    var kal = new RoiTracker { Predictor = RoiPredictor.KalmanCv };
+    for (int i = 0; i < 30; i++) kal.Update(200 + 3 * i, 200, 100, 120);
+    int kx2, ky2, kw2, kh2;
+    bool kok = kal.TryPredict(out kx2, out ky2, out kw2, out kh2);
+    Check("roi2: kalman predice", kok);
+    Check("roi2: kalman sigue velocidad constante (<2px)",
+        Math.Abs(kx2 + kw2 / 2.0 - (200 + 3 * 30 + 50)) < 2.0);
+
+    // El margen crece con el cambio de escala (|vw|): la cara que se acerca
+    // o aleja necesita mas ventana.
+    var smA = new RoiTracker();
+    for (int i = 0; i < 10; i++) smA.Update(300, 200, 120, 120);
+    var smC = new RoiTracker();
+    for (int i = 0; i < 8; i++) smC.Update(300, 200, 120, 120);
+    smC.Update(300, 200, 126, 120);
+    smC.Update(300, 200, 132, 120);
+    smA.TryPredict(out _, out _, out int wa, out _);
+    smC.TryPredict(out _, out _, out int wc, out _);
+    Check("roi2: margen crece con el cambio de escala", wc > wa);
+}
+
+Console.WriteLine(failures == 0
+    ? $"\nTodos los tests OK ({passes} comprobaciones)."
+    : $"\n{failures} test(s) fallando de {passes + failures}.");
 
 return failures == 0 ? 0 : 1;

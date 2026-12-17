@@ -130,6 +130,10 @@ namespace Simtrack.Kinect
         private static bool _useWeightedPnp;
         private static bool _roiEnabled;
         private static double _roiMargin = 0.15;
+        // Kalman por defecto en la ruta ROI: en dos pasadas de replay (35 s y
+        // 60 s, PRUEBAS 30) fue el mejor predictor (error de prediccion y
+        // retencion) frente a EMA y alpha-beta.
+        private static RoiPredictor _predictorMode = RoiPredictor.KalmanCv;
         private static bool _computeAltPnp;
         private static bool _quatRotFilter = true;
         private static bool _autoFocal;
@@ -346,6 +350,16 @@ namespace Simtrack.Kinect
                                 System.Globalization.NumberStyles.Float,
                                 System.Globalization.CultureInfo.InvariantCulture, out m) && m >= 0)
                             _roiMargin = m;
+                    }
+
+                    // Fase 2 de la propuesta: predictor de la caja intercambiable
+                    // (ema = fase 1, alphabeta, kalman). Solo tiene efecto con --roi.
+                    if (arg.StartsWith("--predictor="))
+                    {
+                        string pv = arg.Substring("--predictor=".Length).ToLowerInvariant();
+                        if (pv == "ema") _predictorMode = RoiPredictor.Ema;
+                        else if (pv == "alphabeta" || pv == "ab") _predictorMode = RoiPredictor.AlphaBeta;
+                        else if (pv == "kalman" || pv == "kalmancv") _predictorMode = RoiPredictor.KalmanCv;
                     }
 
                     if (arg.StartsWith("--roi-debug="))
@@ -1102,8 +1116,8 @@ namespace Simtrack.Kinect
 
             if (_roiEnabled)
             {
-                pose.Roi = new RoiTracker { BaseMarginFraction = _roiMargin };
-                Console.WriteLine("ROI: activa (--roi); YuNet sobre ventana predictiva con respaldo global.");
+                pose.Roi = new RoiTracker { BaseMarginFraction = _roiMargin, Predictor = _predictorMode };
+                Console.WriteLine("ROI: activa (--roi); YuNet sobre ventana predictiva con respaldo global; predictor=" + _predictorMode + ".");
             }
             Console.WriteLine("Focal: " + _focalPx.ToString("F1", System.Globalization.CultureInfo.InvariantCulture) + " px"
                 + (_autoFocal
@@ -1947,7 +1961,7 @@ namespace Simtrack.Kinect
                     _lastProfText = prof;
 
                     string telemetry = string.Format(System.Globalization.CultureInfo.InvariantCulture,
-                        "fps={0};poses={1};acc={2};noface={3};err={4};gate={5};range={6};spike={7};det50={8:F2};det95={9:F2};lbf50={10:F2};lbf95={11:F2};pnp50={12:F2};pnp95={13:F3};filt50={14:F3};filt95={15:F3};age50={16:F2};age95={17:F2};mode={18};dist={19:F0};focal={20:F0};focalerr={21:F1};roi={22:F0}",
+                        "fps={0};poses={1};acc={2};noface={3};err={4};gate={5};range={6};spike={7};det50={8:F2};det95={9:F2};lbf50={10:F2};lbf95={11:F2};pnp50={12:F2};pnp95={13:F3};filt50={14:F3};filt95={15:F3};age50={16:F2};age95={17:F2};mode={18};dist={19:F0};focal={20:F0};focalerr={21:F1};roi={22:F0};est={23}",
                         frames, poses, poses, rejNoFace, rejErr, rejGate, rejRange, rejSpike,
                         Percentile(_statDetectMs, 0.5), Percentile(_statDetectMs, 0.95),
                         Percentile(_statLbfMs, 0.5), Percentile(_statLbfMs, 0.95),
@@ -1957,7 +1971,8 @@ namespace Simtrack.Kinect
                         isIr ? "IR" : "RGB", _lastDistanceCm, _focalPx, _focalSpreadPx,
                         pose.Roi != null && (pose.Roi.RoiFrames + pose.Roi.GlobalFrames) > 0
                             ? 100.0 * pose.Roi.RoiFrames / (pose.Roi.RoiFrames + pose.Roi.GlobalFrames)
-                            : 0.0);
+                            : 0.0,
+                        pose.Roi == null ? "-" : RoiStateChar(pose.Roi.State));
 
                     Console.WriteLine(string.Format("freenect frames={0} poses={1} modo={2} err={3:F1} prof={4} | {5}",
                         frames, poses, isIr ? "IR" : "RGB", lastErr, prof, telemetry));
@@ -2082,6 +2097,19 @@ namespace Simtrack.Kinect
                 return "alta";
 
             return mad < 90 ? "media" : "baja";
+        }
+
+        /// <summary>Estado del rastreador ROI como caracter para la telemetria.</summary>
+        private static string RoiStateChar(RoiState s)
+        {
+            switch (s)
+            {
+                case RoiState.Tracking: return "T";
+                case RoiState.Acquiring: return "A";
+                case RoiState.Uncertain: return "U";
+                case RoiState.Lost: return "L";
+                default: return "S";
+            }
         }
         /// <summary>
         /// Pasa la pose de la camara a la referencia de la pantalla cuando el

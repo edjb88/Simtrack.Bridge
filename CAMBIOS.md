@@ -74,15 +74,17 @@ Pendiente (no se ha medido ni cambiado el tracking):
 - 5.2: hotkeys asignables a volante/stick y medir los presets (exportar/importar
   de perfiles ya esta hecho, PR #23).
 - 9: banco con verdad de referencia para pitch/roll PnP (ver PRUEBAS §16).
-- 10: ROI con seguimiento para YuNet — **fase 1 hecha** (`--roi`, opt-in):
-  ventana predictiva letterbox a la escala del frame (centro+velocidad EMA,
-  recorte al frame, respaldo global ante fallo/rancio/perdidos), coordenadas
-  siempre globales; tests unitarios, telemetria `roi=`, depuracion
-  `--roi-debug` y A/B por replay `.skrec` (PRUEBAS §29): retencion mejor
-  (noface -28 %, gate -68 %), CPU/fps iguales, pero yaw/roll difieren ~3-4°
-  de mediana frente a la ruta global, por lo que **sigue apagada por defecto**.
-  Pendiente: fase 2 (salto de frecuencia de YuNet), resolver esa diferencia y
-  validar en vivo con sensor (PR #40).
+- 10: ROI con seguimiento para YuNet — **fases 1 y 2 hechas** (`--roi`, opt-in):
+  ventana predictiva letterbox a la escala del frame (recorte al frame, respaldo
+  global ante fallo/rancio/perdidos), coordenadas siempre globales; fase 2:
+  predictores intercambiables (`--predictor=ema|alphabeta|kalman`, kalman por
+  defecto en la ruta ROI), maquina de
+  estados Searching/Acquiring/Tracking/Uncertain/Lost con reacquisition
+  progresiva, margen adaptativo a velocidad/perdidas/escala y telemetria `est=`.
+  Tests unitarios 151/151; A/B por replay `.skrec` (PRUEBAS §29-§30). La ruta
+  sigue apagada por defecto: yaw/roll difieren ~3-4° de mediana frente a la
+  ruta global. Pendiente: resolver esa diferencia, validación en vivo con
+  sensor y palanca de CPU en la ruta de captura (PRUEBAS §30) (PR #40-#41).
 - 11: gate de reproyeccion automatico en la salida (hoy gate err>9 en el host y
   `MinQuality` en la app) con medicion antes/despues.
 - Firma del instalador (SmartScreen) si se consigue certificado.
