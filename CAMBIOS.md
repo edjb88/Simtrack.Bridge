@@ -71,7 +71,8 @@ Pendiente (no se ha medido ni cambiado el tracking):
   por defecto, `--eye-cm=`).
 - 4.5: Quick Views guardadas con hotkey, recentrar mantener-soltar con overlay,
   verificacion contra OpenTrack real.
-- 5.2: exportar/importar presets como fichero y hotkeys asignables.
+- 5.2: hotkeys asignables a volante/stick y medir los presets (exportar/importar
+  de perfiles ya esta hecho, PR #23).
 - 9: banco con verdad de referencia para pitch/roll PnP (ver PRUEBAS §16).
 - 10: ROI con seguimiento para YuNet (la preview ya no se compone sin cliente).
 - 11: gate de reproyeccion automatico en la salida (hoy gate err>9 en el host y
@@ -177,6 +178,24 @@ está en el historial de lectura rápida:
 | 36 | FreeTrack raw/camara | **Parcial**: la pose raw se escribe; CamWidth/Height sin cambiar. |
 | 47 | LICENSE | **Hecho**. |
 | 49 | Rendimiento | **Mejorado**: no se reprocesa el mismo frame; resto P2. |
+
+## Integración con Amethyst/K2VR (2026-12-17)
+
+Amethyst (K2VR, antes KinectToVR) es una plataforma modular de tracking de
+cuerpo completo para VR (Kinect v2/360, PSMoveService, owoTrack) con plugins
+C# y salida SteamVR/OSC; Simtrack.Bridge cubre otro hueco (cabeza 6DOF para
+simracing con Kinect v1 -> FreeTrack/TrackIR). Son complementarios.
+
+- Nuevo `amethyst/plugin_SimtrackBridge`: servicio (`IServiceEndpoint`) de
+  Amethyst que reenvia la cabeza que calcula Amethyst al tracker externo de
+  Simtrack.Bridge por UDP 4247 en formato OpenTrack (6 doubles LE, m y rad;
+  Z negada por la convencion OpenVR). Compila contra
+  `Amethyst.Plugins.Contract` 1.3.0 (net8.0 x64); job `amethyst-plugin` en
+  build.yml sube el DLL como artefacto.
+- README con instrucciones de instalacion y formato; seccion "Amethyst / K2VR"
+  en el README principal; PRUEBAS §28.
+- Pendiente de prueba en vivo: requiere Amethyst + Kinect v2/360 u owoTrack
+  (en el PC de desarrollo solo hay Kinect v1, que Amethyst no usa).
 
 ## Exploratorio (B) no abordado
 
