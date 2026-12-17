@@ -259,3 +259,40 @@ devolver la cámara al driver MS; la recuperación es re-enlazar con Zadig
 (libusbK). Las pruebas físicas que siguen pendientes (interrupción/reanudación
 del USB, tormenta RGB↔IR, 30-60 min) quedan registradas en §9-§10 y en
 PRUEBAS §32.
+
+## 14. Interrupción y reanudación del USB: hueco confirmado y cerrado (PR #47)
+
+Prueba física (usuario desenchufa y reconecta el cable, ~5 s):
+
+- **Antes (hueco confirmado)**: el host sobrevivía a la desconexión (avisos
+  «Captura estancada» a 5/15/25 s) pero tras reconectar **no llegaban frames
+  nunca**: libfreenect no resucita un dispositivo retirado y no había reapertura.
+  Con la primera reapertura intentada, el proceso además **moría en nativo**
+  (0xC0000005): el hilo de eventos llamaba a `freenect_process_events` con el
+  ctx ya liberado (carrera con `Reopen`).
+- **Después (cerrado)**: `FreenectHost.Reopen()` (close + shutdown + init +
+  open + configuración), pausa de eventos durante la reapertura y un único
+  hilo de eventos. El host reintenta cada 5 s mientras esté estancado.
+  Medido: tras reconectar, el intento 3 (~13 s) ve `dispositivos=1`, reabre y
+  las poses reanudan (28-31/s, `prof=ok`, `dval=0.74`) sin reiniciar el proceso.
+
+## 15. Tormenta RGB↔IR: conmutación bidireccional verificada (PR #47)
+
+Prueba física (tapar la lente RGB ~5-10 s y destapar):
+
+- Entrada a IR: con la lente tapada el brillo medio cae a `br=2-4` (< 18) y a
+  los 1,5 s conmuta («Fusion: poca luz»); el tracking sigue en IR
+  (poses 30-31/s, `prof=ok`).
+- Vuelta a RGB: con la lente destapada el host volvió a RGB en vivo
+  («Fusion: hay luz de nuevo»). Pero el umbral `ir > 70` es dependiente del
+  ambiente: se midieron `ibr=24-25` (habitación LED, luces encendidas y
+  apagadas: el IR ambiente no reacciona a la luz visible) y `ibr=104` en otra
+  ejecución. En una habitación LED sin iluminación IR el umbral no llega y el
+  host se quedaría en IR.
+- **Sonda RGB** como red de seguridad: en modo IR, cada 20 s se conmuta a RGB
+  un instante, se lee un frame estabilizado (250 ms tras el primer frame: el
+  primero viene a negro por exposición, medido `br=1` en habitación iluminada)
+  y se vuelve a IR; dos sondas consecutivas con `br > 18` devuelven a RGB.
+  Telemetría `br=`/`ibr=` para poder auditar estos valores sin repetir pruebas.
+
+Pendiente de verdad: capturas de 30-60 min y timestamps nativos (§9-§10).

@@ -117,6 +117,12 @@ Pendiente (no se ha medido ni cambiado el tracking):
   la Z cae al respaldo existente; telemetría `dval=` (0.94 en sesión limpia,
   puerta inactiva donde la captura es buena); 5 tests nuevos (suite 171/171)
   (PR #46).
+- **Recuperación USB y tormenta RGB↔IR**: `FreenectHost.Reopen()` con pausa de
+  eventos y hilo único de eventos (antes: estancamiento perpetuo y caída nativa
+  0xC0000005); reapertura automática cada 5 s mientras hay estancamiento
+  (verificada en vivo: poses reanudan tras reconectar); sonda RGB periódica en
+  modo IR para la vuelta cuando el IR ambiente no senala la luz visible
+  (ibr 24-25 medido en LED); telemetría `br=`/`ibr=` (PR #47).
 - 11: gate de reproyeccion automatico en la salida (hoy gate err>9 en el host y
   `MinQuality` en la app) con medicion antes/despues.
 - Firma del instalador (SmartScreen) si se consigue certificado.

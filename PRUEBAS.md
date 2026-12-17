@@ -1741,3 +1741,32 @@ valor o tamaño de cara), que queda intacto. La telemetría publica `dval=`.
 Uso de la profundidad para escala/ROI «solo si mejora lo medido» (requiere A/B
 en sensor físico), consistencia de profundidad en la asociación (T3) y prueba
 física multi-cara.
+
+## 36. Bloque de verificación física: USB y tormenta RGB↔IR (2026-12-17)
+
+Pruebas con el sensor en vivo y el usuario manipulado el hardware (desenchufar,
+tapar la lente, apagar luces). Dos hallazgos con código nuevo (PR #47):
+
+### Interrupción/reanudación USB
+
+- Antes: tras reconectar el cable no llegaban frames nunca (sin reapertura);
+  con una reapertura intentada, el proceso moría en nativo (0xC0000005) por
+  carrera entre `Reopen` y el hilo de eventos.
+- Después (`FreenectHost.Reopen` + pausa de eventos + hilo único): reintento
+  cada 5 s; medido en vivo: intento 3 (~13 s) reabre y las poses reanudan
+  (28-31/s, `prof=ok`, `dval=0.74`) sin reiniciar.
+
+### Tormenta RGB↔IR
+
+- Tapado: `br=2-4` < 18 → conmuta a IR en 1,5 s; tracking sigue en IR.
+- Destapado: vuelta a RGB verificada en vivo. Umbral `ir>70` medido como
+  dependiente del ambiente: `ibr=24-25` en habitación LED (luces encendidas y
+  apagadas: el IR ambiente no reacciona a la luz visible) y `ibr=104` en otra
+  ejecución → sonda RGB cada 20 s (frame estabilizado 250 ms: el primero viene
+  a negro, medido `br=1`) con dos lecturas > 18 como vuelta a RGB.
+- Telemetría nueva `br=`/`ibr=` para auditar sin repetir pruebas físicas.
+
+Suite: 171/171 (sin tests unitarios nuevos: el comportamiento es nativo; la
+evidencia es la medición en vivo de arriba). Pendientes que siguen: capturas
+30-60 min, timestamps nativos, A/B de profundidad para escala/ROI, prueba
+multi-cara.
