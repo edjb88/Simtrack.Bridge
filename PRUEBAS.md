@@ -1685,3 +1685,34 @@ tracking en `docs/AUDITORIA_TRACKING.md`.
 Puerta de distancia consciente de escala (T2), predicción de velocidad para el
 hint de la ruta global (T1), consistencia de profundidad en la asociación (T3)
 y prueba física multi-cara (requiere sensor y segunda persona).
+
+## 34. FASE 2: hint con velocidad y puerta consciente de escala (T1+T2, 2026-12-17)
+
+Cierre de dos huecos de la auditoría de tracking (`docs/AUDITORIA_TRACKING.md`):
+
+- **T1 — `SpatialHint`**: el hint global ya no es el último centro plano; una
+  EMA de la velocidad del centro (recortada a ±60 px por eje y frame) predice el
+  centro del siguiente frame y se reinicia en pérdida de detección. Antes, en
+  movimiento rápido el detector buscaba donde la cara estuvo, no donde está.
+- **T2 — puerta consciente de escala**: la puerta de distancia de la asociación
+  pasa de 260 px absolutos a `clamp(2.6 × tamaño de referencia, 260, 520)` px.
+  Con caras cercanas (grandes) la puerta se relaja (antes cortaba la cara
+  correcta en movimiento rápido); con caras lejanas se mantiene el suelo de
+  260 px y mandan tamaño y confianza.
+
+### Mediciones
+
+- **Tests unitarios** (8 nuevos): puerta escalada deja pasar a la cara correcta
+  en cara cercana (con 260 px absolutos quedaba fuera de puerta); cara pequeña
+  conserva el suelo de 260 px; `SpatialHint`: primer centro en el centro,
+  convergencia de la EMA al movimiento real, recorte por eje con saltos de
+  300 px, reinicio tras pérdida. Suite: **166/166**.
+- **Regresión por replay** (sesión de referencia, ventana de 75 s) con el
+  binario de PR #45: mismo perfil que PR #44 — frames/poses 27-28, `err`
+  3.9-4.4, `prof=ok`, `dist=72`, `roi=0`, `est=-`, `age50/95` 6/7.
+
+### Pendientes registrados
+
+Consistencia de profundidad en la asociación (T3), prueba física multi-cara y
+validación física del `SpatialHint` en movimiento rápido real (el replay de
+referencia es lento; el recorte a ±60 px/eje es conservador por diseño).

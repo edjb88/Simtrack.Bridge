@@ -107,6 +107,11 @@ Pendiente (no se ha medido ni cambiado el tracking):
   caja mayor; auditoría completa de la ruta de tracking en
   `docs/AUDITORIA_TRACKING.md`; 6 tests nuevos (suite 158/158) y regresión por
   replay sin cambios en sesión de una cara (PR #44).
+- **FASE 2 (T1+T2)**: el hint global pasa a `SpatialHint` (EMA de velocidad del
+  centro recortada a ±60 px/eje que predice el siguiente frame y se reinicia en
+  pérdida) y la puerta de distancia de la asociación es consciente de escala
+  (`clamp(2.6 × tamaño de referencia, 260, 520)` px); 8 tests nuevos
+  (suite 166/166) y regresión por replay sin cambios (PR #45).
 - 11: gate de reproyeccion automatico en la salida (hoy gate err>9 en el host y
   `MinQuality` en la app) con medicion antes/despues.
 - Firma del instalador (SmartScreen) si se consigue certificado.

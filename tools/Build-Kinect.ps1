@@ -26,6 +26,7 @@ $markerSource = Join-Path $root 'Simtrack.Kinect\IrMarkerDetector.cs'
 $axisSource = Join-Path $root 'Simtrack.Kinect\AxisConfidence.cs'
 $roiSource = Join-Path $root 'Simtrack.Kinect\RoiTracker.cs'
 $assocSource = Join-Path $root 'Simtrack.Kinect\FaceAssociation.cs'
+$hintSource = Join-Path $root 'Simtrack.Kinect\SpatialHint.cs'
 $deps = Join-Path $root 'Simtrack.Kinect\deps'
 
 $openCvDll = Join-Path $deps 'lib\OpenCvSharp.dll'
@@ -70,7 +71,8 @@ Write-Host 'Compilando KinectHost (libfreenect + YuNet/LBF)' -ForegroundColor Cy
     $markerSource `
     $axisSource `
     $roiSource `
-    $assocSource
+    $assocSource `
+    $hintSource
 
 if ($LASTEXITCODE -ne 0) {
     throw 'La compilacion ha fallado.'

@@ -15,6 +15,7 @@
     <Compile Include="..\Simtrack.Kinect\SessionRecording.cs" Link="SessionRecording.cs" />
     <Compile Include="..\Simtrack.Kinect\RoiTracker.cs" Link="RoiTracker.cs" />
     <Compile Include="..\Simtrack.Kinect\FaceAssociation.cs" Link="FaceAssociation.cs" />
+    <Compile Include="..\Simtrack.Kinect\SpatialHint.cs" Link="SpatialHint.cs" />
   </ItemGroup>
 
   <ItemGroup>

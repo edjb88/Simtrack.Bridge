@@ -1276,6 +1276,10 @@ namespace Simtrack.Kinect
             double lastYaw = 0, lastPitch = 0, lastRoll = 0;
             double lastX = 0, lastY = 0, lastZ = 150;
             double lastFaceCx = 0, lastFaceCy = 0;
+            // Hint espacial con prediccion de velocidad (FASE 2, T1): el hint
+            // que ve el detector lidera el ultimo centro aceptado en el
+            // movimiento, en vez de quedarse con el centro viejo.
+            SpatialHint _spatialHint = new SpatialHint();
             double lastErr = 0;
 
             Console.WriteLine("Freenect abierto (RGB/IR" +
@@ -1666,6 +1670,9 @@ namespace Simtrack.Kinect
                         rejErr++;
                     else
                         rejNoFace++;
+
+                    // En perdida, la velocidad del hint no vale nada: fuera.
+                    _spatialHint.NotifyLoss();
                 }
 
                 // Reacquisition gate: tras una perdida de deteccion (>300 ms) no
@@ -1942,8 +1949,9 @@ namespace Simtrack.Kinect
                     lastZ = zcm;
                     lastFaceCx = pose.LastCenterX;
                     lastFaceCy = pose.LastCenterY;
-                    pose.HintX = lastFaceCx;
-                    pose.HintY = lastFaceCy;
+                    _spatialHint.Update(lastFaceCx, lastFaceCy);
+                    pose.HintX = _spatialHint.HintX;
+                    pose.HintY = _spatialHint.HintY;
 
                     _previewInfo = string.Format("modo {0}  prof {1} mm  calidad {2}  mad {3:F0}",
                         isIr ? "IR" : "RGB", depthMm, quality, mad);
@@ -2268,7 +2276,6 @@ namespace Simtrack.Kinect
         }
     }
 }
-
 
 
 

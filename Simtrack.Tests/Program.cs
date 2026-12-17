@@ -958,6 +958,51 @@ double Deg(double rad) => rad * 180.0 / Math.PI;
     float[] far = new float[] { 600, 60, 200, 240, 620, 320, 120, 140 };
     Check("assoc: todas fuera de la puerta -> mayor",
         FaceAssociation.Select(2, far, new double[] { 0.9, 0.8 }, 100, 100, 100, 120) == 0);
+
+    // Puerta consciente de escala (T2): con cara grande (cercana) los 260 px
+    // absolutos quedaban cortos y la cara correcta a 459 px quedaba fuera de
+    // puerta; con la puerta escalada (520 px) se elige la correcta.
+    float[] close = new float[]
+    {
+        350, 180, 60, 72,     // r0: cercana, pequena y de baja confianza
+        650, 170, 200, 240,   // r1: correcta, lejos pero dentro de la puerta
+    };
+    Check("assoc: puerta escalada deja pasar a la cara correcta en cara cercana",
+        FaceAssociation.Select(2, close, new double[] { 0.7, 0.9 }, 300, 200, 200, 240) == 1);
+
+    // Cara pequena (lejana): la puerta se queda en el suelo de 260 px y gana
+    // la mas cercana, como antes (el suelo evita endurecer en demasia).
+    float[] small = new float[]
+    {
+        410, 220, 40, 48,     // r0: correcta a 137 px
+        450, 160, 120, 144,   // r1: ajena y mayor a 212 px
+    };
+    Check("assoc: cara pequena conserva la puerta de 260 px",
+        FaceAssociation.Select(2, small, new double[] { 0.9, 0.6 }, 300, 200, 40, 48) == 0);
+}
+
+// --- Hint espacial con prediccion de velocidad (FASE 2, T1) ---
+{
+    var hint = new SpatialHint();
+    hint.Update(100, 100);
+    Check("hint: primer centro -> hint en el centro", hint.HintX == 100);
+
+    hint.Update(110, 100);
+    Check("hint: movimiento de 10 px -> EMA 5 px y lidera", hint.HintX == 115);
+
+    hint.Update(120, 100);
+    Check("hint: la velocidad converge a la real", hint.HintX == 127.5);
+
+    hint.Update(130, 100);
+    Check("hint: la EMA sigue liderando el movimiento", hint.HintX == 138.75);
+
+    hint.NotifyLoss();
+    hint.Update(300, 300);
+    Check("hint: tras perdida la velocidad se reinicia", hint.HintX == 300);
+
+    hint.Update(400, 300);   // salto de 100 px: EMA 50, sin recorte
+    hint.Update(700, 300);   // salto de 300 px: la EMA se recorta a 60
+    Check("hint: velocidad recortada por eje", hint.HintX == 760);
 }
 
 Console.WriteLine(failures == 0
