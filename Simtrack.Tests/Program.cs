@@ -918,6 +918,48 @@ double Deg(double rad) => rad * 180.0 / Math.PI;
     Check("roi2: margen crece con el cambio de escala", wc > wa);
 }
 
+// --- Asociacion de candidatas de YuNet (fase 2, punto 2.2 del plan maestro) ---
+{
+    // r0: cerca del hint pero pequena y con confianza baja; r1: distancia y
+    // tamano correctos con confianza alta; r2: lejos pero enorme (fuera de la
+    // puerta de 260 px).
+    float[] boxes = new float[]
+    {
+        290, 190, 40, 48,
+        320, 180, 100, 120,
+        520, 100, 200, 240,
+    };
+    double[] scores = new double[] { 0.4, 0.9, 0.95 };
+
+    Check("assoc: sin hint -> caja mayor",
+        FaceAssociation.Select(3, boxes, scores, double.NaN, double.NaN, 0, 0) == 2);
+
+    Check("assoc: candidata unica -> esa",
+        FaceAssociation.Select(1, new float[] { 100, 100, 80, 96 },
+            new double[] { 0.5 }, 300, 200, 0, 0) == 0);
+
+    // Con hint (300,200) y cara anterior 100x120: el codigo viejo elegia r0
+    // (la mas cercana); el puntuador debe elegir r1 (tamano + confianza).
+    Check("assoc: tamano y confianza ganan a la cercana pequena",
+        FaceAssociation.Select(3, boxes, scores, 300, 200, 100, 120) == 1);
+
+    // Misma distancia y tamano, distinto confianza: gana la de mas confianza.
+    float[] tie = new float[] { 300, 180, 100, 120, 300, 180, 100, 120 };
+    Check("assoc: empate de distancia y tamano -> mayor confianza",
+        FaceAssociation.Select(2, tie, new double[] { 0.5, 0.9 }, 300, 240, 100, 120) == 1);
+
+    // Puerta dura de tamano: la candidata mas cercana pero 4x el area de
+    // referencia queda penada y pierde frente a la correcta.
+    float[] big = new float[] { 320, 200, 200, 240, 450, 240, 100, 120 };
+    Check("assoc: puerta de tamano penaliza la escala erronea",
+        FaceAssociation.Select(2, big, new double[] { 0.9, 0.9 }, 400, 300, 100, 120) == 1);
+
+    // Todas fuera de la puerta de distancia -> respaldo historico (la mayor).
+    float[] far = new float[] { 600, 60, 200, 240, 620, 320, 120, 140 };
+    Check("assoc: todas fuera de la puerta -> mayor",
+        FaceAssociation.Select(2, far, new double[] { 0.9, 0.8 }, 100, 100, 100, 120) == 0);
+}
+
 Console.WriteLine(failures == 0
     ? $"\nTodos los tests OK ({passes} comprobaciones)."
     : $"\n{failures} test(s) fallando de {passes + failures}.");
