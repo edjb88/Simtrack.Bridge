@@ -1276,6 +1276,9 @@ namespace Simtrack.Kinect
             double lastYaw = 0, lastPitch = 0, lastRoll = 0;
             double lastX = 0, lastY = 0, lastZ = 150;
             double lastFaceCx = 0, lastFaceCy = 0;
+            // Razon de validez de la region de profundidad del ultimo frame
+            // aceptado (FASE 3); se reporta en la telemetria como dval=.
+            double lastDepthValid = 0;
             // Hint espacial con prediccion de velocidad (FASE 2, T1): el hint
             // que ve el detector lidera el ultimo centro aceptado en el
             // movimiento, en vez de quedarse con el centro viejo.
@@ -1708,7 +1711,10 @@ namespace Simtrack.Kinect
                     lastPoseAt = DateTime.UtcNow;
 
                     double mad; int samplesUsed;
-                    int depthMm = CentralDepthMm(depth, pose.LastFaceRect, out mad, out samplesUsed);
+                    int depthMm;
+                    double depthValidRatio;
+                    depthMm = CentralDepthMm(depth, pose.LastFaceRect, out mad, out samplesUsed, out depthValidRatio);
+                    lastDepthValid = depthValidRatio;
                     string quality = DepthQuality(mad, samplesUsed);
                     // Z por tamano de la cara: mas estable que la profundidad del
                     // Kinect v1 en rango cercano y que solvePnP con focal fija.
@@ -2006,7 +2012,7 @@ namespace Simtrack.Kinect
                     _lastProfText = prof;
 
                     string telemetry = string.Format(System.Globalization.CultureInfo.InvariantCulture,
-                        "fps={0};poses={1};acc={2};noface={3};err={4};gate={5};range={6};spike={7};det50={8:F2};det95={9:F2};lbf50={10:F2};lbf95={11:F2};pnp50={12:F2};pnp95={13:F3};filt50={14:F3};filt95={15:F3};age50={16:F2};age95={17:F2};mode={18};dist={19:F0};focal={20:F0};focalerr={21:F1};roi={22:F0};est={23}",
+                        "fps={0};poses={1};acc={2};noface={3};err={4};gate={5};range={6};spike={7};det50={8:F2};det95={9:F2};lbf50={10:F2};lbf95={11:F2};pnp50={12:F2};pnp95={13:F3};filt50={14:F3};filt95={15:F3};age50={16:F2};age95={17:F2};mode={18};dist={19:F0};focal={20:F0};focalerr={21:F1};roi={22:F0};est={23};dval={24:F2}",
                         frames, poses, poses, rejNoFace, rejErr, rejGate, rejRange, rejSpike,
                         Percentile(_statDetectMs, 0.5), Percentile(_statDetectMs, 0.95),
                         Percentile(_statLbfMs, 0.5), Percentile(_statLbfMs, 0.95),
@@ -2017,7 +2023,8 @@ namespace Simtrack.Kinect
                         pose.Roi != null && (pose.Roi.RoiFrames + pose.Roi.GlobalFrames) > 0
                             ? 100.0 * pose.Roi.RoiFrames / (pose.Roi.RoiFrames + pose.Roi.GlobalFrames)
                             : 0.0,
-                        pose.Roi == null ? "-" : RoiStateChar(pose.Roi.State));
+                        pose.Roi == null ? "-" : RoiStateChar(pose.Roi.State),
+                        lastDepthValid);
 
                     Console.WriteLine(string.Format("freenect frames={0} poses={1} modo={2} err={3:F1} prof={4} | {5}",
                         frames, poses, isIr ? "IR" : "RGB", lastErr, prof, telemetry));
@@ -2078,6 +2085,15 @@ namespace Simtrack.Kinect
 
         private static int CentralDepthMm(short[] depth, OpenCvSharp.Rect face, out double mad, out int samplesUsed)
         {
+            double validity;
+            return CentralDepthMm(depth, face, out mad, out samplesUsed, out validity);
+        }
+
+        private static int CentralDepthMm(short[] depth, OpenCvSharp.Rect face,
+            out double mad, out int samplesUsed, out double validity)
+        {
+            validity = 0;
+
             mad = 999;
             samplesUsed = 0;
 
@@ -2100,37 +2116,10 @@ namespace Simtrack.Kinect
             int hw = (int)(halfW * scale);
             int hh = (int)(halfH * scale);
 
-            var samples = new System.Collections.Generic.List<int>(512);
-
-            for (var y = Math.Max(0, dy - hh); y < Math.Min(dh, dy + hh); y++)
-            {
-                int row = y * dw;
-
-                for (var x = Math.Max(0, dx - hw); x < Math.Min(dw, dx + hw); x++)
-                {
-                    int mm = depth[row + x];
-
-                    // Solo distancias de cabeza (0,4-2,0 m): el fondo se descarta.
-                    if (mm > 400 && mm < 2000)
-                        samples.Add(mm);
-                }
-            }
-
-            samplesUsed = samples.Count;
-
-            if (samples.Count < 20)
-                return 0;
-
-            samples.Sort();
-            int median = samples[samples.Count / 2];
-
-            long deviation = 0;
-
-            foreach (var sample in samples)
-                deviation += Math.Abs(sample - median);
-
-            mad = deviation / (double)samples.Count;
-            return median;
+            // Estadistica robusta y razon de validez viven en DepthStats
+            // (capa testeable de la FASE 3; FASE 2 audito la region central).
+            return DepthStats.MedianRegion(depth, dw, dh, dx, dy, hw, hh,
+                out mad, out samplesUsed, out validity);
         }
 
         private static string DepthQuality(double mad, int samples)
@@ -2276,8 +2265,6 @@ namespace Simtrack.Kinect
         }
     }
 }
-
-
 
 
 

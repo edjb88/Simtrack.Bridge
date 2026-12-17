@@ -112,6 +112,11 @@ Pendiente (no se ha medido ni cambiado el tracking):
   pérdida) y la puerta de distancia de la asociación es consciente de escala
   (`clamp(2.6 × tamaño de referencia, 260, 520)` px); 8 tests nuevos
   (suite 166/166) y regresión por replay sin cambios (PR #45).
+- **FASE 3 (profundidad auxiliar)**: `DepthStats.cs` — mediana + MAD + razón
+  de validez de la región facial; con validez < 0.10 la medida se descarta y
+  la Z cae al respaldo existente; telemetría `dval=` (0.94 en sesión limpia,
+  puerta inactiva donde la captura es buena); 5 tests nuevos (suite 171/171)
+  (PR #46).
 - 11: gate de reproyeccion automatico en la salida (hoy gate err>9 en el host y
   `MinQuality` en la app) con medicion antes/despues.
 - Firma del instalador (SmartScreen) si se consigue certificado.
