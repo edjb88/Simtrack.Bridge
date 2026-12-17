@@ -1799,3 +1799,20 @@ conteo de reacquisition. Suite: **182/182**. Replay (75 s, ROI apagada):
 `g=0;m=0;r=0;gr=-`, perfil idéntico al establecido.
 
 Pendiente: preview visible (slice 3) y A/B físico de perfiles.
+
+## 39. Fase 4 slice 3: overlay de diagnóstico en el preview (2026-12-17)
+
+`ComposePreview` dibuja (solo con cliente de preview): rectángulo de ROI
+amarillo (`RoiTracker.LastRoi*`), cruz magenta del centro predicho y banda
+oscura con `est <estado>  roi <W>x<H>  <motivo>  g= m= r=`. El fondo oscuro
+corrige texto blanco ilegible sobre ventanas claras (visto en replay).
+`SIMTRACK_PREVIEW_SNAPSHOT_EVERY=1` reescribe el snapshot por frame para
+verificación.
+
+- Verificación con replay `--roi --preview --preview-snapshot=` y cara
+  detectada: overlay `est T  roi 230x173  -  g=1 m=0 r=0`, rectángulo y cruz
+  visibles; perfil intacto (frames/poses 27/27, `prof=ok`, `roi=100`,
+  `est=T`, `dval=1.00`).
+- Snapshot por defecto sigue escribiéndose una sola vez (sin regresión).
+
+Pendiente: A/B físico de perfiles (slice 4).

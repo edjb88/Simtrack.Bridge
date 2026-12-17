@@ -226,3 +226,24 @@ contar pérdidas/reacquisiciones. Hecho:
 - Replay (75 s, ROI apagada): `g=0;m=0;r=0;gr=-` y perfil idéntico.
 
 Pendiente: preview visible (slice 3) y A/B físico de perfiles.
+
+### Slice 3: overlay de diagnóstico en el preview (PR #51)
+
+La propuesta §6 pide ver el diagnóstico en la vista de cámara, solo cuando hay
+cliente de preview (el camino crítico no se toca sin cliente). Hecho en
+`ComposePreview` (ya condicionado a `PreviewWanted()`):
+
+- Rectángulo de ROI (amarillo) con la última ventana propuesta
+  (`RoiTracker.LastRoiX/Y/W/H`, -1 hasta la primera predicción con éxito).
+- Cruz magenta en el centro predicho; el centro detectado ya lo marca el
+  rectángulo verde de la cara.
+- Banda oscura con `est <estado>  roi <W>x<H>  <motivo>  g= m= r=` (el fondo
+  oscuro es necesario: sobre ventanas claras el texto blanco desaparecía).
+- `SIMTRACK_PREVIEW_SNAPSHOT_EVERY=1` reescribe el snapshot en cada frame en
+  vez de solo en el primero (verificación del overlay con replay); el modo por
+  defecto no cambia.
+
+Verificado con replay `--roi --preview --preview-snapshot=`: overlay visible
+con cara detectada (`est T`, ROI 230x173, `g=1 m=0 r=0`) y perfil intacto.
+
+Pendiente: A/B físico de perfiles (slice 4).

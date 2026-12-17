@@ -132,6 +132,16 @@ namespace Simtrack.Kinect
         /// </summary>
         public string LastGlobalReason = "-";
 
+        /// <summary>
+        /// Ultima ventana de ROI propuesta (coordinadas globales del frame,
+        /// -1 si nunca hubo una). La usa el preview para dibujar el rectangulo
+        /// de ROI (fase 4, propuesta 6).
+        /// </summary>
+        public int LastRoiX = -1;
+        public int LastRoiY = -1;
+        public int LastRoiW = -1;
+        public int LastRoiH = -1;
+
         /// <summary>Estado actual del rastreador.</summary>
         public RoiState State { get { return _state; } }
 
@@ -606,6 +616,10 @@ namespace Simtrack.Kinect
             w = rw2;
             h = rh2;
             LastGlobalReason = "-";
+            LastRoiX = rx;
+            LastRoiY = ry;
+            LastRoiW = rw2;
+            LastRoiH = rh2;
             return true;
         }
     }

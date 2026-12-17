@@ -1091,7 +1091,8 @@ double Deg(double rad) => rad * 180.0 / Math.PI;
         !rr.TryPredict(out _, out _, out _, out _) && rr.LastGlobalReason == "no-face");
     rr.Update(300, 200, 100, 100);
     Check("roi: con estado -> motivo de exito",
-        rr.TryPredict(out _, out _, out _, out _) && rr.LastGlobalReason == "-");
+        rr.TryPredict(out _, out _, out _, out _) && rr.LastGlobalReason == "-"
+        && rr.LastRoiW > 0 && rr.LastRoiH > 0 && rr.LastRoiX >= 0 && rr.LastRoiY >= 0);
     for (var i = 0; i < 5; i++) rr.NotifyMiss();
     Check("roi: perdidas suficientes -> motivo lost",
         !rr.TryPredict(out _, out _, out _, out _) && rr.LastGlobalReason == "lost");
