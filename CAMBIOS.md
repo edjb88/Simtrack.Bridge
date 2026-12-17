@@ -123,6 +123,11 @@ Pendiente (no se ha medido ni cambiado el tracking):
   (verificada en vivo: poses reanudan tras reconectar); sonda RGB periódica en
   modo IR para la vuelta cuando el IR ambiente no senala la luz visible
   (ibr 24-25 medido en LED); telemetría `br=`/`ibr=` (PR #47).
+- **FASE 4 slice 1 (perfiles)**: `TrackingProfile.cs` — perfiles `precision`
+  (defaults medidos) y `extended` (margen adaptativo amplio + global
+  programada cada 30 frames) con flag `--profile=`; defaults preservados sin
+  flag (regresión por replay idéntica); 7 tests nuevos (suite 178/178)
+  (PR #49).
 - 11: gate de reproyeccion automatico en la salida (hoy gate err>9 en el host y
   `MinQuality` en la app) con medicion antes/despues.
 - Firma del instalador (SmartScreen) si se consigue certificado.

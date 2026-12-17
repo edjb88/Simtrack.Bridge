@@ -153,6 +153,10 @@ namespace Simtrack.Kinect
         private static bool _useWeightedPnp;
         private static bool _roiEnabled;
         private static double _roiMargin = 0.15;
+        private static bool _roiMarginExplicit;
+        // Perfil de comportamiento (fase 4): precision | extended. Vacio = los
+        // defaults medidos del host (comportamiento de referencia).
+        private static string _profile = "";
         // Kalman por defecto en la ruta ROI: en dos pasadas de replay (35 s y
         // 60 s, PRUEBAS 30) fue el mejor predictor (error de prediccion y
         // retencion) frente a EMA y alpha-beta.
@@ -386,8 +390,16 @@ namespace Simtrack.Kinect
                         if (double.TryParse(arg.Substring("--roi-margin=".Length),
                                 System.Globalization.NumberStyles.Float,
                                 System.Globalization.CultureInfo.InvariantCulture, out m) && m >= 0)
+                        {
                             _roiMargin = m;
+                            _roiMarginExplicit = true;
+                        }
                     }
+
+                    // Fase 4: perfil de comportamiento del rastreador
+                    // (precision | extended); ver TrackingProfile.
+                    if (arg.StartsWith("--profile="))
+                        _profile = arg.Substring("--profile=".Length).Trim();
 
                     // Fase 2 de la propuesta: predictor de la caja intercambiable
                     // (ema = fase 1, alphabeta, kalman). Solo tiene efecto con --roi.
@@ -1153,8 +1165,22 @@ namespace Simtrack.Kinect
 
             if (_roiEnabled)
             {
-                pose.Roi = new RoiTracker { BaseMarginFraction = _roiMargin, Predictor = _predictorMode };
-                Console.WriteLine("ROI: activa (--roi); YuNet sobre ventana predictiva con respaldo global; predictor=" + _predictorMode + ".");
+                pose.Roi = new RoiTracker { Predictor = _predictorMode };
+
+                if (_profile.Length > 0)
+                {
+                    if (!TrackingProfile.Apply(pose.Roi, _profile))
+                        Console.WriteLine("Perfil desconocido: " + _profile +
+                            " (usa precision|extended); se conservan los defaults.");
+                }
+
+                // Un margen explicito en la linea de comandos gana al perfil.
+                if (_roiMarginExplicit)
+                    pose.Roi.BaseMarginFraction = _roiMargin;
+
+                Console.WriteLine("ROI: activa (--roi); perfil=" +
+                    (_profile.Length > 0 ? _profile : "defecto") +
+                    "; predictor=" + _predictorMode + ".");
             }
             Console.WriteLine("Focal: " + _focalPx.ToString("F1", System.Globalization.CultureInfo.InvariantCulture) + " px"
                 + (_autoFocal

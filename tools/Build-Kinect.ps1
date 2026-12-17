@@ -28,6 +28,7 @@ $roiSource = Join-Path $root 'Simtrack.Kinect\RoiTracker.cs'
 $assocSource = Join-Path $root 'Simtrack.Kinect\FaceAssociation.cs'
 $hintSource = Join-Path $root 'Simtrack.Kinect\SpatialHint.cs'
 $depthStatsSource = Join-Path $root 'Simtrack.Kinect\DepthStats.cs'
+$profileSource = Join-Path $root 'Simtrack.Kinect\TrackingProfile.cs'
 $deps = Join-Path $root 'Simtrack.Kinect\deps'
 
 $openCvDll = Join-Path $deps 'lib\OpenCvSharp.dll'
@@ -74,7 +75,8 @@ Write-Host 'Compilando KinectHost (libfreenect + YuNet/LBF)' -ForegroundColor Cy
     $roiSource `
     $assocSource `
     $hintSource `
-    $depthStatsSource
+    $depthStatsSource `
+    $profileSource
 
 if ($LASTEXITCODE -ne 0) {
     throw 'La compilacion ha fallado.'

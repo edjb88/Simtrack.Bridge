@@ -1770,3 +1770,22 @@ Suite: 171/171 (sin tests unitarios nuevos: el comportamiento es nativo; la
 evidencia es la medición en vivo de arriba). Pendientes que siguen: capturas
 30-60 min, timestamps nativos, A/B de profundidad para escala/ROI, prueba
 multi-cara.
+
+## 37. Fase 4 slice 1: perfiles de comportamiento (2026-12-17)
+
+`TrackingProfile.cs` (perfiles `precision`/`extended` del plan, fase 4) y flag
+`--profile=` del host. `precision` = defaults medidos (margen 0.15, Kalman,
+sin global programada); `extended` = margen adaptativo más amplio, más
+tolerancia a pérdida/rancio y global programada cada 30 frames
+(`GlobalSearchEveryFrames`). Sin flag, el comportamiento de referencia no
+cambia.
+
+- Tests: 7 nuevos (perfil desconocido, igualdad de `precision` con defaults,
+  margen/cadencia de `extended`, ROI más amplia con igual detección, global
+  programada en la cadencia). Suite: **178/178**.
+- Replay de referencia (75 s) con defaults: perfil idéntico al establecido
+  (frames/poses 26/26, `err` ~5, `prof=ok`, `dist=73`, `roi=0`, `est=-`,
+  `dval=0.93`).
+
+Pendiente de Fase 4: A/B físico `extended` vs `precision`, máquina de estados
+y preview visibles.

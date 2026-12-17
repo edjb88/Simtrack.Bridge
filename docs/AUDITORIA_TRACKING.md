@@ -169,3 +169,42 @@ medido, manteniendo el respaldo de Z actual.
 - Usar la profundidad para escala/ROI: el plan exige mejora medida; el A/B
   útil necesita sensor físico (el replay es de movimiento lento y una cara).
   Registrado en §7.
+
+## 9. Fase 4 — perfiles de comportamiento (PR #49)
+
+El plan (Fase 4) pide perfiles seleccionables que compartan el mismo motor.
+
+### Qué hay ahora
+
+- `TrackingProfile.cs` nuevo: perfiles nombrados `precision` y `extended`
+  que solo cambian márgenes/cadencias del `RoiTracker`; la pose, las
+  validaciones y el protocolo de salida no se tocan.
+  - `precision` reproduce los **defaults medidos** del host (PRUEBAS 29:
+    margen base 0.15; PRUEBAS 30: Kalman como predictor; sin global
+    programada).
+  - `extended` amplía el margen adaptativo (0.25 base, ganancias de
+    velocidad/perdida/escala mayores), tolera más frames perdidos/rancios y
+    programa **global cada 30 frames** (`GlobalSearchEveryFrames` en
+    `RoiTracker`): la global periódica es el mecanismo del plan para
+    desplazamientos amplios que el predictor no ve.
+- Flag del host `--profile=precision|extended` (vacío = defaults, el
+  comportamiento de referencia); `--roi-margin=` explícito gana al perfil.
+- Defaults preservados: sin flag, el comportamiento no cambia (verificado por
+  replay).
+
+### Mediciones
+
+- Tests nuevos (7): perfil desconocido rechazado; `precision` igual a los
+  defaults medidos; `extended` aplica margen/cadencia; ROI de `extended` más
+  amplia que `precision` con la misma detección y movimiento; global
+  programada no bloquea el primer frame, fuerza global en la cadencia y
+  recupera después. Suite: 178/178.
+- Replay de referencia (ventana de 75 s) con defaults: mismo perfil
+  (frames/poses 26/26, `err` ~5, `prof=ok`, `dist=73`, `roi=0`, `est=-`,
+  `dval=0.93`).
+
+### Pendiente de Fase 4
+
+- A/B físico de `extended` contra `precision` (criterio del plan: menos
+  pérdidas/reacquisición en desplazamientos amplios sin falsas
+  asociaciones) y máquina de estados/preview visibles (siguiente slice).
