@@ -4,13 +4,17 @@
 > [CAMBIOS.md](CAMBIOS.md). Mediciones, tablas de pruebas y método de medida:
 > [PRUEBAS.md](PRUEBAS.md).
 >
+> Auditorías de trabajo: [docs/AUDITORIA_TRACKING.md](docs/AUDITORIA_TRACKING.md)
+> (asociación, predictores, profundidad) y
+> [docs/AUDITORIA_CAPTURA.md](docs/AUDITORIA_CAPTURA.md) (captura, USB, IR).
+>
 > **Importante**: la **1.3.1 se publicó con el modelo YuNet corrupto** (la
 > detección por red neuronal no funcionaba); la **1.3.2 lo corrige**. Detalle y
 > resto de novedades (asistente de primer arranque, presets, telemetría, filtro en
 > cuaterniones, calibración automática, salida UDP, sesión larga):
 > [RELEASE_NOTES.md](RELEASE_NOTES.md).
 
-## Estado actual (1.3.2)
+## Estado actual (1.3.3)
 
 - **Captura por libfreenect** (driver libusbK en la cámara): RGB e infrarrojos
   conmutables + profundidad en mm, todo a la vez por el mismo USB.
@@ -28,7 +32,9 @@
 - **Suavizado**: One Euro en el host; en la app suavizado, curvas, zona muerta,
   predicción, perfiles y hotkey F12. Cada pose lleva calidad y confianza por eje
   (paquete de 96 B).
-- **Instalador 1.3.2** (la versión sale del `.csproj` de la app) con
+- **Instalador 1.3.2** (la versión sale del `.csproj` de la app; en el PC de
+  pruebas los binarios se actualizan en el sitio a 1.3.3 con respaldo
+  `.bak-<fecha>`, el instalador Inno se regenera cuando haga falta) con
   `freenect.dll`, `libusb-1.0.dll`, YuNet, OpenCV y modelos Haar/LBF.
 
 ## Capturas
@@ -194,6 +200,21 @@ veces ni cerrar la app).
   (loopback); se ve en PROBAR y en `kinect.log`. `poses.csv` añade las poses
   `fused_*` y `emitted_*` junto a la cruda. Detalles y banco de regresión
   (`Simtrack.Replay`) en [PRUEBAS.md](PRUEBAS.md).
+- **Telemetría de sensor (1.3.3)**: `dval=` (validez de la medida de
+  profundidad), `br=`/`ibr=` (brillo RGB/IR) en `kinect.log`, para auditar la
+  conmutación RGB↔IR y la calidad de profundidad sin repetir pruebas físicas.
+- **Recuperación USB (1.3.3)**: si la captura se estanca (cable desconectado),
+  el host reabre el dispositivo cada 5 s (`FreenectHost.Reopen`) hasta que
+  vuelve el sensor; verificado en vivo (poses reanudan sin reiniciar la app).
+- **Vuelta a RGB con sonda (1.3.3)**: en modo IR, cada 20 s se conmuta un
+  instante a RGB y se lee un frame estabilizado; dos lecturas con luz (>18)
+  devuelven a RGB. En habitaciones LED el IR ambiente no senala la luz visible
+  (`ibr` 24-25 medido) y el umbral `ir>70` solo basta con luz IR rica.
+- **Asociación y predictores (1.3.3)**: `FaceAssociation` (selección de cara
+  por distancia normalizada + consistencia de tamaño + confianza, con puerta
+  consciente de escala), `SpatialHint` (EMA de velocidad del hint) y
+  `DepthStats` (mediana + MAD + razón de validez de profundidad); ver
+  [docs/AUDITORIA_TRACKING.md](docs/AUDITORIA_TRACKING.md).
 - **Sesión larga (4.8)**: `kinect.log` rota a 2 MB (`--log-max`), `latency.log` a
   1 MB y `poses.csv` a 10 MB (también en caliente). El watchdog reinicia el
   puente si se cierra o deja de mandar telemetría más de 10 s (recentrando
@@ -206,7 +227,8 @@ veces ni cerrar la app).
 
 - Cierre limpio del sensor al salir o al caer el proceso (evita el estado zombi
   que obliga a desenchufar el Kinect).
-- Reconexión automática si el sensor se desconecta (cable/USB).
+- Reconexión automática si el sensor se desconecta (cable/USB): el host
+  reabre el dispositivo cada 5 s mientras la captura está estancada (PR #47).
 - Si el puente muere, la app lo relanza sola (vigilancia cada 5 s).
 - La última orientación válida se mantiene 800 ms si un fotograma no detecta la cara.
 
