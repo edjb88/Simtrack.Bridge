@@ -1789,3 +1789,13 @@ cambia.
 
 Pendiente de Fase 4: A/B físico `extended` vs `precision`, máquina de estados
 y preview visibles.
+
+## 38. Fase 4 slice 2: motivos y contadores del rastreador (2026-12-17)
+
+`RoiTracker.LastGlobalReason` (motivo del último fallo de predicción) y
+contadores `Misses`/`Reacquires`; la telemetría publica `g=`, `m=`, `r=` y
+`gr=` y el parser los expone. Tests (4): motivos sin cara/éxito/`lost` y
+conteo de reacquisition. Suite: **182/182**. Replay (75 s, ROI apagada):
+`g=0;m=0;r=0;gr=-`, perfil idéntico al establecido.
+
+Pendiente: preview visible (slice 3) y A/B físico de perfiles.

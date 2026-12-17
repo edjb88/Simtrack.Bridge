@@ -2109,7 +2109,7 @@ namespace Simtrack.Kinect
                     _lastProfText = prof;
 
                     string telemetry = string.Format(System.Globalization.CultureInfo.InvariantCulture,
-                        "fps={0};poses={1};acc={2};noface={3};err={4};gate={5};range={6};spike={7};det50={8:F2};det95={9:F2};lbf50={10:F2};lbf95={11:F2};pnp50={12:F2};pnp95={13:F3};filt50={14:F3};filt95={15:F3};age50={16:F2};age95={17:F2};mode={18};dist={19:F0};focal={20:F0};focalerr={21:F1};roi={22:F0};est={23};dval={24:F2};br={25:F0};ibr={26:F0}",
+                        "fps={0};poses={1};acc={2};noface={3};err={4};gate={5};range={6};spike={7};det50={8:F2};det95={9:F2};lbf50={10:F2};lbf95={11:F2};pnp50={12:F2};pnp95={13:F3};filt50={14:F3};filt95={15:F3};age50={16:F2};age95={17:F2};mode={18};dist={19:F0};focal={20:F0};focalerr={21:F1};roi={22:F0};est={23};dval={24:F2};br={25:F0};ibr={26:F0};g={27};m={28};r={29};gr={30}",
                         frames, poses, poses, rejNoFace, rejErr, rejGate, rejRange, rejSpike,
                         Percentile(_statDetectMs, 0.5), Percentile(_statDetectMs, 0.95),
                         Percentile(_statLbfMs, 0.5), Percentile(_statLbfMs, 0.95),
@@ -2123,7 +2123,11 @@ namespace Simtrack.Kinect
                         pose.Roi == null ? "-" : RoiStateChar(pose.Roi.State),
                         lastDepthValid,
                         _lastBrightness,
-                        _lastIrBrightness);
+                        _lastIrBrightness,
+                        pose.Roi != null ? pose.Roi.GlobalFrames : 0L,
+                        pose.Roi != null ? pose.Roi.Misses : 0L,
+                        pose.Roi != null ? pose.Roi.Reacquires : 0L,
+                        pose.Roi != null ? pose.Roi.LastGlobalReason : "-");
 
                     Console.WriteLine(string.Format("freenect frames={0} poses={1} modo={2} err={3:F1} prof={4} | {5}",
                         frames, poses, isIr ? "IR" : "RGB", lastErr, prof, telemetry));

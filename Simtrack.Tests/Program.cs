@@ -286,11 +286,12 @@ double Deg(double rad) => rad * 180.0 / Math.PI;
 // Telemetría del host (UDP 4251): parser y recepción.
 {
     HostTelemetry? parsed = HostTelemetry.TryParse(
-        "fps=30;poses=29;acc=29;noface=1;err=2;gate=0;range=0;spike=1;det50=2.10;det95=3.50;lbf50=8.00;lbf95=11.00;pnp50=0.40;pnp95=0.60;filt50=0.10;filt95=0.20;age50=4.50;age95=7.00;mode=RGB;dist=118;focal=506;focalerr=8.5");
+        "fps=30;poses=29;acc=29;noface=1;err=2;gate=0;range=0;spike=1;det50=2.10;det95=3.50;lbf50=8.00;lbf95=11.00;pnp50=0.40;pnp95=0.60;filt50=0.10;filt95=0.20;age50=4.50;age95=7.00;mode=RGB;dist=118;focal=506;focalerr=8.5;g=12;m=3;r=1;gr=lost");
 
     Check("telemetria: parseo", parsed is not null
         && Math.Abs(parsed.Fps - 30) < 1e-9 && parsed.Accepted == 29 && parsed.NoFace == 1
-        && parsed.DetectP50Ms == 2.1 && parsed.LbfP95Ms == 11 && parsed.Mode == "RGB" && parsed.DistanceCm == 118 && parsed.FocalPx == 506 && parsed.FocalSpreadPx == 8.5);
+        && parsed.DetectP50Ms == 2.1 && parsed.LbfP95Ms == 11 && parsed.Mode == "RGB" && parsed.DistanceCm == 118 && parsed.FocalPx == 506 && parsed.FocalSpreadPx == 8.5
+        && parsed.GlobalFrames == 12 && parsed.Misses == 3 && parsed.Reacquires == 1 && parsed.GlobalReason == "lost");
     Check("telemetria: basura rechazada", HostTelemetry.TryParse("hola") is null);
 
     using var receiver = new TelemetryReceiver(44251);
@@ -1083,6 +1084,19 @@ double Deg(double rad) => rad * 180.0 / Math.PI;
         !pg.TryPredict(out _, out _, out _, out _));
     Check("perfil: tras el global programado vuelve a predecir",
         pg.TryPredict(out _, out _, out _, out _));
+
+    // Fase 4 slice 2: motivos y contadores del rastreador (propuesta 6).
+    var rr = new RoiTracker();
+    Check("roi: sin cara -> motivo no-face",
+        !rr.TryPredict(out _, out _, out _, out _) && rr.LastGlobalReason == "no-face");
+    rr.Update(300, 200, 100, 100);
+    Check("roi: con estado -> motivo de exito",
+        rr.TryPredict(out _, out _, out _, out _) && rr.LastGlobalReason == "-");
+    for (var i = 0; i < 5; i++) rr.NotifyMiss();
+    Check("roi: perdidas suficientes -> motivo lost",
+        !rr.TryPredict(out _, out _, out _, out _) && rr.LastGlobalReason == "lost");
+    rr.Update(320, 200, 100, 100);
+    Check("roi: reacquisition contada", rr.Reacquires == 1 && rr.Misses == 5);
 }
 
 Console.WriteLine(failures == 0

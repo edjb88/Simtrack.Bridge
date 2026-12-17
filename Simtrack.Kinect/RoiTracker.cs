@@ -119,6 +119,19 @@ namespace Simtrack.Kinect
         /// <summary>Actualizaciones del estado con una deteccion.</summary>
         public long Updates;
 
+        /// <summary>Frames perdidos acumulados (contadores de diagnostico, fase 4).</summary>
+        public long Misses;
+
+        /// <summary>Reacquisiciones completadas tras una perdida.</summary>
+        public long Reacquires;
+
+        /// <summary>
+        /// Motivo del ultimo fallo de prediccion (fase 4, propuesta 6: por que
+        /// se amplio o se busco en global). "-" cuando la ultima prediccion
+        /// tuvo exito.
+        /// </summary>
+        public string LastGlobalReason = "-";
+
         /// <summary>Estado actual del rastreador.</summary>
         public RoiState State { get { return _state; } }
 
@@ -196,6 +209,7 @@ namespace Simtrack.Kinect
             {
                 // Reacquisition progresiva: acerca el estado viejo a la deteccion
                 // una fraccion (RecenterGain), no lo reemplaza de golpe.
+                Reacquires++;
                 _cx += RecenterGain * (ncx - _cx);
                 _cy += RecenterGain * (ncy - _cy);
                 _w += RecenterGain * (boxW - _w);
@@ -476,6 +490,7 @@ namespace Simtrack.Kinect
         {
             _missed++;
             _cleanHits = 0;
+            Misses++;
 
             if (_missed > MaxMissed)
             {
@@ -503,7 +518,14 @@ namespace Simtrack.Kinect
             _stale++;
 
             if (!Enabled || !_hasFace || _lost || _missed > MaxMissed || _stale > MaxStaleFrames)
+            {
+                LastGlobalReason = !Enabled ? "disabled"
+                    : !_hasFace ? "no-face"
+                    : _lost ? "lost"
+                    : _missed > MaxMissed ? "missed"
+                    : "stale";
                 return false;
+            }
 
             // Global programado (perfil Extended FOV): cada N frames se fuerza
             // busqueda global aunque la ROI sea fiable, para no perderse un
@@ -515,6 +537,7 @@ namespace Simtrack.Kinect
                 if (_framesSinceGlobal >= GlobalSearchEveryFrames)
                 {
                     _framesSinceGlobal = 0;
+                    LastGlobalReason = "scheduled";
                     return false;
                 }
             }
@@ -566,16 +589,23 @@ namespace Simtrack.Kinect
             int rh2 = (int)Math.Ceiling(y1) - ry;
 
             if (rw2 < 16 || rh2 < 16)
+            {
+                LastGlobalReason = "too-small";
                 return false;
+            }
 
             // Un ROI casi tan grande como el frame no ahorra nada: global.
             if ((double)rw2 * rh2 > MaxRoiFraction * FrameWidth * FrameHeight)
+            {
+                LastGlobalReason = "too-big";
                 return false;
+            }
 
             x = rx;
             y = ry;
             w = rw2;
             h = rh2;
+            LastGlobalReason = "-";
             return true;
         }
     }

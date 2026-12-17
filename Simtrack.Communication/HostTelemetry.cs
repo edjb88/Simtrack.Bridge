@@ -36,6 +36,13 @@ public sealed class HostTelemetry
 
     public string Mode { get; init; } = string.Empty;
 
+    // Contadores del rastreador de ROI (fase 4, propuesta 6): busquedas
+    // globales, frames perdidos, reacquisiciones y motivo del ultimo fallo.
+    public double GlobalFrames { get; init; }
+    public double Misses { get; init; }
+    public double Reacquires { get; init; }
+    public string GlobalReason { get; init; } = string.Empty;
+
     public DateTime ReceivedAt { get; init; } = DateTime.UtcNow;
 
     public static HostTelemetry? TryParse(string text)
@@ -50,6 +57,8 @@ public sealed class HostTelemetry
         double focal = 0;
         double focalErr = 0;
         string mode = string.Empty;
+        double g = 0, m = 0, r = 0;
+        string gr = string.Empty;
         int known = 0;
 
         foreach (string part in text.Split(';'))
@@ -86,6 +95,10 @@ public sealed class HostTelemetry
                 case "focal": if (TryNumber(value, out number)) { focal = number; known++; } break;
                 case "focalerr": if (TryNumber(value, out number)) { focalErr = number; known++; } break;
                 case "mode": mode = value; known++; break;
+                case "g": if (TryNumber(value, out number)) { g = number; known++; } break;
+                case "m": if (TryNumber(value, out number)) { m = number; known++; } break;
+                case "r": if (TryNumber(value, out number)) { r = number; known++; } break;
+                case "gr": gr = value; known++; break;
             }
         }
 
@@ -115,7 +128,11 @@ public sealed class HostTelemetry
             DistanceCm = dist,
             FocalPx = focal,
             FocalSpreadPx = focalErr,
-            Mode = mode
+            Mode = mode,
+            GlobalFrames = g,
+            Misses = m,
+            Reacquires = r,
+            GlobalReason = gr
         };
     }
 
