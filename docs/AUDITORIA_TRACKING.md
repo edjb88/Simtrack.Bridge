@@ -247,3 +247,13 @@ Verificado con replay `--roi --preview --preview-snapshot=`: overlay visible
 con cara detectada (`est T`, ROI 230x173, `g=1 m=0 r=0`) y perfil intacto.
 
 Pendiente: A/B físico de perfiles (slice 4).
+
+### Slice 4: A/B físico (PR #52, medición)
+
+Dos corridas en vivo con movimientos guiados (PRUEBAS 40). `extended`: global
+programada activa, pérdidas cubiertas recuperadas (`m=80 r=3`, `est=T`),
+`roi=94-95`, sin falsas asociaciones (`gate=0`). `precision`: sin pérdidas en
+esta sesión (`m=0`), poses caen en los giros por el gate de error. El
+criterio completo del plan (menos pérdidas de `extended` que de `precision`
+bajo estrés) requiere una corrida donde `precision` pierda el rastro; queda
+pendiente y registrado.

@@ -1816,3 +1816,26 @@ verificación.
 - Snapshot por defecto sigue escribiéndose una sola vez (sin regresión).
 
 Pendiente: A/B físico de perfiles (slice 4).
+
+## 40. Fase 4 slice 4: A/B físico de perfiles (2026-12-17)
+
+Sensor en vivo, dos corridas del host instalado con `--roi` y perfiles
+diferentes, mismos movimientos guiados (quieto, giros rápidos de cabeza,
+cubrir la cara 2 s, brazo cruzando la cara, quieto):
+
+- `precision` (50 s): `est=T` todo el periodo; `m=0 r=0 g=1`; poses 9-23 por
+  ventana de 31 frames (las caídas coinciden con los giros: el detector sigue
+  la cara pero el gate de error rechaza poses); `gate=0`.
+- `extended` (60 s): global programada activa (`g=84`), pérdidas absorbidas y
+  recuperadas (`m=80 r=3`, `est=T` todo el periodo, incluido cubrir la cara);
+  `roi=94-95` (el global programado es la fracción esperada); poses 21-30;
+  `gate=0` (sin falsas asociaciones).
+
+Lectura honesta: `extended` muestra el comportamiento previsto del plan
+(global programada + recuperación tras pérdida sin falsas asociaciones).
+`precision` no llegó a perder el rastro en esta sesión, así que la diferencia
+de pérdidas bajo estrés no quedó aislada: haría falta una corrida donde
+`precision` pierda (giros más extremos sin cubrir la cara) para medir el
+criterio completo del plan (§9). Queda registrado como pendiente.
+
+Logs: `_tools/roiprobe/ab_prec.log`, `ab_ext.log`.
