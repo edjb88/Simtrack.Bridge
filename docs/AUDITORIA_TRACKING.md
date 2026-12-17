@@ -115,7 +115,7 @@ Estado y quién lo posee:
 ## 6. Tests y resultados
 
 - Suite: 166/166 (152 anteriores + 6 de asociación + 2 de puerta escalada + 6
-  de `SpatialHint`).
+  de `SpatialHint`). Tras PR #46 (Fase 3): 171/171 (+5 de `DepthStats`); ver §8.
 - Regresión por replay (sesión de referencia, ventana de 75 s, host viejo vs
   nuevo): mismo perfil — frames/poses 26/25, `err` 3-5, `prof=ok`, `dist=72`,
   `roi=0`, `est=-`, `age50/95` 6/7. Sesión de una cara: la selección no cambia;
@@ -132,3 +132,40 @@ Estado y quién lo posee:
 - Prueba física multi-cara (requiere sensor y una segunda persona).
 - Validación física del `SpatialHint` en movimiento rápido real (el replay de
   referencia es de movimiento lento; el recorte a ±60 px/eje es conservador).
+- Uso de la profundidad para escala/ROI «solo si mejora los resultados
+  medidos» (Fase 3 del plan del repo): el A/B útil necesita sensor físico; por
+  ahora la profundidad solo alimenta Z, calidad y la métrica de validez (§8).
+
+## 8. Fase 3 — profundidad auxiliar (PR #46)
+
+El plan del repo (`ADAPTIVE_TRACKING_KINECT_V1.md`, Fase 3) pide asociar
+muestras de profundidad a la región facial con estadísticas robustas y métricas
+de validez, y usar la profundidad para calidad/escala/ROI solo si mejora lo
+medido, manteniendo el respaldo de Z actual.
+
+### Qué hay ahora
+
+- `DepthStats.cs` nuevo: estadística robusta de la región central facial
+  (mediana + MAD) más **razón de validez** (muestras válidas entre los píxeles
+  de la región). La mediana ya era la estadística robusta de siempre; lo nuevo
+  es la métrica de validez: una región grande con 20 muestras sueltas es ruido,
+  no una medida. Con validez < 0.10 la medida se descarta y la Z cae al
+  respaldo existente (último valor o tamaño de cara), que queda intacto.
+- `CentralDepthMm` delega en `DepthStats.MedianRegion` y expone la validez; la
+  telemetría publica `dval=` (razón de validez del último frame aceptado).
+- Filtro de rango 400-2000 mm y recuento mínimo de 20 muestras: sin cambios.
+
+### Mediciones (replay de referencia, ventana de 75 s)
+
+- `dval=0.94` en sesión limpia: la puerta de validez (0.10) queda inactiva
+  donde la captura es buena, y el perfil de telemetría no cambia
+  (frames/poses 25-27, `err` 4-5, `prof=ok`, `dist=72`, `roi=0`, `est=-`).
+- Tests unitarios nuevos (5): región densa, región dispersa descartada por
+  validez, oclusión parcial, fuera de rango descartado y región recortada por
+  el borde. Suite: 171/171.
+
+### Lo que NO se adopta todavía
+
+- Usar la profundidad para escala/ROI: el plan exige mejora medida; el A/B
+  útil necesita sensor físico (el replay es de movimiento lento y una cara).
+  Registrado en §7.

@@ -1005,6 +1005,46 @@ double Deg(double rad) => rad * 180.0 / Math.PI;
     Check("hint: velocidad recortada por eje", hint.HintX == 760);
 }
 
+// --- Estadistica robusta de profundidad con validez (FASE 3) ---
+{
+    // Region densa y valida: mediana exacta, validez alta, MAD cero.
+    short[] dense = new short[200 * 200];
+    for (var i = 0; i < dense.Length; i++) dense[i] = 700;
+    double mad; int used; double val;
+    int med = DepthStats.MedianRegion(dense, 200, 200, 100, 100, 30, 30, out mad, out used, out val);
+    Check("depth: region densa -> mediana y validez alta", med == 700 && val > 0.99 && mad == 0);
+
+    // Region mayormente invalida (10 filas validas dentro de 120x120): la
+    // validez por debajo del minimo descarta la medida aunque haya muestras de
+    // sobra para el recuento absoluto antiguo.
+    short[] sparse = new short[200 * 200];
+    for (var y = 40; y < 50; y++)
+        for (var x = 0; x < 200; x++)
+            sparse[y * 200 + x] = 700;
+    med = DepthStats.MedianRegion(sparse, 200, 200, 100, 100, 60, 60, out mad, out used, out val);
+    Check("depth: region dispersa -> medida descartada por validez", med == 0 && used == 1200 && val < 0.10);
+
+    // Oclusion parcial: media region valida conserva la medida.
+    short[] half = new short[200 * 200];
+    for (var y = 0; y < 200; y++)
+        for (var x = 0; x < 100; x++)
+            half[y * 200 + x] = 650;
+    med = DepthStats.MedianRegion(half, 200, 200, 100, 100, 50, 50, out mad, out used, out val);
+    Check("depth: oclusion parcial -> medida con validez media", med == 650 && val > 0.4 && val < 0.6);
+
+    // Fuera de rango de cabeza (0,3-2,5 m) descartado de las muestras.
+    short[] mixed = new short[200 * 200];
+    for (var y = 0; y < 200; y++)
+        for (var x = 0; x < 200; x++)
+            mixed[y * 200 + x] = (short)(x < 100 ? 300 : (x < 120 ? 2500 : 700));
+    med = DepthStats.MedianRegion(mixed, 200, 200, 100, 100, 60, 60, out mad, out used, out val);
+    Check("depth: fuera de rango descartado, mediana de las validas", med == 700 && used == 4800);
+
+    // Region recortada por el borde: la validez se mide sobre la region real.
+    med = DepthStats.MedianRegion(dense, 200, 200, 10, 100, 30, 30, out mad, out used, out val);
+    Check("depth: region en el borde recortada", med == 700 && used == 40 * 60);
+}
+
 Console.WriteLine(failures == 0
     ? $"\nTodos los tests OK ({passes} comprobaciones)."
     : $"\n{failures} test(s) fallando de {passes + failures}.");

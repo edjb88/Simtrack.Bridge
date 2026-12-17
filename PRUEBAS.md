@@ -1716,3 +1716,28 @@ Cierre de dos huecos de la auditoría de tracking (`docs/AUDITORIA_TRACKING.md`)
 Consistencia de profundidad en la asociación (T3), prueba física multi-cara y
 validación física del `SpatialHint` en movimiento rápido real (el replay de
 referencia es lento; el recorte a ±60 px/eje es conservador por diseño).
+
+## 35. FASE 3: profundidad auxiliar con métrica de validez (2026-12-17)
+
+Capa de estadística de profundidad nueva (`DepthStats.cs`, plan del repo
+Fase 3): mediana + MAD sobre la región central facial (como siempre) más
+**razón de validez** (muestras válidas entre los píxeles de la región). Con
+validez < 0.10 la medida se descarta y la Z cae al respaldo existente (último
+valor o tamaño de cara), que queda intacto. La telemetría publica `dval=`.
+
+### Mediciones
+
+- **Tests unitarios** (5 nuevos): región densa (mediana exacta, validez alta,
+  MAD 0); región dispersa descartada por validez (1200 muestras en 120×120 =
+  0.083 < 0.10); oclusión parcial (validez 0.5 conserva la medida); fuera de
+  rango de cabeza descartado; región recortada por el borde mide sobre la
+  región real. Suite: **171/171**.
+- **Replay de referencia (75 s)**: `dval=0.94` en sesión limpia — la puerta de
+  validez queda inactiva donde la captura es buena y el perfil no cambia
+  (frames/poses 25-27, `err` 4-5, `prof=ok`, `dist=72`, `roi=0`, `est=-`).
+
+### Pendientes registrados
+
+Uso de la profundidad para escala/ROI «solo si mejora lo medido» (requiere A/B
+en sensor físico), consistencia de profundidad en la asociación (T3) y prueba
+física multi-cara.
