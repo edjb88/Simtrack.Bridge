@@ -1618,3 +1618,42 @@ lo verificado y cambiado:
 - Contador de frames descartados por obsolescencia (mayor valor diagnóstico;
   cabe en un PR pequeño futuro).
 - Recuperación/reapertura del dispositivo tras `freenect_process_events < 0`.
+
+## 32. Verificación física de la captura: el sensor vuelve (2026-12-17)
+
+Tras reiniciar el PC, el sensor Kinect v1 apareció pero **la cámara estaba
+enlazada al driver Microsoft «Kinect for Windows Camera»** (servicio
+`KinectCamera`, INF oem51-oem55 del SDK v1.6.0.476), no a libusbK/WinUSB.
+Síntoma: `freenect_init` ve 1 dispositivo (`Freenect: dispositivos=1`) pero
+`freenect_open_device` falla con `LIBUSB_ERROR_NOT_SUPPORTED` (-12): el
+libusb-1.0.30 vendorizado necesita una interfaz WinUSB o libusbK en el
+dispositivo, y el driver MS la tapa.
+
+**Corrección (a instancias del usuario, con Zadig 2.9 portable)**: se reinstaló
+el driver de la cámara con Zadig → el nodo vuelve a «Xbox NUI Camera» con
+servicio `libusbK` (el INF `oem49.inf` de libusbK para `VID_045E&PID_02AE` ya
+estaba en el almacén de drivers; Zadig lo volvió a aplicar). Nota operativa:
+una actualización de Windows o una reenumulación puede devolver la cámara al
+driver MS; la recuperación es repetir el enlace con Zadig (libusbK).
+
+### Mediciones en vivo (sensor disponible)
+
+- **Apertura**: `Freenect: dispositivos=1` → `video RGB 640x480 (921600 bytes)`
+  → `Freenect abierto`. Telemetría `fps=30`, `prof=ok`, `dist=61`,
+  `age50=6 ms`, poses fluyendo; el motor lee el tilt real (-26°).
+- **Criterio «la pérdida de profundidad no bloquea el RGB»**: ejecución de 30 s
+  con `--no-depth` → 30/30 poses, `prof=inestable`, Z por tamaño de cara. El
+  tracking RGB sigue vivo sin profundidad (antes de la corrección de §31 esto
+  habría congelado el bucle si la profundidad fallaba en vivo).
+- **Soak de 5 minutos**: memoria de trabajo 101,5 → 103,8 MB (sin tendencia de
+  fuga), handles 451-460, hilos 25-28, 291 líneas de telemetría (~1/s) sin
+  cortes; ningún aviso de «captura estancada» ni excepción en el log.
+- **Fix de mensaje** (descubierto en estas pruebas): el host anunciaba
+  «Freenect abierto (RGB/IR + profundidad)» también con `--no-depth`; ahora el
+  anuncio refleja el estado real de la profundidad.
+
+### Sigue pendiente de FASE 1
+
+Interrupción/reanudación del USB en vivo, tormenta de cambios RGB↔IR bajo
+carga, capturas de 30-60 min, semántica del timestamp nativo y contador de
+frames descartados por obsolescencia (§31).

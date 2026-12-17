@@ -1278,7 +1278,9 @@ namespace Simtrack.Kinect
             double lastFaceCx = 0, lastFaceCy = 0;
             double lastErr = 0;
 
-            Console.WriteLine("Freenect abierto (RGB/IR + profundidad). Enviando pose a 127.0.0.1:" + PosePort + ".");
+            Console.WriteLine("Freenect abierto (RGB/IR" +
+                (FreenectHost.DepthEnabled ? " + profundidad" : " + Z por tamano de cara") +
+                "). Enviando pose a 127.0.0.1:" + PosePort + ".");
 
             if (_rawLogPath != null)
             {

@@ -93,7 +93,12 @@ Pendiente (no se ha medido ni cambiado el tracking):
   tamaño de cara; test nuevo que codifica el criterio), umbral de obsolescencia
   configurable (`--max-age-ms=`, defecto 500 ms), aviso de captura estancada y
   unificación de los comentarios obsoletos sobre `DepthEnabled` y la resolución
-  de profundidad (PR #42).
+  de profundidad (PR #42). Verificación física posterior (PRUEBAS §32): el
+  sensor vuelve tras reiniciar el PC (la cámara había quedado con el driver MS
+  «Kinect for Windows»; re-enlazada a libusbK con Zadig), RGB+profundidad a
+  30 fps con `prof=ok`, `--no-depth` en vivo sin bloquear el tracking y soak
+  de 5 minutos sin fuga ni cortes; el anuncio de apertura ahora refleja el
+  estado real de la profundidad.
 - 11: gate de reproyeccion automatico en la salida (hoy gate err>9 en el host y
   `MinQuality` en la app) con medicion antes/despues.
 - Firma del instalador (SmartScreen) si se consigue certificado.
