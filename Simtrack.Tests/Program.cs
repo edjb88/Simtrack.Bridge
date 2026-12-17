@@ -1043,6 +1043,46 @@ double Deg(double rad) => rad * 180.0 / Math.PI;
     // Region recortada por el borde: la validez se mide sobre la region real.
     med = DepthStats.MedianRegion(dense, 200, 200, 10, 100, 30, 30, out mad, out used, out val);
     Check("depth: region en el borde recortada", med == 700 && used == 40 * 60);
+
+    // Fase 4: perfiles de comportamiento (TrackingProfile).
+    var pr = new RoiTracker();
+    Check("perfil: nombre desconocido -> false", !TrackingProfile.Apply(pr, "turbo"));
+    Check("perfil: precision reproduce los defaults medidos",
+        TrackingProfile.Apply(pr, "precision")
+        && pr.BaseMarginFraction == 0.15 && pr.Predictor == RoiPredictor.KalmanCv
+        && pr.GlobalSearchEveryFrames == 0 && pr.MaxMissed == 4);
+
+    var pe = new RoiTracker();
+    Check("perfil: extended aplica margen y cadencia",
+        TrackingProfile.Apply(pe, "extended")
+        && pe.BaseMarginFraction == 0.25 && pe.GlobalSearchEveryFrames == 30);
+
+    // Con la misma deteccion y el mismo movimiento, el ROI de Extended crece
+    // mas (margen adaptativo mas amplio y crecimiento mas rapido).
+    var p1 = new RoiTracker();
+    var p2 = new RoiTracker();
+    TrackingProfile.Apply(p1, "precision");
+    TrackingProfile.Apply(p2, "extended");
+    for (var i = 0; i < 4; i++) p1.Update(300 + i * 8, 200, 100, 100);
+    for (var i = 0; i < 4; i++) p2.Update(300 + i * 8, 200, 100, 100);
+    int x1 = 0, y1 = 0, w1 = 0, h1 = 0, x2 = 0, y2 = 0, w2 = 0, h2 = 0;
+    Check("perfil: extended propone ROI mas amplia que precision",
+        p1.TryPredict(out x1, out y1, out w1, out h1)
+        && p2.TryPredict(out x2, out y2, out w2, out h2)
+        && (double)w2 * h2 > (double)w1 * h1, $"p {w1}x{h1} e {w2}x{h2}");
+
+    // Global programado: con cadencia 2, el segundo frame Tras confirmar
+    // vuelve a global aunque la ROI sea fiable.
+    var pg = new RoiTracker { GlobalSearchEveryFrames = 2 };
+    pg.Update(300, 200, 100, 100);
+    pg.Update(308, 200, 100, 100);
+    pg.Update(316, 200, 100, 100);
+    Check("perfil: global programado no bloquea el primer frame",
+        pg.TryPredict(out _, out _, out _, out _));
+    Check("perfil: global programado fuerza global en la cadencia",
+        !pg.TryPredict(out _, out _, out _, out _));
+    Check("perfil: tras el global programado vuelve a predecir",
+        pg.TryPredict(out _, out _, out _, out _));
 }
 
 Console.WriteLine(failures == 0

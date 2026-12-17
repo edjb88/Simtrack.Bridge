@@ -98,6 +98,14 @@ namespace Simtrack.Kinect
         /// </summary>
         public double RecenterGain = 0.5;
 
+        /// <summary>
+        /// Cadencia de busqueda global periodica en frames (propuesta 3.5,
+        /// perfil Extended FOV: global periodico o por incertidumbre). 0 =
+        /// apagada, el comportamiento de referencia: global solo cuando la ROI
+        /// no es fiable (perdida, rancia o demasido grande).
+        /// </summary>
+        public int GlobalSearchEveryFrames;
+
         // --- contadores (telemetria) ---
         /// <summary>Frames en los que la busqueda se hizo sobre la ROI.</summary>
         public long RoiFrames;
@@ -127,6 +135,7 @@ namespace Simtrack.Kinect
         private double _vw, _vh;   // cambio de tamano (px/frame)
         private int _missed;
         private int _stale;
+        private int _framesSinceGlobal;
 
         // Kalman constante-velocidad de 8 estados: [cx,cy,vx,vy,w,h,vw,vh],
         // medicion de [cx,cy,w,h]. Matrices planas; sin dependencias externas.
@@ -151,6 +160,7 @@ namespace Simtrack.Kinect
             _vx = _vy = _vw = _vh = 0;
             _missed = 0;
             _stale = 0;
+            _framesSinceGlobal = 0;
             _kInit = false;
             _state = RoiState.Searching;
         }
@@ -205,6 +215,7 @@ namespace Simtrack.Kinect
 
             _missed = 0;
             _stale = 0;
+            _framesSinceGlobal = 0;
             Updates++;
         }
 
@@ -493,6 +504,20 @@ namespace Simtrack.Kinect
 
             if (!Enabled || !_hasFace || _lost || _missed > MaxMissed || _stale > MaxStaleFrames)
                 return false;
+
+            // Global programado (perfil Extended FOV): cada N frames se fuerza
+            // busqueda global aunque la ROI sea fiable, para no perderse un
+            // desplazamiento amplio que el predictor no ve.
+            if (GlobalSearchEveryFrames > 0)
+            {
+                _framesSinceGlobal++;
+
+                if (_framesSinceGlobal >= GlobalSearchEveryFrames)
+                {
+                    _framesSinceGlobal = 0;
+                    return false;
+                }
+            }
 
             double speed = Math.Sqrt(_vx * _vx + _vy * _vy);
             double margin = BaseMarginFraction * Math.Max(_w, _h)

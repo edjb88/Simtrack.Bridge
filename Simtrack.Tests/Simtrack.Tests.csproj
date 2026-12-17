@@ -17,6 +17,7 @@
     <Compile Include="..\Simtrack.Kinect\FaceAssociation.cs" Link="FaceAssociation.cs" />
     <Compile Include="..\Simtrack.Kinect\SpatialHint.cs" Link="SpatialHint.cs" />
     <Compile Include="..\Simtrack.Kinect\DepthStats.cs" Link="DepthStats.cs" />
+    <Compile Include="..\Simtrack.Kinect\TrackingProfile.cs" Link="TrackingProfile.cs" />
   </ItemGroup>
 
   <ItemGroup>
