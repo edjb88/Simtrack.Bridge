@@ -212,7 +212,7 @@ PR futuro pequeño.
 | 4 | Confirmado | Comentarios obsoletos sobre `DepthEnabled` y resolución de profundidad | Unificados con código/README |
 | 5 | Riesgo | Timestamp nativo ignorado: antigüedad = llegada, no captura | Documentado; validar en vivo |
 | 6 | Riesgo | Sin detección de pérdida de frames (sin secuencia) | Pendiente (requiere timestamp nativo) |
-| 7 | Riesgo | Sin reintentos de recuperación del dispositivo | Pendiente (requiere sensor) |
+| 7 | Riesgo | Sin reintentos de recuperación del dispositivo | Corregido (PR #47: `Reopen` cada 5 s durante el estancamiento; verificado en vivo) |
 | 8 | Hipótesis | El tearing residual (consumidor > 2 frames) es raro pero posible | Reevaluar en FASE 11 con profiling |
 
 ## 11. Tests que faltan
