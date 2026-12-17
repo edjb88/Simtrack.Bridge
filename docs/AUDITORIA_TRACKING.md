@@ -1,0 +1,118 @@
+# AUDITORIA_TRACKING — la ruta de tracking (FASE 2 del plan maestro)
+
+Última actualización: 2026-12-17 (PR #44). Complementa
+`docs/AUDITORIA_CAPTURA.md` (captura) y el plan maestro de seguimiento
+adaptativo. Formato: qué hace hoy la ruta, responsabilidades mezcladas,
+problemas y riesgos confirmados, y cambios con su verificación.
+
+## 1. La ruta actual, por etapas
+
+Entrada: frame RGB 640×480 (IR en luz baja) desde `FreenectHost`. Etapas por
+frame en `RgbHeadPose`:
+
+1. **Predicción de ROI** (opcional, opt-in): `RoiTracker.TryPredict` → recorte
+   letterbox centrado en lienzo 416×312 a la escala de entrenamiento; si falla,
+   frame completo.
+2. **Detección**: YuNet sobre el lienzo 416×312 (RGB: resize lineal; IR: gamma
+   + CLAHE 4.0). Cada candidata trae caja, confianza (columna 5 de YuNet) y 5
+   puntos de referencia.
+3. **Asociación**: `FaceAssociation.Select` (PR #44): distancia al último centro
+   conocido (hint) normalizada por el tamaño de referencia, consistencia de
+   tamaño con la cara anterior y confianza de YuNet; puertas duras de 260 px de
+   distancia y de relación de áreas [0.35, 2.8]; respaldo histórico a la caja
+   mayor (sin hint o todas fuera de puerta).
+4. **Puntos faciales**: recorte de la caja → CLAHE 3.0 → Facemark LBF 68 puntos.
+5. **Pose**: solvePnP (modelo en fórmula 2D, iterativo) + PnP alternativo opcional
+   → yaw/pitch/roll + X/Y/Z.
+6. **Validación** (host): error de reproyección, rango, spike, calidad y edad.
+7. **Filtrado y salida**: One Euro / cuaterniones → pose por UDP.
+
+Estado y quién lo posee:
+
+- **RoiTracker** (ruta ROI): fuente única de verdad de la máquina de estados
+  S/A/T/U/L, centro, tamaño, velocidad, escala, confianza, edad y re-adquisición.
+- **Host**: hint (última cara aceptada), filtros temporales, última X/Y/Z.
+- **RgbHeadPose**: hint y tamaño de la última caja aceptada (referencia de la
+  asociación); ya no duplica estado de predicción espacial.
+
+## 2. Responsabilidades mezcladas (punto 2.1 del plan)
+
+- Antes de PR #44: detección, asociación y primera validación estaban en
+  línea dentro de `RunDetection`: la selección era «la más cercana al hint» o
+  «la mayor», con corte de 260 px, **sin usar la confianza de YuNet ni la
+  consistencia de tamaño**. Con dos caras en cuadro podía engancha la pequeña
+  cercana o la grande ajena.
+- Después de PR #44: la asociación es una capa independiente
+  (`FaceAssociation.cs`, testeable con candidatas sintéticas). La validación
+  sigue repartida: `RgbHeadPose` (tamaño mínimo 40 px) y el host
+  (error/rango/spike/calidad). Se acepta como reparto documentado; un
+  refactor que una todas las puertas no es urgente.
+- Duplicación de estado: el host guarda la última cara y los filtros porque es
+  el respaldo cuando la ruta ROI está desactivada; documentado como reparto
+  (host = fuente del hint; RoiTracker = fuente de la ruta ROI), no como bug.
+
+## 3. Estado de cada punto del plan maestro
+
+- **2.2 Asociación**: implementada en PR #44. No se usa: consistencia de
+  profundidad (la profundidad llega después de la asociación; escenario de un
+  solo usuario → valor bajo). Registrado como hueco (T3).
+- **2.3 Modelo de estado**: RoiTracker es la fuente única de verdad de la ruta
+  ROI (centro, velocidad, tamaño, escala, confianza, edad, estado de
+  recuperación). La ruta global no tiene estado espacial más allá del hint.
+- **2.4 Predictor espacial**: EMA / α-β / Kalman implementados y comparados
+  (PRUEBAS §30); Kalman es el defecto en la ruta ROI. La ruta global no tiene
+  predictor espacial (el hint es la última cara aceptada; envejecce en movimiento
+  rápido) — hueco T1.
+- **2.5/2.6/2.7 ROI**: letterbox a escala de entrenamiento; margen adaptativo
+  que incluye escala; niveles de búsqueda según estado (ROI pequeña en tracking,
+  ampliada en miss/uncertain, frame completo en Lost); multi-escala por
+  escalado del margen; búsqueda progresiva (PR #40/#41).
+- **2.8 Puertas de re-adquisición**: auditadas: 260 px de hint (ahora dentro de
+  `FaceAssociation`), tamaño mínimo 40 px, error/rango/spike del host;
+  re-adquisición de RoiTracker con 3 hits limpios y re-centrado progresivo.
+  Riesgos confirmados: rechazo falso en movimiento rápido (260 px absolutos,
+  T2) y asociación falsa con varias caras (mitigado en PR #44).
+- **2.9 Separación de predicciones**: centro/tamaño/velocidad son componentes
+  separados del estado Kalman; la profundidad no se predice (se mide por frame)
+  y la orientación tampoco (se filtra por frame). Documentado, sin cambio.
+
+## 4. Problemas y riesgos confirmados
+
+| # | Problema | Evidencia | Gravedad | Acción |
+|---|----------|-----------|----------|--------|
+| T1 | La ruta global no tiene predicción de velocidad: el hint envejecce en movimiento rápido | código (sin predictor fuera de ROI) | media | ruta ROI opt-in; considerar α-β para el hint si la ruta global queda por defecto |
+| T2 | Puerta de 260 px en píxeles absolutos: depende de la escala (cara cerca vs lejos) | código + PRUEBAS | media | parcialmente mitigada por la relación de tamaño (PR #44); puerta consciente de escala pendiente |
+| T3 | La asociación no usa profundidad | código | baja | un solo usuario; registrado |
+| T4 | Validación repartida entre detector y host | código | baja | documentado; refactor no urgente |
+| T5 | La ruta ROI es opt-in: el tracking por defecto usa la ruta global | código/banderas | — | intencional (evidencia antes que intuición) |
+
+## 5. Cambios de PR #44
+
+- `FaceAssociation.cs`: capa de asociación independiente (distancia normalizada
+  por tamaño de referencia + consistencia de tamaño + confianza de YuNet;
+  puertas duras; respaldo a la caja mayor).
+- `RgbHeadPose.cs`: lectura de la confianza de YuNet (columna 5) en ambas rutas
+  de detección (ROI y global); selección vía `FaceAssociation`; registro del
+  tamaño de la última caja aceptada como referencia.
+- 6 tests unitarios nuevos con candidatas sintéticas: sin hint → mayor;
+  candidata única; tamaño+confianza ganan a la cercana pequeña; empate de
+  distancia y tamaño → mayor confianza; puerta de tamaño; todas fuera de puerta
+  → mayor.
+- `Build-Kinect.ps1` y `Simtrack.Tests.csproj` incluyen el nuevo fichero.
+
+## 6. Tests y resultados
+
+- Suite: 158/158 (152 anteriores + 6 de asociación).
+- Regresión por replay (sesión de referencia, ventana de 75 s, host viejo vs
+  nuevo): mismo perfil — frames/poses 26/25, `err` 3-5, `prof=ok`, `dist=72`,
+  `roi=0`, `est=-`, `age50/95` 6/7. Sesión de una cara: la selección no cambia;
+  la diferencia de `det50` (3.0→3.4) es ruido de CPU, no de lógica.
+- Sensor físico: este cambio no altera el comportamiento con una cara; la
+  prueba física multi-cara (dos personas en cuadro) queda pendiente (T-§7).
+
+## 7. Pendientes
+
+- Puerta de distancia consciente de escala (T2).
+- Predicción de velocidad para el hint de la ruta global (T1).
+- Consistencia de profundidad en la asociación (T3).
+- Prueba física multi-cara (requiere sensor y una segunda persona).

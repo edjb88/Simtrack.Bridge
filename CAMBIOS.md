@@ -99,6 +99,14 @@ Pendiente (no se ha medido ni cambiado el tracking):
   30 fps con `prof=ok`, `--no-depth` en vivo sin bloquear el tracking y soak
   de 5 minutos sin fuga ni cortes; el anuncio de apertura ahora refleja el
   estado real de la profundidad.
+- **FASE 2 del plan maestro (primera entrega)**: capa de asociación
+  independiente de las candidatas de YuNet (`FaceAssociation.cs`): distancia al
+  último centro conocido normalizada por el tamaño de referencia, consistencia
+  de tamaño con la cara anterior y confianza de YuNet (columna 5, antes
+  ignorada), con puertas duras de 260 px y de relación de áreas y respaldo a la
+  caja mayor; auditoría completa de la ruta de tracking en
+  `docs/AUDITORIA_TRACKING.md`; 6 tests nuevos (suite 158/158) y regresión por
+  replay sin cambios en sesión de una cara (PR #44).
 - 11: gate de reproyeccion automatico en la salida (hoy gate err>9 en el host y
   `MinQuality` en la app) con medicion antes/despues.
 - Firma del instalador (SmartScreen) si se consigue certificado.

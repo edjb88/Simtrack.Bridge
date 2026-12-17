@@ -1657,3 +1657,31 @@ driver MS; la recuperación es repetir el enlace con Zadig (libusbK).
 Interrupción/reanudación del USB en vivo, tormenta de cambios RGB↔IR bajo
 carga, capturas de 30-60 min, semántica del timestamp nativo y contador de
 frames descartados por obsolescencia (§31).
+
+## 33. FASE 2 del plan maestro: capa de asociación independiente (2026-12-17)
+
+Primera entrega de la FASE 2 (separación detección/asociación): la selección de
+cara deja de ser «la más cercana al hint o la mayor» y pasa por
+`FaceAssociation.cs`, que combina distancia al hint normalizada por el tamaño
+de referencia, consistencia de tamaño con la cara anterior y la confianza de
+YuNet (columna 5, antes ignorada), con puertas duras de 260 px y de relación de
+áreas [0.35, 2.8] y respaldo a la caja mayor. Auditoría completa de la ruta de
+tracking en `docs/AUDITORIA_TRACKING.md`.
+
+### Mediciones
+
+- **Tests unitarios** (6 nuevos, candidatas sintéticas): sin hint → caja mayor;
+  candidata única → esa; tamaño+confianza ganan a la cercana pequeña (el código
+  viejo elegía la cercana); empate de distancia y tamaño → mayor confianza;
+  puerta de tamaño penaliza escala erronea aunque sea la más cercana; todas
+  fuera de la puerta de distancia → mayor. Suite: **158/158**.
+- **Regresión por replay** (sesión de referencia, ventana de 75 s): host viejo
+  vs nuevo con el mismo perfil — frames/poses 26/25, `err` 3-5, `prof=ok`,
+  `dist=72`, `roi=0`, `est=-`, `age50/95` 6/7. En sesión de una cara la
+  selección no cambia; la variación de `det50` (3.0→3.4 ms) es ruido de CPU.
+
+### Pendientes registrados (AUDITORIA_TRACKING §4 y §7)
+
+Puerta de distancia consciente de escala (T2), predicción de velocidad para el
+hint de la ruta global (T1), consistencia de profundidad en la asociación (T3)
+y prueba física multi-cara (requiere sensor y segunda persona).

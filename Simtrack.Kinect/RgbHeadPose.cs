@@ -37,6 +37,10 @@ namespace Simtrack.Kinect
         /// devuelve varias.
         /// </summary>
         public double HintX = double.NaN;
+
+        /// <summary>Tamaño de la última caja aceptada (referencia de la capa
+        /// de asociacion; fase 2 del plan maestro).</summary>
+        private double _lastBoxW, _lastBoxH;
         public double HintY = double.NaN;
 
         /// <summary>
@@ -187,6 +191,7 @@ namespace Simtrack.Kinect
                 // y se anota el fallo.
                 float[] boxes = null;   // bx,by,bw,bh por cara, en globales
                 int boxCount = 0;
+                double[] scores = null; // confianza de YuNet por candidata
                 bool roiAttempted = false;
                 int rx, ry, rw, rh;
                 int drx = -1, dry = -1, drw = -1, drh = -1;   // para RoiDebug
@@ -227,6 +232,7 @@ namespace Simtrack.Kinect
                         {
                             boxCount = faces.Rows;
                             boxes = new float[boxCount * 4];
+                            scores = new double[boxCount];
 
                             byte[] rawCrop = new byte[faces.Rows * faces.Cols * 4];
                             System.Runtime.InteropServices.Marshal.Copy(faces.Data, rawCrop, 0, rawCrop.Length);
@@ -245,6 +251,7 @@ namespace Simtrack.Kinect
                                 boxes[r * 4 + 1] = (float)fy;
                                 boxes[r * 4 + 2] = (float)fw;
                                 boxes[r * 4 + 3] = (float)fh;
+                                scores[r] = BitConverter.ToSingle(rawCrop, (r * faces.Cols + 4) * 4);
                             }
                         }
                     }
@@ -274,6 +281,7 @@ namespace Simtrack.Kinect
 
                     boxCount = faces.Rows;
                     boxes = new float[boxCount * 4];
+                    scores = new double[boxCount];
 
                     double gScaleX = _width / (double)YunetWidth;
                     double gScaleY = _height / (double)YunetHeight;
@@ -284,60 +292,17 @@ namespace Simtrack.Kinect
                         boxes[r * 4 + 1] = (float)(BitConverter.ToSingle(raw, (r * faces.Cols + 1) * 4) * gScaleY);
                         boxes[r * 4 + 2] = (float)(BitConverter.ToSingle(raw, (r * faces.Cols + 2) * 4) * gScaleX);
                         boxes[r * 4 + 3] = (float)(BitConverter.ToSingle(raw, (r * faces.Cols + 3) * 4) * gScaleY);
+                        scores[r] = BitConverter.ToSingle(raw, (r * faces.Cols + 4) * 4);
                     }
                 }
 
-                int best = -1;
-                double bestArea = 0;
-                double bestDistance = double.MaxValue;
-
-                // Si sabemos donde estaba la cara, se prefiere la deteccion mas
-                // cercana a ese punto: al girar la cabeza YuNet a veces engancha
-                // otra cara (o un reflejo) y antes se elegia la mas grande, que
-                // producia saltos de 50 grados.
-                bool hasHint = !double.IsNaN(HintX) && !double.IsNaN(HintY);
-
-                for (var r = 0; r < boxCount; r++)
-                {
-                    double area = boxes[r * 4 + 2] * boxes[r * 4 + 3];
-
-                    if (hasHint)
-                    {
-                        double cx = boxes[r * 4 + 0] + boxes[r * 4 + 2] / 2.0;
-                        double cy = boxes[r * 4 + 1] + boxes[r * 4 + 3] / 2.0;
-                        double distance = Math.Sqrt((cx - HintX) * (cx - HintX) + (cy - HintY) * (cy - HintY));
-
-                        if (distance < bestDistance)
-                        {
-                            bestDistance = distance;
-                            best = r;
-                            bestArea = area;
-                        }
-                    }
-                    else if (area > bestArea)
-                    {
-                        bestArea = area;
-                        best = r;
-                    }
-                }
-
-                // Si la mas cercana esta lejisimos, no nos fiamos del hint.
-                if (hasHint && bestDistance > 260)
-                {
-                    best = -1;
-                    bestArea = 0;
-
-                    for (var r = 0; r < boxCount; r++)
-                    {
-                        double area = boxes[r * 4 + 2] * boxes[r * 4 + 3];
-
-                        if (area > bestArea)
-                        {
-                            bestArea = area;
-                            best = r;
-                        }
-                    }
-                }
+                // Asociacion de candidatas (fase 2, punto 2.2 del plan maestro):
+                // distancia al hint normalizada por el tamano de referencia,
+                // consistencia de tamano con la cara anterior y confianza de
+                // YuNet. Sin hint o con todas las candidatas fuera de la puerta
+                // de distancia, respaldo historico (la caja mayor).
+                int best = FaceAssociation.Select(boxCount, boxes, scores,
+                    HintX, HintY, _lastBoxW, _lastBoxH);
 
                 if (best < 0)
                 {
@@ -354,6 +319,8 @@ namespace Simtrack.Kinect
                 by = Math.Max(0, by);
                 bw = Math.Min(_width - bx, bw);
                 bh = Math.Min(_height - by, bh);
+                _lastBoxW = bw;
+                _lastBoxH = bh;
 
                 if (bw < 40 || bh < 40)
                 {

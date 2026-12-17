@@ -14,6 +14,7 @@
     <Compile Include="..\Simtrack.Kinect\FreenectHost.cs" Link="FreenectHost.cs" />
     <Compile Include="..\Simtrack.Kinect\SessionRecording.cs" Link="SessionRecording.cs" />
     <Compile Include="..\Simtrack.Kinect\RoiTracker.cs" Link="RoiTracker.cs" />
+    <Compile Include="..\Simtrack.Kinect\FaceAssociation.cs" Link="FaceAssociation.cs" />
   </ItemGroup>
 
   <ItemGroup>
