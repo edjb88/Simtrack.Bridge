@@ -208,3 +208,21 @@ El plan (Fase 4) pide perfiles seleccionables que compartan el mismo motor.
 - A/B físico de `extended` contra `precision` (criterio del plan: menos
   pérdidas/reacquisición en desplazamientos amplios sin falsas
   asociaciones) y máquina de estados/preview visibles (siguiente slice).
+
+### Slice 2: motivos y contadores del rastreador (PR #50)
+
+La propuesta §6 pide ver por qué se amplía la ROI o se busca en global, y
+contar pérdidas/reacquisiciones. Hecho:
+
+- `RoiTracker`: `LastGlobalReason` (motivo del último fallo: `disabled`,
+  `no-face`, `lost`, `missed`, `stale`, `scheduled`, `too-small`, `too-big`;
+  `-` cuando la última predicción tuvo éxito), contadores `Misses` y
+  `Reacquires`.
+- Telemetría: `g=` (frames globales), `m=` (perdidos), `r=` (requisiciones) y
+  `gr=` (motivo). El parser (`HostTelemetry`) los expone como
+  `GlobalFrames`/`Misses`/`Reacquires`/`GlobalReason`.
+- Tests (4): motivo sin cara, motivo de éxito, motivo `lost` tras perdidas
+  suficientes y conteo de reacquisition. Suite: 182/182.
+- Replay (75 s, ROI apagada): `g=0;m=0;r=0;gr=-` y perfil idéntico.
+
+Pendiente: preview visible (slice 3) y A/B físico de perfiles.

@@ -128,6 +128,10 @@ Pendiente (no se ha medido ni cambiado el tracking):
   programada cada 30 frames) con flag `--profile=`; defaults preservados sin
   flag (regresión por replay idéntica); 7 tests nuevos (suite 178/178)
   (PR #49).
+- **FASE 4 slice 2 (diagnóstico del rastreador)**: `LastGlobalReason` (motivo
+  del último fallo: perdida, rancio, programada, tamaño…) y contadores de
+  perdidos/requisiciones; telemetría `g=`/`m=`/`r=`/`gr=`; 4 tests nuevos
+  (suite 182/182) (PR #50).
 - 11: gate de reproyeccion automatico en la salida (hoy gate err>9 en el host y
   `MinQuality` en la app) con medicion antes/despues.
 - Firma del instalador (SmartScreen) si se consigue certificado.
