@@ -1463,3 +1463,92 @@ ruta de recorte con respaldo global, telemetria `roi=`, depuracion
 fase 2 (salto de frecuencia de YuNet para el ahorro de CPU real), resolver la
 diferencia de yaw/roll frente a la ruta global y validar en vivo con sensor
 (esta medicion es por replay porque el Kinect v1 no estaba disponible).
+
+## 30. Tracking adaptativo fase 2: predictores, estados y reacquisition (2026-12-17)
+
+### Qué se implementó
+
+Sobre la base de la fase 1 (PR #40), fase 2 de la propuesta:
+
+- **Predictores intercambiables** (`--predictor=ema|alphabeta|kalman`):
+  - `ema`: el de la fase 1 (referencia).
+  - `alphabeta`: filtro alpha-beta (α=0,4, β=0,3) sobre centro + velocidad.
+  - `kalman`: Kalman constante-velocidad de 8 estados
+    `[cx,cy,vx,vy,w,h,vw,vh]` con medicion de `[cx,cy,w,h]`, implementado en
+    logica pura (matrices planas, Gauss-Jordan 4x4 para la innovation).
+- **Maquina de estados** `Searching → Acquiring → Tracking`, con `Uncertain`
+  (perdida reciente) y `Lost` (perdida larga, busqueda global). Tres
+  detecciones limpias consecutivas para pasar a `Tracking` (nada de saltar a
+  una deteccion aislada).
+- **Reacquisition progresiva**: tras `Lost`, el estado se acerca a la nueva
+  deteccion una fraccion (`RecenterGain=0,5`) en vez de saltar; vuelve a
+  `Acquiring` y necesita confirmar antes de `Tracking`.
+- **Margen adaptativo**: crece con la velocidad (ya existia), las perdidas
+  (ya existia) y el **cambio de escala** `|vw|+|vh|` (nuevo, `ScaleGainPx=3`).
+- **Telemetria**: campo `est=` (S/A/T/U/L) en la linea de telemetry.
+- 11 tests unitarios nuevos (estados, reacquisition progresiva, comparacion
+  de predictores en sinteticos, margen de escala); suite completa en verde.
+
+### Profiling de CPU (complemento de la fase 0)
+
+Replay de 30 s midiendo el proceso host: completo 172 %, `--no-depth` 144 %,
+`--ir-video` 170 %. La lectura ingenua senalaria que la profundidad cuesta
+~28 puntos, pero el analisis estatico no lo cierra: en modo RGB el host no
+ejecuta la conversion depthRaw/FindHeadBox (rama IR) y `CentralDepthMm` es
+<1 ms. La varianza entre pasadas es de ~10 puntos, asi que la conclusion es
+provisional: **YuNet+LBF+PnP son ~5 ms/frame (~6 % de la CPU) y el resto del
+coste esta en la ruta de captura/conversion/CLAHE/GC**. Saltar la frecuencia
+de YuNet (pendiente) ahorro pequeno; la palanca grande de CPU es la captura.
+
+Nota de infraestructura: tres tests del protocolo `kinect:` fallan cuando la
+maquina esta saturada (el job de replay de fondo compite por CPU) y pasan en
+reproduccion limpia; son tests de timing, no regresiones.
+
+### Comparacion de predictores (propuesta 3.3 / fase 2)
+
+A nivel unitario (sinteticos deterministas, en la suite):
+
+- Rampa limpia (+4 px/frame): **EMA y alpha-beta son ambos insesgados** — la
+  velocidad de la EMA compensa su retardo de posicion en regimen permanente
+  (premisa inicial del test corregida con la simulacion).
+- Rampa con ruido determinista: alpha-beta mejora la **cola** del error de
+  prediccion (p95 3,3 px frente a 4,5 px de la EMA).
+- Inversion de direccion: la EMA es mas robusta (error medio 3,0 px frente a
+  4,7 px de alpha-beta, que sobrepasa); ninguno domina.
+- Kalman constante-velocidad: converge a <2 px en rampa constante.
+
+A nivel de replay (misma sesion `.skrec`, `--roi --roi-debug`, primera
+ventana de la grabacion; error de prediccion = distancia centro ROI
+propuesto ↔ centro de la caja realmente detectada):
+
+| predictor | pasadas | frames ROI | err pred med | err pred p95 | err pred max |
+| --- | --- | --- | --- | --- | --- |
+| ema | 35 s | 965 | 2,2 | 6,0 | 8,7 |
+| alphabeta | 35 s | 995 | 2,5 | 6,4 | 10,5 |
+| kalman | 35 s | 997 | **1,6** | **4,0** | 9,4 |
+
+Ventana de 60 s (retencion, mismos frames de inicio):
+
+| config | CPU | poses | rechazos err>9px |
+| --- | --- | --- | --- |
+| base (sin `--roi`) | 156 % | 1677 | 30 |
+| `--roi --predictor=ema` | 168 % | 1580 | 135 |
+| `--roi --predictor=alphabeta` | 149 % | 1604 | 118 |
+| `--roi --predictor=kalman` | 168 % | **1640** | **46** |
+
+Lectura: **Kalman es el mejor predictor en ambas pasadas** (error de
+prediccion mas bajo y retencion casi igual a la base; en la ventana de 60 s
+publica 1640 poses frente a 1580/1604 de EMA/alpha-beta). Mecanismo
+consistente con la hipotesis de §29: mejor centro previsto → ROI mejor
+centrada → cajas de YuNet mas ajustadas → menos estiramiento de LBF → menos
+rechazos por error. La CPU de la ruta ROI sigue siendo ~12 puntos por encima
+de la base (overhead del letterbox); el ahorro real requiere el salto de
+frecuencia (pendiente) y la palanca grande esta en la captura (profiling
+arriba).
+
+### Decision
+
+`--predictor=kalman` queda como **defecto de la ruta `--roi`** (la ruta sigue
+opt-in por la diferencia yaw/roll de §29). Pendientes honestos: salto de
+frecuencia de YuNet, resolver la diferencia yaw/roll, validar en vivo con
+sensor y estudiar la ruta de captura como palanca de CPU.
