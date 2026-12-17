@@ -141,6 +141,10 @@ Pendiente (no se ha medido ni cambiado el tracking):
   `extended` con movimientos guiados: `extended` muestra global programada +
   recuperación tras pérdida sin falsas asociaciones; la diferencia bajo estrés
   queda pendiente de una corrida donde `precision` pierda el rastro (PR #52).
+- **Riesgos 5-6 de captura**: timestamps nativos usados — `FrameLossDetector`
+  por hueco (duplicados y jitter ignorados) y telemetría `df=`/`nl=` con el
+  retraso del frame entregado en el reloj del sensor; periodo medido 66 ms
+  (~15 fps por flujo con profundidad) (PR #53).
 - 11: gate de reproyeccion automatico en la salida (hoy gate err>9 en el host y
   `MinQuality` en la app) con medicion antes/despues.
 - Firma del instalador (SmartScreen) si se consigue certificado.

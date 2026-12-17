@@ -210,8 +210,8 @@ PR futuro pequeño.
 | 2 | Confirmado | Profundidad obsoleta bloqueaba todo el tracking RGB | Corregido (depth opcional en entrega) + test |
 | 3 | Confirmado | Carrera de cambio de modo RGB↔IR (buffer viejo con longitud nueva) | Corregido (verificación de vigencia bajo lock) |
 | 4 | Confirmado | Comentarios obsoletos sobre `DepthEnabled` y resolución de profundidad | Unificados con código/README |
-| 5 | Riesgo | Timestamp nativo ignorado: antigüedad = llegada, no captura | Documentado; validar en vivo |
-| 6 | Riesgo | Sin detección de pérdida de frames (sin secuencia) | Pendiente (requiere timestamp nativo) |
+| 5 | Riesgo | Timestamp nativo ignorado: antigüedad = llegada, no captura | Cerrado (PR #53): `nl=` publica el retraso del frame entregado respecto al último capturado en ms del reloj nativo; `nl=0` estable en vivo |
+| 6 | Riesgo | Sin detección de pérdida de frames (sin secuencia) | Cerrado (PR #53): `FrameLossDetector` por hueco en el timestamp nativo; `df=` estable en vivo; duplicados y jitter ignorados |
 | 7 | Riesgo | Sin reintentos de recuperación del dispositivo | Corregido (PR #47: `Reopen` cada 5 s durante el estancamiento; verificado en vivo) |
 | 8 | Hipótesis | El tearing residual (consumidor > 2 frames) es raro pero posible | Reevaluar en FASE 11 con profiling |
 
@@ -296,3 +296,25 @@ Prueba física (tapar la lente RGB ~5-10 s y destapar):
   Telemetría `br=`/`ibr=` para poder auditar estos valores sin repetir pruebas.
 
 Pendiente de verdad: capturas de 30-60 min y timestamps nativos (§9-§10).
+
+## 16. Riesgos 5-6: timestamps nativos y pérdida de frames (PR #53)
+
+El callback de libfreenect ya traía un timestamp nativo que el host ignoraba.
+Hecho (FreenectHost + `FrameLossDetector.cs`):
+
+- Unidad medida: 1/30 de microsegundo (delta de 1 000 143 unidades por frame;
+  se convierte a ms dividiendo por 30000).
+- Periodo medido callback a callback: **~15 fps por flujo con la profundidad
+  activada** (deltas 66-67 ms). El `fps=` del host no sirve como referencia: el
+  bucle consume el último slot publicado. El detector usa 66 ms; si un flujo
+  llegara a 30 fps subcontaría pérdidas simples (limitación documentada).
+- `FrameLossDetector`: hueco ≤1,5 periodos = jitter; patrón «hueco 0 seguido de
+  2 periodos» = entrega duplicada del mismo frame (medido en vivo) y se ignora;
+  el resto cuenta como frames perdidos, acumulado.
+- Telemetría `df=` (perdidos, video+profundidad) y `nl=` (retraso del frame
+  entregado respecto al último capturado, ms del reloj nativo). El parser
+  `HostTelemetry` los expone (`DroppedFrames`/`NativeLagMs`).
+
+Verificación en vivo (PRUEBAS 41): `df=` estable (28, del estancamiento de
+arranque) y `nl=0` en ventanas consecutivas; suite 190/190 con 8 tests nuevos
+(cadencia, jitter, huecos, duplicados, cuenta hacia atrás).

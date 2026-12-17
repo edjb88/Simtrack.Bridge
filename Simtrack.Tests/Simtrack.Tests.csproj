@@ -18,6 +18,7 @@
     <Compile Include="..\Simtrack.Kinect\SpatialHint.cs" Link="SpatialHint.cs" />
     <Compile Include="..\Simtrack.Kinect\DepthStats.cs" Link="DepthStats.cs" />
     <Compile Include="..\Simtrack.Kinect\TrackingProfile.cs" Link="TrackingProfile.cs" />
+    <Compile Include="..\Simtrack.Kinect\FrameLossDetector.cs" Link="FrameLossDetector.cs" />
   </ItemGroup>
 
   <ItemGroup>

@@ -1839,3 +1839,21 @@ de pérdidas bajo estrés no quedó aislada: haría falta una corrida donde
 criterio completo del plan (§9). Queda registrado como pendiente.
 
 Logs: `_tools/roiprobe/ab_prec.log`, `ab_ext.log`.
+
+## 41. Riesgos 5-6: timestamps nativos y pérdida de frames (2026-12-17)
+
+Medición del timestamp nativo del callback de libfreenect (unidad 1/30 µs,
+delta 1 000 143 por frame) y del ritmo real por callback: **~15 fps por flujo
+con la profundidad activada** (deltas 66-67 ms; el `fps=` del host miente porque
+consume el último slot publicado). `FrameLossDetector` con periodo 66 ms, jitter
+≤1,5 periodos ignorado y patrón duplicado (hueco 0 + 2 periodos) ignorado.
+Telemetría `df=`/`nl=`.
+
+- En vivo (20 s, `--roi`): `df=28` estable en ventanas consecutivas (estancamiento
+  de arranque, sin crecimiento) y `nl=0`; perfil intacto.
+- Suite **190/190** (8 nuevos: primer timestamp, cadencia, jitter 40 ms, hueco
+  100 ms = 2 perdidos, cuenta hacia atrás, duplicados 0/+66 ignorados, salto de
+  2 periodos sin duplicado sí cuenta).
+
+Limitación documentada: si un flujo llegara a 30 fps el detector subcontaría
+pérdidas simples de un frame (AUDITORIA_CAPTURA §16).
