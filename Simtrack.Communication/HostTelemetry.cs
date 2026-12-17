@@ -43,6 +43,12 @@ public sealed class HostTelemetry
     public double Reacquires { get; init; }
     public string GlobalReason { get; init; } = string.Empty;
 
+    // Riesgos 5-6 de la auditoria de captura: frames perdidos detectados por
+    // hueco en los timestamps nativos y retraso del frame entregado respecto
+    // al ultimo capturado (ms del reloj del dispositivo).
+    public double DroppedFrames { get; init; }
+    public double NativeLagMs { get; init; }
+
     public DateTime ReceivedAt { get; init; } = DateTime.UtcNow;
 
     public static HostTelemetry? TryParse(string text)
@@ -59,6 +65,7 @@ public sealed class HostTelemetry
         string mode = string.Empty;
         double g = 0, m = 0, r = 0;
         string gr = string.Empty;
+        double df = 0, nl = 0;
         int known = 0;
 
         foreach (string part in text.Split(';'))
@@ -99,6 +106,8 @@ public sealed class HostTelemetry
                 case "m": if (TryNumber(value, out number)) { m = number; known++; } break;
                 case "r": if (TryNumber(value, out number)) { r = number; known++; } break;
                 case "gr": gr = value; known++; break;
+                case "df": if (TryNumber(value, out number)) { df = number; known++; } break;
+                case "nl": if (TryNumber(value, out number)) { nl = number; known++; } break;
             }
         }
 
@@ -132,7 +141,9 @@ public sealed class HostTelemetry
             GlobalFrames = g,
             Misses = m,
             Reacquires = r,
-            GlobalReason = gr
+            GlobalReason = gr,
+            DroppedFrames = df,
+            NativeLagMs = nl
         };
     }
 

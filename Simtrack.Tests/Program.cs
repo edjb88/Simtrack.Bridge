@@ -1098,6 +1098,29 @@ double Deg(double rad) => rad * 180.0 / Math.PI;
         !rr.TryPredict(out _, out _, out _, out _) && rr.LastGlobalReason == "lost");
     rr.Update(320, 200, 100, 100);
     Check("roi: reacquisition contada", rr.Reacquires == 1 && rr.Misses == 5);
+
+    // Riesgos 5-6 de la auditoria de captura: deteccion de perdida de frames
+    // por hueco en los timestamps nativos del sensor.
+    {
+        var det = new FrameLossDetector(33);
+        Check("flujos: primer timestamp no cuenta nada", det.Feed(1000) == 0 && det.Dropped == 0);
+        Check("flujos: cadencia normal sin perdida", det.Feed(1033) == 0 && det.Feed(1066) == 0 && det.Dropped == 0);
+        Check("flujos: jitter de 40 ms se ignora", det.Feed(1106) == 0 && det.Dropped == 0);
+        Check("flujos: hueco de 100 ms cuenta 2 perdidos", det.Feed(1206) == 2 && det.Dropped == 2);
+        Check("flujos: hueco de 1 ms hacia atras no resta", det.Feed(900) == 0 && det.Dropped == 2);
+        Check("flujos: vuelta a cadencia suma normal", det.Feed(933) == 0 && det.Dropped == 2);
+    }
+
+    // Duplicados medidos en vivo: mismo timestamp dos veces y salto de 2
+    // periodos es entrega repetida, no perdida (PRUEBAS 41).
+    {
+        var dup = new FrameLossDetector(33);
+        Check("flujos duplicados: patrón 0/+66 no cuenta perdida",
+            dup.Feed(0) == 0 && dup.Feed(0) == 0 && dup.Feed(66) == 0 && dup.Feed(66) == 0
+            && dup.Feed(132) == 0 && dup.Feed(132) == 0 && dup.Dropped == 0);
+        Check("flujos duplicados: salto de 2 periodos sin duplicado si cuenta",
+            dup.Feed(198) == 0 && dup.Feed(264) == 1 && dup.Dropped == 1);
+    }
 }
 
 Console.WriteLine(failures == 0

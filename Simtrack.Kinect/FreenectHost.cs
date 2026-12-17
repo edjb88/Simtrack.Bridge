@@ -136,6 +136,36 @@ namespace Simtrack.Kinect
         private static long _videoFrames;
         private static long _depthFrames;
 
+        // Riesgos 5-6 de la auditoria de captura: timestamps nativos del sensor.
+        // El callback de libfreenect trae ms del reloj del dispositivo; se usan
+        // para detectar huecos (perdida de frames) y para medir el retraso del
+        // frame entregado respecto al ultimo frame capturado, sin depender de
+        // la hora de llegada.
+        //
+        // Unidad medida (PRUEBAS 41): el timestamp llega en unidades de 1/30 de
+        // microsegundo (1 000 000 unidades por frame a 30 fps, delta medido
+        // 1 000 143 con jitter). Se convierte a ms dividiendo por 30000 para
+        // que el detector y la telemetria trabajen en milisegundos.
+        //
+        // Periodo medido (PRUEBAS 41): con la profundidad activada, cada flujo
+        // (video y profundidad) entrega a ~15 fps (deltas de 66-67 ms por
+        // callback, medidos callback a callback). El detector usa ese periodo:
+        // una perdida real a 15 fps (hueco de 133 ms) cuenta 1 frame. Si un
+        // flujo llegara a 30 fps el detector subcontaria perdidas simples
+        // (limitacion documentada); el fps del host no es fiable para esto
+        // porque el bucle consume el ultimo slot publicado.
+        private const long NativeTsUnitsPerMs = 30000;
+        private static readonly FrameLossDetector VideoLoss = new FrameLossDetector(66);
+        private static readonly FrameLossDetector DepthLoss = new FrameLossDetector(66);
+        private static readonly bool TsDebug =
+            Environment.GetEnvironmentVariable("SIMTRACK_TS_DEBUG") == "1";
+        private static long _tsDbgV;
+        private static long _tsDbgD;
+        private static long _videoNativeTs = -1;
+        private static long _videoPublishedTs = -1;
+        private static long _depthNativeTs = -1;
+        private static long _depthPublishedTs = -1;
+
         /// <summary>
         /// Pedir el flujo de profundidad (640x480 en mm). Activado por defecto:
         /// es lo que usa la Z del sistema y lo que graban las sesiones de
@@ -159,6 +189,32 @@ namespace Simtrack.Kinect
         public int VideoHeight { get { return _videoHeight; } }
         public long VideoFrames { get { return Interlocked.Read(ref _videoFrames); } }
         public long DepthFrames { get { return Interlocked.Read(ref _depthFrames); } }
+
+        /// <summary>Frames perdidos detectados en el flujo de video (huecos del timestamp nativo).</summary>
+        public long VideoDroppedFrames { get { return VideoLoss.Dropped; } }
+
+        /// <summary>Frames perdidos detectados en el flujo de profundidad.</summary>
+        public long DepthDroppedFrames { get { return DepthLoss.Dropped; } }
+
+        /// <summary>
+        /// Retraso del frame de video entregado respecto al ultimo frame
+        /// capturado, en ms del reloj del dispositivo (0 si ninguno disponible).
+        /// A diferencia de la antiguedad por llegada, esta medida es del reloj
+        /// de captura: si el driver o el USB retienen frames, crece.
+        /// </summary>
+        public long VideoNativeLagMs
+        {
+            get
+            {
+                long last = Volatile.Read(ref _videoNativeTs);
+                long pub = Volatile.Read(ref _videoPublishedTs);
+
+                if (last < 0 || pub < 0)
+                    return 0;
+
+                return last - pub;
+            }
+        }
 
         /// <summary>
         /// Cierra y reabre el dispositivo desde cero (init + open + configuracion).
@@ -414,6 +470,13 @@ namespace Simtrack.Kinect
 
         private static void OnVideo(IntPtr dev, IntPtr data, uint timestamp)
         {
+            long tsMs = timestamp / NativeTsUnitsPerMs;
+            VideoLoss.Feed(tsMs);
+            Volatile.Write(ref _videoNativeTs, tsMs);
+
+            if (TsDebug && Interlocked.Increment(ref _tsDbgV) <= 45)
+                Console.WriteLine("ts video=" + tsMs + " vdropped=" + VideoLoss.Dropped);
+
             int slot = _videoWrite % SlotCount;
             byte[] target;
 
@@ -436,6 +499,7 @@ namespace Simtrack.Kinect
                 {
                     Volatile.Write(ref _videoPublished, slot);
                     _videoAt = DateTime.UtcNow;
+                    Volatile.Write(ref _videoPublishedTs, tsMs);
                 }
 
                 _videoWrite = slot + 1;
@@ -446,6 +510,13 @@ namespace Simtrack.Kinect
 
         private static void OnDepth(IntPtr dev, IntPtr data, uint timestamp)
         {
+            long tsMs = timestamp / NativeTsUnitsPerMs;
+            DepthLoss.Feed(tsMs);
+            Volatile.Write(ref _depthNativeTs, tsMs);
+
+            if (TsDebug && Interlocked.Increment(ref _tsDbgD) <= 45)
+                Console.WriteLine("ts depth=" + tsMs + " ddropped=" + DepthLoss.Dropped);
+
             int slot = _depthWrite % SlotCount;
             short[] target;
 
@@ -465,6 +536,7 @@ namespace Simtrack.Kinect
                 {
                     Volatile.Write(ref _depthPublished, slot);
                     _depthAt = DateTime.UtcNow;
+                    Volatile.Write(ref _depthPublishedTs, tsMs);
                 }
 
                 _depthWrite = slot + 1;

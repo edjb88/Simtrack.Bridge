@@ -412,6 +412,10 @@ Los CSV crudos de las sesiones citadas en [PRUEBAS.md](PRUEBAS.md) estan en
   <https://docs.rs/head-tracking-rs>
 - **Linuxtrack** — implementa el mismo puente NPClient en Wine.
 - OpenCV `solvePnP` (IPPE, SQPnP) — sobre el problema de PnP con pocos puntos.
+- **Hoja de ruta maestra 2026-2027** — objetivo global del proyecto (arquitectura
+  multisensor, independencia de Microsoft SDK, Kinect V1/V2, face/body/hand
+  tracking y reconstrucción funcional de Brekel): `docs/ROADMAP_MAESTRA_2026_2027.md`.
+  Se ejecuta al cerrar las fases en curso del plan de tracking adaptable.
 
 ## Licencia
 
