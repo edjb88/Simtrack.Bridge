@@ -137,6 +137,10 @@ Pendiente (no se ha medido ni cambiado el tracking):
   banda con estado/motivo/contadores; `LastRoi*` en el rastreador y
   `SIMTRACK_PREVIEW_SNAPSHOT_EVERY=1` para verificar el snapshot por frame
   (PR #51).
+- **FASE 4 slice 4 (A/B físico)**: mediciones en vivo de `precision` vs
+  `extended` con movimientos guiados: `extended` muestra global programada +
+  recuperación tras pérdida sin falsas asociaciones; la diferencia bajo estrés
+  queda pendiente de una corrida donde `precision` pierda el rastro (PR #52).
 - 11: gate de reproyeccion automatico en la salida (hoy gate err>9 en el host y
   `MinQuality` en la app) con medicion antes/despues.
 - Firma del instalador (SmartScreen) si se consigue certificado.
