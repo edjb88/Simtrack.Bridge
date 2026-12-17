@@ -115,6 +115,9 @@ software del controlador" → Acción → Buscar cambios de hardware.
   flujo de profundidad va aparte.
 - **Near mode no existe** en el sensor de Xbox: la bandera se acepta pero el
   flujo de profundidad deja de entregar fotogramas. No se usa.
+- Si el flujo de profundidad se detiene o queda obsoleto (>500 ms, ajustable
+  con `--max-age-ms=`), el tracking no se congela: la Z cae al tamaño de cara y
+  el log lo indica. `--no-depth` desactiva la profundidad desde el arranque.
 
 ## Calibración
 

@@ -1552,3 +1552,69 @@ arriba).
 opt-in por la diferencia yaw/roll de §29). Pendientes honestos: salto de
 frecuencia de YuNet, resolver la diferencia yaw/roll, validar en vivo con
 sensor y estudiar la ruta de captura como palanca de CPU.
+
+## 31. Auditoría de captura (FASE 1 del plan maestro) y correcciones (2026-12-17)
+
+Informe completo en `docs/AUDITORIA_CAPTURA.md` (diagrama del pipeline, doble
+buffering, concurrencia, timestamps, profundidad, contradicciones, problemas
+confirmados y riesgos, tests que faltan, orden de implementación). Resumen de
+lo verificado y cambiado:
+
+### Hallazgos confirmados por inspección (sin sensor)
+
+1. **Tearing en el doble buffer**: con dos slots, el productor reescribe el
+   slot que el consumidor lee en cuanto completa dos frames; con el consumo
+   (~30-60 ms) superando un periodo de frame (33 ms), el consumidor podía leer
+   un frame a medio escribir. Demostrable por la secuencia de locks.
+2. **La profundidad obsoleta bloqueaba el RGB**: `TryGetFrames` devolvía
+   `false` si la profundidad tenía >500 ms aunque el vídeo estuviera fresco →
+   un glitch del stream de profundidad congelaba todo el tracking en silencio.
+   Contra el criterio «la pérdida de profundidad no bloquea el tracking RGB».
+3. **Carrera en el cambio de modo RGB↔IR**: `ApplyVideoMode` reasignaba los
+   buffers bajo lock, pero el callback copiaba sin lock; un frame en vuelo
+   podía ir al buffer viejo con la longitud del nuevo (921 600 vs 624 640 B).
+4. **Contradicciones de documentación**: los comentarios de `FreenectHost`
+   decían «profundidad desactivada por defecto» y «320×240 por defecto», pero
+   el campo es `true` y se pide 640×480 (el README confirma el comportamiento
+   actual). Unificados con código y README.
+
+### Cambios implementados (mínimos y aislados)
+
+- **Triple buffer con publicación atómica** (`FreenectHost`): tres slots por
+  flujo, `Volatile.Write` del slot publicado, copia fuera del lock y verificación
+  de vigencia (`_video[slot] == target`) que además cierra la carrera de cambio
+  de modo. El tearing residual solo aparece si el consumidor se atrasa más de
+  dos frames completos (~66-100 ms); se reevaluará en FASE 11 con profiling.
+- **Profundidad opcional en la entrega** (`FreenectHost` y `SessionReplayer`):
+  si falta o está vieja se devuelve el vídeo con `depth = null`; el host ya
+  caía a Z por tamaño de cara. El arranque (`WaitForFrames`) ya no depende de
+  la profundidad.
+- **`--max-age-ms=`**: umbral de obsolescencia configurable
+  (`FreenectHost.MaxAgeMs`, defecto 500 ms); el replayer usa el mismo valor.
+- **Aviso de captura estancada**: tras 5 s sin frames nuevos, log cada 10 s
+  (antes el fallo era silencioso para siempre).
+- **`FreenectHost.cs` añadido al csproj de tests**: antes solo se compilaba con
+  csc para el host; ahora la suite lo compila y el test de profundidad ausente
+  es posible.
+
+### Verificación
+
+- Host (csc C#5) y tests (Roslyn) en verde tras los cambios.
+- Suite completa: **152/152** (151 previas + 1 nueva: «captura: profundidad
+  declarada pero ausente no bloquea el RGB» — sesión `.skrec` con cabecera de
+  profundidad activada y sin eventos de profundidad; el replayer entrega los 3
+  frames de vídeo con `depth = null` y llega a EOF; antes devolvía `false` en
+  bucle).
+- Replay de la sesión de referencia (9 741 frames) tras el cambio: sin
+  regresiones en la ruta de entrega (la suite de protocolo `kinect:` pasa sin
+  carga de fondo).
+
+### Pendientes de FASE 1 (requieren sensor o más evidencia)
+
+- Pruebas físicas: captura 30/60 min, interrupción/reanudación, pérdida de
+  profundidad en vivo, tormenta de cambios RGB↔IR bajo carga.
+- Timestamp nativo de libfreenect: semántica por validar (hoy la antigüedad es
+  de llegada; la diferencia real de captura RGB↔depth sigue sin medirse).
+- Contador de frames descartados por obsolescencia (mayor valor diagnóstico;
+  cabe en un PR pequeño futuro).
+- Recuperación/reapertura del dispositivo tras `freenect_process_events < 0`.

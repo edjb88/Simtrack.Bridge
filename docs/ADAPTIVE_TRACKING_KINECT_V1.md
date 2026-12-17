@@ -4,7 +4,7 @@
 RoiTracker con predictores intercambiables (`--predictor=ema|alphabeta|kalman`),
 máquina de estados con reacquisitions progresivas, detección por recorte
 letterbox con respaldo global, telemetría `roi=`/`est=`, depuración
-`--roi-debug`, 151 comprobaciones unitarias y A/B por replay `.skrec`
+`--roi-debug`, 152 comprobaciones unitarias y A/B por replay `.skrec`
 (PRUEBAS §29-§30). Kalman es el predictor por defecto de la ruta ROI (mejor
 error de predicción y retención en dos pasadas de replay).
 El A/B muestra mejor retención y CPU/fps iguales, pero yaw/roll difieren ~3-4°

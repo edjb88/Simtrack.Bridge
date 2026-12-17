@@ -81,10 +81,19 @@ Pendiente (no se ha medido ni cambiado el tracking):
   defecto en la ruta ROI), maquina de
   estados Searching/Acquiring/Tracking/Uncertain/Lost con reacquisition
   progresiva, margen adaptativo a velocidad/perdidas/escala y telemetria `est=`.
-  Tests unitarios 151/151; A/B por replay `.skrec` (PRUEBAS §29-§30). La ruta
+  Tests unitarios 152/152; A/B por replay `.skrec` (PRUEBAS §29-§30). La ruta
   sigue apagada por defecto: yaw/roll difieren ~3-4° de mediana frente a la
   ruta global. Pendiente: resolver esa diferencia, validación en vivo con
   sensor y palanca de CPU en la ruta de captura (PRUEBAS §30) (PR #40-#41).
+- **FASE 1 del plan maestro (captura)**: auditoría completa de la ruta de
+  captura (`docs/AUDITORIA_CAPTURA.md`) y correcciones justificadas: triple
+  buffer con publicación atómica (cierra el tearing cuando el consumo se atrasa
+  más de un frame y la carrera de cambio de modo RGB↔IR), la profundidad
+  obsoleta o ausente ya no bloquea el tracking RGB (`depth=null` y Z por
+  tamaño de cara; test nuevo que codifica el criterio), umbral de obsolescencia
+  configurable (`--max-age-ms=`, defecto 500 ms), aviso de captura estancada y
+  unificación de los comentarios obsoletos sobre `DepthEnabled` y la resolución
+  de profundidad (PR #42).
 - 11: gate de reproyeccion automatico en la salida (hoy gate err>9 en el host y
   `MinQuality` en la app) con medicion antes/despues.
 - Firma del instalador (SmartScreen) si se consigue certificado.
