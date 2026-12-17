@@ -16,7 +16,8 @@
   conmutables + profundidad en mm, todo a la vez por el mismo USB.
 - **Detección**: YuNet (red neuronal) + LBF (68 puntos) en RGB, a los ~30 fps
   reales del sensor; Haar + LBF en IR (luz baja), con ROI de profundidad. El
-  host procesa solo frames nuevos.
+  host procesa solo frames nuevos. Ventana predictiva experimental para YuNet
+  (`--roi` en el host, apagada por defecto; A/B y decision en PRUEBAS §29).
 - **Rotación**: yaw por geometría 2D de la malla (centros de ojos, boca y nariz
   promediados); pitch y roll por `solvePnP` (ZYX). Focal configurable
   (`FocalPx`, `--focal=`); compensación del ángulo del motor (`Rx(t)`).
