@@ -60,18 +60,19 @@ Estado y quién lo posee:
   ROI (centro, velocidad, tamaño, escala, confianza, edad, estado de
   recuperación). La ruta global no tiene estado espacial más allá del hint.
 - **2.4 Predictor espacial**: EMA / α-β / Kalman implementados y comparados
-  (PRUEBAS §30); Kalman es el defecto en la ruta ROI. La ruta global no tiene
-  predictor espacial (el hint es la última cara aceptada; envejecce en movimiento
-  rápido) — hueco T1.
+  (PRUEBAS §30); Kalman es el defecto en la ruta ROI. La ruta global tenía el
+  hint como la última cara aceptada (envejecce en movimiento rápido, T1); desde
+  PR #45 el hint global pasa por `SpatialHint` (EMA de velocidad recortada que
+  lidera el último centro aceptado y se reinicia en pérdida).
 - **2.5/2.6/2.7 ROI**: letterbox a escala de entrenamiento; margen adaptativo
   que incluye escala; niveles de búsqueda según estado (ROI pequeña en tracking,
   ampliada en miss/uncertain, frame completo en Lost); multi-escala por
   escalado del margen; búsqueda progresiva (PR #40/#41).
-- **2.8 Puertas de re-adquisición**: auditadas: 260 px de hint (ahora dentro de
-  `FaceAssociation`), tamaño mínimo 40 px, error/rango/spike del host;
+- **2.8 Puertas de re-adquisición**: auditadas: puerta de hint (ahora dentro de
+  `FaceAssociation`, consciente de escala desde PR #45: [260, 520] px según el
+  tamaño de referencia), tamaño mínimo 40 px, error/rango/spike del host;
   re-adquisición de RoiTracker con 3 hits limpios y re-centrado progresivo.
-  Riesgos confirmados: rechazo falso en movimiento rápido (260 px absolutos,
-  T2) y asociación falsa con varias caras (mitigado en PR #44).
+  Riesgos confirmados: asociación falsa con varias caras (mitigado en PR #44).
 - **2.9 Separación de predicciones**: centro/tamaño/velocidad son componentes
   separados del estado Kalman; la profundidad no se predice (se mide por frame)
   y la orientación tampoco (se filtra por frame). Documentado, sin cambio.
@@ -80,8 +81,8 @@ Estado y quién lo posee:
 
 | # | Problema | Evidencia | Gravedad | Acción |
 |---|----------|-----------|----------|--------|
-| T1 | La ruta global no tiene predicción de velocidad: el hint envejecce en movimiento rápido | código (sin predictor fuera de ROI) | media | ruta ROI opt-in; considerar α-β para el hint si la ruta global queda por defecto |
-| T2 | Puerta de 260 px en píxeles absolutos: depende de la escala (cara cerca vs lejos) | código + PRUEBAS | media | parcialmente mitigada por la relación de tamaño (PR #44); puerta consciente de escala pendiente |
+| T1 | La ruta global no tiene predicción de velocidad: el hint envejecce en movimiento rápido | código (sin predictor fuera de ROI) | media | **resuelto en PR #45**: `SpatialHint` (EMA de velocidad recortada por eje) para el hint global |
+| T2 | Puerta de 260 px en píxeles absolutos: depende de la escala (cara cerca vs lejos) | código + PRUEBAS | media | **mitigado en PR #45**: puerta consciente de escala [260, 520] px; el suelo de 260 px en caras lejanas sigue apoyándose en tamaño y confianza |
 | T3 | La asociación no usa profundidad | código | baja | un solo usuario; registrado |
 | T4 | Validación repartida entre detector y host | código | baja | documentado; refactor no urgente |
 | T5 | La ruta ROI es opt-in: el tracking por defecto usa la ruta global | código/banderas | — | intencional (evidencia antes que intuición) |
@@ -100,19 +101,34 @@ Estado y quién lo posee:
   → mayor.
 - `Build-Kinect.ps1` y `Simtrack.Tests.csproj` incluyen el nuevo fichero.
 
+### PR #45 (T1 + T2)
+
+- `SpatialHint.cs`: EMA de velocidad del centro (recortada a ±60 px/eje/frame)
+  que predice el centro del siguiente frame; se reinicia en pérdida de
+  detección. El host lo usa para el hint global (antes: último centro plano).
+- `FaceAssociation.cs`: puerta de distancia consciente de escala
+  `clamp(2.6 × tamaño de referencia, 260, 520)` px; sin tamaño de referencia se
+  mantiene los 260 px absolutos.
+- 8 tests nuevos (2 de puerta escalada y suelo; 6 de `SpatialHint`: primer
+  centro, convergencia de la EMA, recorte por eje, reinicio en pérdida).
+
 ## 6. Tests y resultados
 
-- Suite: 158/158 (152 anteriores + 6 de asociación).
+- Suite: 166/166 (152 anteriores + 6 de asociación + 2 de puerta escalada + 6
+  de `SpatialHint`).
 - Regresión por replay (sesión de referencia, ventana de 75 s, host viejo vs
   nuevo): mismo perfil — frames/poses 26/25, `err` 3-5, `prof=ok`, `dist=72`,
   `roi=0`, `est=-`, `age50/95` 6/7. Sesión de una cara: la selección no cambia;
   la diferencia de `det50` (3.0→3.4) es ruido de CPU, no de lógica.
+- Regresión por replay tras PR #45 (misma ventana): mismo perfil —
+  frames/poses 27-28, `err` 3.9-4.4, `prof=ok`, `dist=72`, `roi=0`, `est=-`,
+  `age50/95` 6/7.
 - Sensor físico: este cambio no altera el comportamiento con una cara; la
   prueba física multi-cara (dos personas en cuadro) queda pendiente (T-§7).
 
 ## 7. Pendientes
 
-- Puerta de distancia consciente de escala (T2).
-- Predicción de velocidad para el hint de la ruta global (T1).
 - Consistencia de profundidad en la asociación (T3).
 - Prueba física multi-cara (requiere sensor y una segunda persona).
+- Validación física del `SpatialHint` en movimiento rápido real (el replay de
+  referencia es de movimiento lento; el recorte a ±60 px/eje es conservador).

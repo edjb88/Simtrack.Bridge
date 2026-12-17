@@ -68,6 +68,21 @@ namespace Simtrack.Kinect
             double refArea = refW > 0 && prevH > 0 ? refW * prevH : 0;
             double refDist = refW > 0 ? refW : 40.0;
 
+            // Puerta consciente de escala (T2): con una cara grande (cercana)
+            // los 260 px absolutos quedan cortos en movimiento rapido y la
+            // cara correcta quedaba fuera de puerta. La puerta escala con el
+            // tamano de referencia, con suelo de 260 px (para caras lejanas
+            // sigue mandando tamano y confianza) y techo de 520 px.
+            double gatePx = HintMaxDistancePx;
+
+            if (refW > 0)
+            {
+                double refSize = prevH > refW ? prevH : refW;
+                gatePx = refSize * 2.6;
+                if (gatePx < HintMaxDistancePx) gatePx = HintMaxDistancePx;
+                if (gatePx > 520) gatePx = 520;
+            }
+
             int best = -1;
             double bestCost = double.MaxValue;
 
@@ -80,7 +95,7 @@ namespace Simtrack.Kinect
                 double dist = Math.Sqrt(dx * dx + dy * dy);
 
                 // Puerta dura de distancia: mas lejos que esto, no es nuestra cara.
-                if (dist > HintMaxDistancePx)
+                if (dist > gatePx)
                     continue;
 
                 double cost = dist / refDist;
