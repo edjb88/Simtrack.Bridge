@@ -237,3 +237,25 @@ PR futuro pequeño.
 
 Pendiente de FASE 1 (cuando haya sensor): §7 recuperación, §8 contador de
 descartes, §9 pruebas físicas.
+
+## 13. Actualización post-reinicio del PC (2026-12-17): sensor verificado
+
+Tras reiniciar el PC, la cámara del Kinect apareció enlazada al driver
+Microsoft «Kinect for Windows Camera» (`KinectCamera`, INF oem51-oem55) en vez
+de libusbK: `freenect_open_device` fallaba con `LIBUSB_ERROR_NOT_SUPPORTED`
+(-12) aunque libusb enumeraba 1 dispositivo. Se reinstaló el driver con Zadig
+2.9 (libusbK, INF oem49 ya presente en el almacén) y el sensor quedó operativo:
+
+- RGB 640×480 a 30 fps con profundidad `prof=ok`, poses fluyendo y tilt real
+  del motor (-26°). PRUEBAS §32.
+- `--no-depth` en vivo: 30/30 poses con Z por tamaño de cara — el criterio
+  «la pérdida de profundidad no bloquea el tracking RGB» verificado en el
+  hardware, no solo en replay.
+- Soak de 5 minutos: memoria 101,5 → 103,8 MB sin fuga, handles y hilos
+  estables, sin cortes ni avisos de estancamiento.
+
+Nota operativa: una actualización de Windows o una reenumulación del USB puede
+devolver la cámara al driver MS; la recuperación es re-enlazar con Zadig
+(libusbK). Las pruebas físicas que siguen pendientes (interrupción/reanudación
+del USB, tormenta RGB↔IR, 30-60 min) quedan registradas en §9-§10 y en
+PRUEBAS §32.
