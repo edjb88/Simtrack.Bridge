@@ -64,6 +64,7 @@ Assetto Corsa EVO, Assetto Corsa, iRacing y otros juegos con soporte TrackIR.
 ```
 Kinect v1 (RGB/IR + profundidad)  --UDP 4246 (cm + grados)-->  Simtrack.App
 Tracker externo (OpenTrack)       --UDP 4247 (6 double)----->  Simtrack.App
+Amethyst (plugin_SimtrackBridge)  --UDP 4247 (6 double)----->  Simtrack.App
 Simtrack.App  --~220 Hz-->  FT_SharedMem (108 bytes)  -->  juegos FreeTrack
 Simtrack.App  --NPClient64.dll/NPClient.dll-->  juegos TrackIR
 ```
@@ -391,6 +392,25 @@ Los CSV crudos de las sesiones citadas en [PRUEBAS.md](PRUEBAS.md) estan en
 MIT; ver `LICENSE` (incluye la lista de terceros: OpenCvSharp/OpenCV, YuNet, LBF,
 libfreenect/libusb).
 
+## Amethyst / K2VR (integración)
+
+[Amethyst](https://docs.k2vr.tech) (K2VR, antes KinectToVR) es una plataforma
+modular de tracking para **cuerpo completo en VR** con Kinect v2/360,
+PSMoveService y owoTrack, con plugins C# (`ITrackingDevice`/`IServiceEndpoint`)
+y salida a SteamVR/OSC. Simtrack.Bridge cubre otro hueco: **cabeza 6DOF para
+simracing** con Kinect v1, publicando en memoria compartida FreeTrack y en la
+interfaz TrackIR/NPClient que leen Assetto Corsa, iRacing, etc. Son
+complementarios, no competitivos.
+
+En `amethyst/` hay un **servicio de Amethyst** (`plugin_SimtrackBridge.dll`)
+que reenvía la cabeza que calcula Amethyst (con el sensor que sea: Kinect
+v2/360, owoTrack, PSMove…) al tracker externo de Simtrack.Bridge por UDP 4247
+en el formato OpenTrack. Así cualquier sensor compatible con Amethyst puede
+alimentar el emulador TrackIR sin cambios en la app. Instrucciones:
+[amethyst/README.md](amethyst/README.md). Compila en CI (job
+`amethyst-plugin`); la prueba en vivo con Amethyst + sensor pendiente de
+hardware (PRUEBAS §18).
+
 ## Estructura
 
 | Proyecto | Contenido |
@@ -401,6 +421,7 @@ libfreenect/libusb).
 | `Simtrack.Output` | `FTTypes` y `FreeTrackWriter` (memoria compartida 108 B) |
 | `Simtrack.Tests` | Tests mínimos sin framework (`dotnet run --project Simtrack.Tests`); corren en la CI |
 | `Simtrack.Kinect` | `KinectHost` (bucle freenect, motor, One Euro, gate, calidad, tilt, secuencia), `FreenectHost` (libfreenect + frames/edad), `RgbHeadPose` (YuNet + LBF + CLAHE + yaw 2D + PnP) |
+| `amethyst/` | Plugin de Amethyst/K2VR (`plugin_SimtrackBridge`): servicio UDP que alimenta el tracker externo con la cabeza de Amethyst |
 
 ## Formato del tracker externo (4247)
 

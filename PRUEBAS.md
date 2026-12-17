@@ -1323,3 +1323,26 @@ referencia y de un criterio mal calibrado, no necesariamente del diseno. Segun
 resuelve con la prueba del espejo en Assetto Corsa; implementar en el host antes de
 tener datos limpios es prematuro. **No se ha tocado codigo del host en esta seccion**;
 las herramientas offline quedan como arnes de validacion.
+
+## 28. Plugin de Amethyst/K2VR para el tracker externo (2026-12-17)
+
+- `amethyst/plugin_SimtrackBridge` implementa `IServiceEndpoint` del contrato
+  `Amethyst.Plugins.Contract` 1.3.0 (net8.0, x64): en cada `Heartbeat()` lee
+  `Host.GetHookJointPose()` (posicion + cuaternianion de la cabeza) y envia por
+  UDP 48 bytes a 127.0.0.1:4247: x, y, z (m, Z negada por la convencion
+  OpenVR) y yaw, pitch, roll (rad) descompuestos del cuaternion con la misma
+  formula que el plugin OSC oficial de Amethyst. El receptor de Simtrack
+  (`ExternalPoseReceiver`) ya admite ese formato (unidades m/rad por defecto),
+  asi que no hace falta tocar la app.
+- Configuracion por clave del plugin (`host`, `port`) con valores por defecto;
+  sin interfaz de ajustes. Aviso en el log si no hay nada escuchando.
+- **Verificado**: compilacion en CI (job `amethyst-plugin` de build.yml,
+  0 errores) y en local contra el paquete NuGet; el ensamblado generado es
+  `plugin_SimtrackBridge.dll` (13 KB, sin dependencias bundladas: el contrato
+  lo aporta Amethyst).
+- **Pendiente de prueba en vivo**: la cadena completa Amethyst + sensor
+  (Kinect v2/360 u owoTrack) -> plugin -> Simtrack.Bridge -> juego requiere
+  hardware que no esta en el PC de desarrollo (ahi solo hay Kinect v1, que
+  Amethyst no usa directamente). Hasta entonces, la conversion de ejes y la
+  latencia del plugin no estan medidas; si algun eje sale invertido en el
+  juego, se corrige con los ajustes de inversion de ejes de Simtrack.Bridge.
