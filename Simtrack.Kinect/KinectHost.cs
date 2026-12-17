@@ -659,6 +659,15 @@ namespace Simtrack.Kinect
 
         /// <summary>Dibuja la malla de 68 puntos y guarda el JPEG para la app.</summary>
         private static readonly bool DebugPreview = Environment.GetEnvironmentVariable("SIMTRACK_PREVIEW_DEBUG") == "1";
+        private static bool _overlayErrLogged;
+
+        /// <summary>
+        /// Con SIMTRACK_PREVIEW_SNAPSHOT_EVERY=1 el snapshot no se consume tras
+        /// el primer frame: se reescribe en cada frame. Util para verificar el
+        /// overlay de diagnostico en un frame con deteccion.
+        /// </summary>
+        private static readonly bool SnapshotEveryFrame =
+            Environment.GetEnvironmentVariable("SIMTRACK_PREVIEW_SNAPSHOT_EVERY") == "1";
 
         private static void ComposePreview(byte[] gray, byte[] colorRaw, RgbHeadPose pose, double yaw, double pitch, double roll, bool drawMesh = true)
         {
@@ -788,6 +797,68 @@ namespace Simtrack.Kinect
                     new OpenCvSharp.Scalar(0, 220, 120),
                     1);
 
+                // Diagnostico del rastreador en el preview (fase 4, propuesta
+                // 6): rectangulo de ROI, centro predicho y estado/motivos/
+                // contadores. Solo se dibuja con rastreador activo y cliente de
+                // preview (ComposePreview ya esta condicionado a PreviewWanted).
+                RoiTracker roi = pose.Roi;
+
+                if (roi != null && roi.LastRoiW > 0 && roi.LastRoiH > 0)
+                {
+                    try
+                    {
+                        OpenCvSharp.Cv2.Rectangle(
+                            color,
+                            new OpenCvSharp.Point(roi.LastRoiX, roi.LastRoiY),
+                            new OpenCvSharp.Point(roi.LastRoiX + roi.LastRoiW, roi.LastRoiY + roi.LastRoiH),
+                            new OpenCvSharp.Scalar(0, 255, 255),
+                            1);
+
+                        // Centro predicho (cruz magenta); el centro detectado ya
+                        // esta marcado por el rectangulo verde de la cara.
+                        int pcx = roi.LastRoiX + roi.LastRoiW / 2;
+                        int pcy = roi.LastRoiY + roi.LastRoiH / 2;
+
+                        OpenCvSharp.Cv2.Line(color,
+                            new OpenCvSharp.Point(pcx - 8, pcy), new OpenCvSharp.Point(pcx + 8, pcy),
+                            new OpenCvSharp.Scalar(255, 0, 255), 2);
+                        OpenCvSharp.Cv2.Line(color,
+                            new OpenCvSharp.Point(pcx, pcy - 8), new OpenCvSharp.Point(pcx, pcy + 8),
+                            new OpenCvSharp.Scalar(255, 0, 255), 2);
+
+                        string estLine = string.Format("est {0}  roi {1}x{2}  {3}  g={4} m={5} r={6}",
+                            RoiStateChar(roi.State), roi.LastRoiW, roi.LastRoiH,
+                            roi.LastGlobalReason, roi.GlobalFrames, roi.Misses, roi.Reacquires);
+
+                        // Fondo oscuro atras del texto: sobre ventanas claras el
+                        // blanco puro desaparece (verificado en replay).
+                        OpenCvSharp.Cv2.Rectangle(color,
+                            new OpenCvSharp.Point(6, 78), new OpenCvSharp.Point(400, 96),
+                            new OpenCvSharp.Scalar(0, 0, 0), -1);
+
+                        OpenCvSharp.Cv2.PutText(
+                            color,
+                            estLine,
+                            new OpenCvSharp.Point(10, 90),
+                            OpenCvSharp.HersheyFonts.HersheySimplex,
+                            0.55,
+                            new OpenCvSharp.Scalar(255, 255, 255),
+                            1);
+                    }
+                    catch (Exception exOverlay)
+                    {
+                        if (_overlayErrLogged)
+                        {
+                            // Una sola vez: no inunda el log.
+                        }
+                        else
+                        {
+                            _overlayErrLogged = true;
+                            Console.WriteLine("Preview overlay fallo: " + exOverlay.Message);
+                        }
+                    }
+                }
+
                 byte[] jpeg;
                 OpenCvSharp.Cv2.ImEncode(".jpg", color, out jpeg, new OpenCvSharp.ImageEncodingParam(OpenCvSharp.ImwriteFlags.JpegQuality, 75));
 
@@ -810,7 +881,8 @@ namespace Simtrack.Kinect
                         Console.WriteLine("Preview: " + ex.Message);
                     }
 
-                    _previewSnapshotPath = null;
+                    if (!SnapshotEveryFrame)
+                        _previewSnapshotPath = null;
                 }
             }
         }

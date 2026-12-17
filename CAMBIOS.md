@@ -132,6 +132,11 @@ Pendiente (no se ha medido ni cambiado el tracking):
   del último fallo: perdida, rancio, programada, tamaño…) y contadores de
   perdidos/requisiciones; telemetría `g=`/`m=`/`r=`/`gr=`; 4 tests nuevos
   (suite 182/182) (PR #50).
+- **FASE 4 slice 3 (preview)**: overlay de diagnóstico en la vista de cámara
+  (solo con cliente de preview): rectángulo de ROI, cruz del centro predicho y
+  banda con estado/motivo/contadores; `LastRoi*` en el rastreador y
+  `SIMTRACK_PREVIEW_SNAPSHOT_EVERY=1` para verificar el snapshot por frame
+  (PR #51).
 - 11: gate de reproyeccion automatico en la salida (hoy gate err>9 en el host y
   `MinQuality` en la app) con medicion antes/despues.
 - Firma del instalador (SmartScreen) si se consigue certificado.
