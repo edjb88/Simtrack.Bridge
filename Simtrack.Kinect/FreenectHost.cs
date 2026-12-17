@@ -7,7 +7,12 @@ namespace Simtrack.Kinect
     /// <summary>
     /// Captura con libfreenect. El stream de video puede ser RGB (color) o IR
     /// (infrarrojos), conmutable en caliente; la profundidad en mm va aparte.
-    /// Usa doble buffer con intercambio de referencias para no clonar arrays.
+    /// Usa tres buffers con publicacion atomica del slot completo para no
+    /// clonar arrays ni leer un frame a medio escribir (auditoria de captura,
+    /// docs/AUDITORIA_CAPTURA.md): con dos slots, un consumidor mas lento que
+    /// dos periodos de frame leia el slot que el productor ya reescribia
+    /// (rasgado). Con tres, el rasgado solo aparece si el consumidor se atrasa
+    /// mas de dos frames completos.
     /// </summary>
     internal sealed class FreenectHost : IKinectSource
     {
@@ -106,13 +111,19 @@ namespace Simtrack.Kinect
         private static readonly FrameCallback VideoCb = OnVideo;
         private static readonly FrameCallback DepthCb = OnDepth;
 
-        // Doble buffer: los callbacks escriben en [write] y el consumidor lee [read].
-        private static byte[][] _video = new byte[2][];
-        private static short[][] _depth = new short[2][];
+        // Tres slots por flujo. El callback de captura escribe en [_videoWrite]
+        // y publica el slot completo con Volatile.Write; el consumidor lee el
+        // slot publicado. Un slot publicado es inmutable hasta que el productor
+        // lo reutilice (tres frames despues), asi que no hay lectura a medio
+        // escribir. El lock solo protege la reasignacion de modo (cambio RGB/IR)
+        // y la copia del callback queda fuera del lock.
+        private const int SlotCount = 3;
+        private static byte[][] _video = new byte[SlotCount][];
+        private static short[][] _depth = new short[SlotCount][];
         private static int _videoWrite;
         private static int _depthWrite;
-        private static int _videoRead = -1;
-        private static int _depthRead = -1;
+        private static volatile int _videoPublished = -1;
+        private static volatile int _depthPublished = -1;
 
         private static int _videoWidth = 640;
         private static int _videoHeight = 480;
@@ -122,10 +133,20 @@ namespace Simtrack.Kinect
         private static long _depthFrames;
 
         /// <summary>
-        /// Pedir tambien el flujo de profundidad (640x480). Desactivado por
-        /// defecto: en este equipo satura el USB y libfreenect pierde paquetes.
+        /// Pedir el flujo de profundidad (640x480 en mm). Activado por defecto:
+        /// es lo que usa la Z del sistema y lo que graban las sesiones de
+        /// referencia. Historya: en este equipo el depth a 640x480 satura el
+        /// USB (libfreenect pierde paquetes, "Invalid magic"); con el driver
+        /// libusbK la captura es estable (PRUEBAS.md). --no-depth lo apaga y
+        /// la Z cae al tamano de cara.
         /// </summary>
         public static bool DepthEnabled = true;
+
+        /// <summary>
+        /// Antiguedad maxima (ms) de un frame para entregarlo. configurable
+        /// (--max-age-ms del host); por defecto 500 ms, el valor historico.
+        /// </summary>
+        public static int MaxAgeMs = 500;
         private static int _videoFormat = VideoRgb;
 
         public bool IsOpen { get { return _dev != IntPtr.Zero; } }
@@ -154,40 +175,36 @@ namespace Simtrack.Kinect
                 throw new InvalidOperationException("freenect_open_device fallo (" + rc + "). Driver libusbK?");
             }
 
-            // 320x240 en mm: la cuarta parte de ancho de banda que 640x480,
-            // que era lo que saturaba el USB y llenaba el log de "Invalid magic".
-            FrameMode depth = freenect_find_depth_mode(1, 5); // 640x480 mm (unico formato valido)
+            // Profundidad 640x480 en mm (resolucion 1, formato 5: el unico modo
+            // de profundidad valido del Kinect v1). Ver DepthEnabled arriba.
+            FrameMode depth = freenect_find_depth_mode(1, 5);
 
-            // La profundidad a 640x480 satura el USB en este equipo (libfreenect
-            // pierde paquetes y escupe "Invalid magic") y en la practica solo se
-            // usaba para validar Z, que ya se calcula por tamano de cara. Se deja
-            // desactivada por defecto; con --depth se vuelve a pedir.
             if (!DepthEnabled)
             {
                 Console.WriteLine("Freenect: profundidad desactivada (--no-depth); Z por tamano de cara.");
             }
             else
             {
+                if (depth.IsValid == 0 || depth.Bytes <= 0 || depth.Width <= 0 || depth.Height <= 0)
+                    throw new InvalidOperationException("Modo de profundidad no valido");
 
-            if (depth.IsValid == 0 || depth.Bytes <= 0 || depth.Width <= 0 || depth.Height <= 0)
-                throw new InvalidOperationException("Modo de profundidad no valido");
+                rc = freenect_set_depth_mode(_dev, depth);
 
-            rc = freenect_set_depth_mode(_dev, depth);
+                if (rc != 0)
+                    throw new InvalidOperationException("freenect_set_depth_mode fallo (" + rc + ")");
 
-            if (rc != 0)
-                throw new InvalidOperationException("freenect_set_depth_mode fallo (" + rc + ")");
+                freenect_set_depth_callback(_dev, DepthCb);
 
-            freenect_set_depth_callback(_dev, DepthCb);
-            _depth[0] = new short[depth.Width * depth.Height];
-            _depth[1] = new short[depth.Width * depth.Height];
-            _depthWrite = 0;
-            _depthRead = -1;
+                for (var i = 0; i < SlotCount; i++)
+                    _depth[i] = new short[depth.Width * depth.Height];
 
-            rc = freenect_start_depth(_dev);
+                _depthWrite = 0;
+                _depthPublished = -1;
 
-            if (rc != 0)
-                throw new InvalidOperationException("freenect_start_depth fallo (" + rc + ")");
+                rc = freenect_start_depth(_dev);
 
+                if (rc != 0)
+                    throw new InvalidOperationException("freenect_start_depth fallo (" + rc + ")");
             }
 
             ApplyVideoMode(VideoRgb, true);
@@ -222,10 +239,12 @@ namespace Simtrack.Kinect
                 _videoFormat = format;
                 _videoWidth = mode.Width;
                 _videoHeight = mode.Height;
-                _video[0] = new byte[mode.Bytes];
-                _video[1] = new byte[mode.Bytes];
+
+                for (var i = 0; i < SlotCount; i++)
+                    _video[i] = new byte[mode.Bytes];
+
                 _videoWrite = 0;
-                _videoRead = -1;
+                _videoPublished = -1;
                 _videoAt = DateTime.MinValue;
             }
 
@@ -259,19 +278,31 @@ namespace Simtrack.Kinect
 
         private static void OnVideo(IntPtr dev, IntPtr data, uint timestamp)
         {
-            int slot = _videoWrite;
-            byte[] target = _video[slot];
+            int slot = _videoWrite % SlotCount;
+            byte[] target;
 
-            if (target == null)
-                return;
+            lock (Gate)
+            {
+                target = _video[slot];
 
+                if (target == null)
+                    return;
+            }
+
+            // La copia queda fuera del lock (el consumidor solo lo toma brevemente).
             Marshal.Copy(data, target, 0, target.Length);
 
             lock (Gate)
             {
-                _videoRead = slot;
-                _videoWrite = 1 - slot;
-                _videoAt = DateTime.UtcNow;
+                // Si el modo cambio mientras se copiaba, el slot ya no esta
+                // vigente: no se publica (el frame es del modo anterior).
+                if (_video[slot] == target)
+                {
+                    Volatile.Write(ref _videoPublished, slot);
+                    _videoAt = DateTime.UtcNow;
+                }
+
+                _videoWrite = slot + 1;
             }
 
             Interlocked.Increment(ref _videoFrames);
@@ -279,19 +310,28 @@ namespace Simtrack.Kinect
 
         private static void OnDepth(IntPtr dev, IntPtr data, uint timestamp)
         {
-            int slot = _depthWrite;
-            short[] target = _depth[slot];
+            int slot = _depthWrite % SlotCount;
+            short[] target;
 
-            if (target == null)
-                return;
+            lock (Gate)
+            {
+                target = _depth[slot];
+
+                if (target == null)
+                    return;
+            }
 
             Marshal.Copy(data, target, 0, target.Length);
 
             lock (Gate)
             {
-                _depthRead = slot;
-                _depthWrite = 1 - slot;
-                _depthAt = DateTime.UtcNow;
+                if (_depth[slot] == target)
+                {
+                    Volatile.Write(ref _depthPublished, slot);
+                    _depthAt = DateTime.UtcNow;
+                }
+
+                _depthWrite = slot + 1;
             }
 
             Interlocked.Increment(ref _depthFrames);
@@ -299,7 +339,14 @@ namespace Simtrack.Kinect
 
         /// <summary>
         /// Devuelve las referencias a los ultimos buffers completos (sin copiar).
-        /// El llamante no debe modificarlos: los callbacks escriben en el otro slot.
+        /// El llamante no debe modificarlos: los callbacks escriben en otro slot
+        /// hasta tres frames despues de publicar este.
+        ///
+        /// La profundidad es opcional en la entrega: si falta o esta vieja se
+        /// devuelve video con depth=null (el host cae a Z por tamano de cara).
+        /// Antes, una profundidad obsoleta devolvia false y bloqueaba todo el
+        /// tracking RGB (auditoria de captura, criterio "la perdida de
+        /// profundidad no bloquea el tracking RGB").
         /// </summary>
         public bool TryGetFrames(out byte[] video, out bool isIr, out short[] depth)
         {
@@ -309,24 +356,25 @@ namespace Simtrack.Kinect
                 depth = null;
                 isIr = _videoFormat == VideoIr10;
 
-                if (_videoRead < 0)
+                int vslot = Volatile.Read(ref _videoPublished);
+
+                if (vslot < 0 || _video[vslot] == null)
                     return false;
 
-                if ((DateTime.UtcNow - _videoAt).TotalMilliseconds > 500)
+                if ((DateTime.UtcNow - _videoAt).TotalMilliseconds > MaxAgeMs)
                     return false;
+
+                video = _video[vslot];
 
                 if (DepthEnabled)
                 {
-                    if (_depthRead < 0)
-                        return false;
+                    int dslot = Volatile.Read(ref _depthPublished);
 
-                    if ((DateTime.UtcNow - _depthAt).TotalMilliseconds > 500)
-                        return false;
-
-                    depth = _depth[_depthRead];
+                    if (dslot >= 0 && _depth[dslot] != null
+                        && (DateTime.UtcNow - _depthAt).TotalMilliseconds <= MaxAgeMs)
+                        depth = _depth[dslot];
                 }
 
-                video = _video[_videoRead];
                 return video != null;
             }
         }
@@ -364,7 +412,9 @@ namespace Simtrack.Kinect
             {
                 lock (Gate)
                 {
-                    return _videoRead < 0 ? 999.0 : (DateTime.UtcNow - _videoAt).TotalMilliseconds;
+                    return Volatile.Read(ref _videoPublished) < 0
+                        ? 999.0
+                        : (DateTime.UtcNow - _videoAt).TotalMilliseconds;
                 }
             }
         }
@@ -376,7 +426,9 @@ namespace Simtrack.Kinect
             {
                 lock (Gate)
                 {
-                    return !DepthEnabled || _depthRead < 0 ? 999.0 : (DateTime.UtcNow - _depthAt).TotalMilliseconds;
+                    return !DepthEnabled || Volatile.Read(ref _depthPublished) < 0
+                        ? 999.0
+                        : (DateTime.UtcNow - _depthAt).TotalMilliseconds;
                 }
             }
         }
@@ -440,12 +492,14 @@ namespace Simtrack.Kinect
 
             lock (Gate)
             {
-                _video[0] = null;
-                _video[1] = null;
-                _depth[0] = null;
-                _depth[1] = null;
-                _videoRead = -1;
-                _depthRead = -1;
+                for (var i = 0; i < SlotCount; i++)
+                {
+                    _video[i] = null;
+                    _depth[i] = null;
+                }
+
+                Volatile.Write(ref _videoPublished, -1);
+                Volatile.Write(ref _depthPublished, -1);
             }
         }
     }

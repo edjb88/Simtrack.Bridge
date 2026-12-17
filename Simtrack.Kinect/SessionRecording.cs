@@ -407,17 +407,19 @@ namespace Simtrack.Kinect
             if (_video == null)
                 return false;
 
-            // Mismas reglas de frescura que el sensor real (500 ms).
-            if ((DateTime.UtcNow - _lastVideoAt).TotalMilliseconds > 500.0)
+            // Mismas reglas de frescura que el sensor real (FreenectHost.MaxAgeMs,
+            // 500 ms por defecto).
+            if ((DateTime.UtcNow - _lastVideoAt).TotalMilliseconds > FreenectHost.MaxAgeMs)
                 return false;
 
-            if (_depthEnabled)
-            {
-                if (_depth == null || (DateTime.UtcNow - _lastDepthAt).TotalMilliseconds > 500.0)
-                    return false;
-
+            // La profundidad es opcional en la entrega, igual que en el sensor
+            // vivo: si falta o esta vieja se devuelve el video con depth=null
+            // (el host cae a Z por tamano de cara). Antes una profundidad
+            // obsoleta devolvia false y bloqueaba todo el tracking RGB.
+            if (_depthEnabled
+                && _depth != null
+                && (DateTime.UtcNow - _lastDepthAt).TotalMilliseconds <= FreenectHost.MaxAgeMs)
                 depth = _depth;
-            }
 
             video = _video;
             isIr = _isIr;

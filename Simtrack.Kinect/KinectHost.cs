@@ -67,6 +67,12 @@ namespace Simtrack.Kinect
         /// <summary>Lo pone el hilo de control (orden "quit") para salir limpio.</summary>
         private static volatile bool _quitRequested;
 
+        // Diagnostico de captura estancada (auditoria de captura 1.4): si
+        // TryGetFrames falla de forma continuada, se avisa una vez cada 10 s
+        // tras 5 s sin frames nuevos, en vez de sonar en silencio para siempre.
+        private static DateTime _stallSince = DateTime.MinValue;
+        private static DateTime _stallWarnedAt = DateTime.MinValue;
+
         /// <summary>Volcado de z por tamano de cara vs profundidad (calibracion).</summary>
         private static System.IO.StreamWriter _depthDump;
 
@@ -304,6 +310,20 @@ namespace Simtrack.Kinect
 
                     if (arg == "--no-depth")
                         FreenectHost.DepthEnabled = false;
+
+                    // Antiguedad maxima de un frame para entregarlo (ms). Por
+                    // defecto 500 ms; subirlo tolera capturas lentas, bajarlo
+                    // descarta frames viejos antes (auditoria de captura 1.4).
+                    if (arg.StartsWith("--max-age-ms="))
+                    {
+                        int maxAge;
+
+                        if (int.TryParse(arg.Substring("--max-age-ms=".Length), out maxAge) && maxAge > 0)
+                            FreenectHost.MaxAgeMs = maxAge;
+                        else
+                            Console.WriteLine("--max-age-ms: valor no valido; se usan " +
+                                FreenectHost.MaxAgeMs + " ms.");
+                    }
 
                     if (arg.StartsWith("--dump-depth="))
                     {
@@ -1326,9 +1346,24 @@ namespace Simtrack.Kinect
                         break;
                     }
 
+                    DateTime stallNow = DateTime.UtcNow;
+
+                    if (_stallSince == DateTime.MinValue)
+                        _stallSince = stallNow;
+                    else if ((stallNow - _stallSince).TotalMilliseconds > 5000
+                        && (stallNow - _stallWarnedAt).TotalMilliseconds > 10000)
+                    {
+                        _stallWarnedAt = stallNow;
+                        Console.WriteLine("Captura estancada: sin frames nuevos desde hace " +
+                            (int)(stallNow - _stallSince).TotalMilliseconds + " ms (antiguedad maxima " +
+                            FreenectHost.MaxAgeMs + " ms; revisar USB/sensor).");
+                    }
+
                     System.Threading.Thread.Sleep(3);
                     continue;
                 }
+
+                _stallSince = DateTime.MinValue;
 
                 // Diferencia de antiguedad entre el frame de video y el de
                 // profundidad: si son de instantes distintos no se mezclan.
@@ -2039,8 +2074,8 @@ namespace Simtrack.Kinect
             if (depth == null || depth.Length < 320 * 240)
                 return 0;
 
-            // El flujo puede venir a 640x480 o a 320x240 (este ultimo ocupa la
-            // cuarta parte de USB y es el que se pide por defecto).
+            // Se pide 640x480 (FreenectHost.Open); la rama de 320x240 es
+            // defensiva por si el modo cambiasse en una version futura.
             int dw = depth.Length >= 640 * 480 ? 640 : 320;
             int dh = depth.Length >= 640 * 480 ? 480 : 240;
             double scale = dw / 640.0;

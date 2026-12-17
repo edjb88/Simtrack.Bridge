@@ -617,12 +617,10 @@ double Deg(double rad) => rad * 180.0 / Math.PI;
         int rgbFrames = 0, irFrames = 0, depthDeliveries = 0;
         bool contentOk = true;
 
-        // TryGetFrames devuelve false sin EOF cuando la profundidad que acompaña
-        // al video quedó "vieja" (>500 ms, la misma regla de frescura que usa el
-        // sensor vivo). Con discos lentos el dt grabado entre el evento de
-        // profundidad y el de video puede superar ese umbral y el frame se
-        // descarta, igual que en vivo. Por eso el bucle reintenta hasta EOF con
-        // plazo, en vez de cortar en el primer false.
+        // TryGetFrames entrega el video aunque la profundidad que le acompaña
+        // haya quedado vieja (>MaxAgeMs): desde la auditoria de captura la
+        // profundidad es opcional en la entrega y se devuelve depth=null. El
+        // bucle reintenta hasta EOF con plazo para tolerar cualquier descarte.
         var deadline = DateTime.UtcNow.AddSeconds(120);
         while (!rep.Eof && DateTime.UtcNow < deadline)
         {
@@ -707,6 +705,59 @@ double Deg(double rad) => rad * 180.0 / Math.PI;
 
         Check("skrec: formato antiguo (RGB+profundidad) compatible", rgbFrames >= 1 && rep.Eof,
             $"rgb={rgbFrames}");
+    }
+
+    try { Directory.Delete(dir, true); } catch { }
+}
+
+// Auditoria de captura (docs/AUDITORIA_CAPTURA.md): la perdida de profundidad
+// no debe bloquear el tracking RGB. Una sesion cuya cabecera declara
+// profundidad pero cuyos eventos de profundidad nunca llegan (o llegan tarde)
+// debe entregar video con depth=null. Antes de la correccion, TryGetFrames
+// devolvia false en bucle y el proceso se congelaba sin frames.
+{
+    string dir = Path.Combine(Path.GetTempPath(), "skrec_nodepth_" + Guid.NewGuid().ToString("N"));
+    Directory.CreateDirectory(dir);
+    string path = Path.Combine(dir, "sinprof.skrec");
+
+    const int W = 64, H = 48;
+    byte[] rgb = new byte[W * H * 3];
+    for (int i = 0; i < rgb.Length; i++) rgb[i] = (byte)(i & 0xFF);
+
+    using (var rec = new SessionRecorder(path, W, H, true, 0))
+    {
+        rec.AddVideo(false, rgb);
+        rec.AddVideo(false, rgb);
+        rec.AddVideo(false, rgb);
+    }
+
+    using (var rep = new SessionReplayer(path))
+    {
+        int deliveries = 0;
+        bool depthNull = true;
+
+        var deadline = DateTime.UtcNow.AddSeconds(10);
+        while (!rep.Eof && DateTime.UtcNow < deadline)
+        {
+            byte[] video;
+            bool isIr;
+            short[] d;
+
+            if (rep.TryGetFrames(out video, out isIr, out d))
+            {
+                deliveries++;
+                if (d != null)
+                    depthNull = false;
+            }
+            else
+            {
+                Thread.Sleep(5);
+            }
+        }
+
+        Check("captura: profundidad declarada pero ausente no bloquea el RGB",
+            deliveries >= 1 && depthNull && rep.Eof,
+            $"deliveries={deliveries}, depthNull={depthNull}, eof={rep.Eof}");
     }
 
     try { Directory.Delete(dir, true); } catch { }
